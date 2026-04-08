@@ -1,0 +1,64 @@
+import { createBrowserRouter } from 'react-router';
+import { Splash } from './screens/Splash';
+import { Onboarding } from './screens/Onboarding';
+import { Login } from './screens/Login';
+import { Signup } from './screens/Signup';
+import { ForgotPassword } from './screens/ForgotPassword';
+import { Home } from './screens/Home';
+import { Library } from './screens/Library';
+import { CourseDetail } from './screens/CourseDetail';
+import { CBTPractice } from './screens/CBTPractice';
+import { Result } from './screens/Result';
+import { Saved } from './screens/Saved';
+import { Profile } from './screens/Profile';
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    Component: Splash,
+  },
+  {
+    path: '/onboarding',
+    Component: Onboarding,
+  },
+  {
+    path: '/login',
+    Component: Login,
+  },
+  {
+    path: '/signup',
+    Component: Signup,
+  },
+  {
+    path: '/forgot-password',
+    Component: ForgotPassword,
+  },
+  {
+    path: '/home',
+    Component: Home,
+  },
+  {
+    path: '/library',
+    Component: Library,
+  },
+  {
+    path: '/course/:courseId',
+    Component: CourseDetail,
+  },
+  {
+    path: '/cbt/:sessionId',
+    Component: CBTPractice,
+  },
+  {
+    path: '/result/:sessionId',
+    Component: Result,
+  },
+  {
+    path: '/saved',
+    Component: Saved,
+  },
+  {
+    path: '/profile',
+    Component: Profile,
+  },
+]);

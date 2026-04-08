@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useApp } from '../context/AppContext';
+import { GraduationCap, User as UserIcon, Mail, Lock } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+
+const DEPARTMENTS = [
+  'Computer Science',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'Engineering',
+  'Economics',
+  'Accounting',
+];
+
+const LEVELS = ['100', '200', '300', '400', '500'];
+
+export function Signup() {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [department, setDepartment] = useState('');
+  const [level, setLevel] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+  const { signup } = useApp();
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!department || !level) return;
+    
+    setIsLoading(true);
+    try {
+      await signup(name, email, password, department, level);
+      navigate('/home');
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 flex flex-col p-6 overflow-y-auto pb-24">
+      <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <GraduationCap className="w-9 h-9 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white">Create Account</h1>
+            <p className="text-zinc-400 text-sm">Join ABSU study community</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSignup} className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="name" className="text-zinc-300">Full Name</Label>
+            <div className="relative">
+              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+              <Input
+                id="name"
+                type="text"
+                placeholder="John Doe"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-zinc-300">Email</Label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="student@absu.edu.ng"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password" className="text-zinc-300">Password</Label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+              <Input
+                id="password"
+                type="password"
+                placeholder="Create a password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="department" className="text-zinc-300">Department</Label>
+            <Select value={department} onValueChange={setDepartment}>
+              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-xl">
+                <SelectValue placeholder="Select department" />
+              </SelectTrigger>
+              <SelectContent className="bg-zinc-900 border-zinc-800">
+                {DEPARTMENTS.map(dept => (
+                  <SelectItem key={dept} value={dept} className="text-white focus:bg-zinc-800 focus:text-white">
+                    {dept}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="level" className="text-zinc-300">Level</Label>
+            <Select value={level} onValueChange={setLevel}>
+              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-xl">
+                <SelectValue placeholder="Select level" />
+              </SelectTrigger>
+              <SelectContent className="bg-zinc-900 border-zinc-800">
+                {LEVELS.map(lvl => (
+                  <SelectItem key={lvl} value={lvl} className="text-white focus:bg-zinc-800 focus:text-white">
+                    {lvl} Level
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={isLoading}
+            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
+          >
+            {isLoading ? 'Creating account...' : 'Create Account'}
+          </Button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <p className="text-zinc-400 text-sm">
+            Already have an account?{' '}
+            <button
+              onClick={() => navigate('/login')}
+              className="text-emerald-400 font-medium hover:underline"
+            >
+              Sign In
+            </button>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

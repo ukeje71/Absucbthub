@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useApp } from '../context/AppContext';
+import { GraduationCap, Mail, Lock } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+
+export function Login() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+  const { login } = useApp();
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      await login(email, password);
+      navigate('/home');
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 flex flex-col p-6">
+      <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
+        <div className="flex items-center gap-3 mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <GraduationCap className="w-9 h-9 text-white" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white">Welcome Back</h1>
+            <p className="text-zinc-400 text-sm">Sign in to continue studying</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="email" className="text-zinc-300">Email</Label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+              <Input
+                id="email"
+                type="email"
+                placeholder="student@absu.edu.ng"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password" className="text-zinc-300">Password</Label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+              <Input
+                id="password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                required
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/forgot-password')}
+            className="text-emerald-400 text-sm hover:underline"
+          >
+            Forgot password?
+          </button>
+
+          <Button
+            type="submit"
+            disabled={isLoading}
+            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
+          >
+            {isLoading ? 'Signing in...' : 'Sign In'}
+          </Button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <p className="text-zinc-400 text-sm">
+            Don't have an account?{' '}
+            <button
+              onClick={() => navigate('/signup')}
+              className="text-emerald-400 font-medium hover:underline"
+            >
+              Sign Up
+            </button>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
