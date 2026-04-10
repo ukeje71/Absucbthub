@@ -1,55 +1,24 @@
-import React from "react"
-
-import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router";
-import { useApp } from "../context/AppContext";
-import {
-  ArrowLeft,
-  Bookmark,
-  Clock,
-  Grid3x3,
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-} from "lucide-react";
-import { Button } from "../components/ui/button";
-import { Progress } from "../components/ui/progress";
-import { Card } from "../components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "../components/ui/alert-dialog";
+import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { useApp } from '../context/AppContext';
+import { ArrowLeft, Bookmark, Clock, Grid3x3, ChevronLeft, ChevronRight, Flag } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Progress } from '../components/ui/progress';
+import { Card } from '../components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 
 // Mock questions
-const generateQuestions = (
-  courseTitle: string,
-  year: string,
-  count: number = 50
-) => {
+const generateQuestions = (courseTitle: string, year: string, count: number = 50) => {
   return Array.from({ length: count }, (_, i) => ({
     id: `q-${i}`,
     questionNumber: i + 1,
-    question: `Which of the following best describes the concept taught in ${courseTitle} regarding topic ${
-      i + 1
-    }? (${year} Session)`,
+    question: `Which of the following best describes the concept taught in ${courseTitle} regarding topic ${i + 1}? (${year} Session)`,
     options: [
-      "This is the first possible answer option for this question",
-      "This is the second possible answer option for this question",
-      "This is the third possible answer option for this question",
-      "This is the fourth possible answer option for this question",
+      'This is the first possible answer option for this question',
+      'This is the second possible answer option for this question',
+      'This is the third possible answer option for this question',
+      'This is the fourth possible answer option for this question',
     ],
     correctAnswer: Math.floor(Math.random() * 4),
   }));
@@ -61,30 +30,18 @@ export function CBTPractice() {
   const navigate = useNavigate();
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
 
-  const session = sessions.find((s) => s.id === sessionId);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(
-    session?.currentQuestion || 0
-  );
-  const [selectedAnswers, setSelectedAnswers] = useState<
-    Record<number, number>
-  >(session?.answers || {});
-  const [bookmarked, setBookmarked] = useState<number[]>(
-    session?.bookmarked || []
-  );
-  const [timeRemaining, setTimeRemaining] = useState(30 * 60); // 90 minutes in seconds
+  const session = sessions.find(s => s.id === sessionId);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(session?.currentQuestion || 0);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>(session?.answers || {});
+  const [bookmarked, setBookmarked] = useState<number[]>(session?.bookmarked || []);
+  const [timeRemaining, setTimeRemaining] = useState(90 * 60); // 90 minutes in seconds
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
 
-  const questions = session
-    ? generateQuestions(
-        session.courseTitle,
-        session.year,
-        session.totalQuestions
-      )
-    : [];
+  const questions = session ? generateQuestions(session.courseTitle, session.year, session.totalQuestions) : [];
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setTimeRemaining((prev) => {
+      setTimeRemaining(prev => {
         if (prev <= 1) {
           return 0;
         }
@@ -120,11 +77,11 @@ export function CBTPractice() {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   const handleAnswerSelect = (optionIndex: number) => {
-    setSelectedAnswers((prev) => ({
+    setSelectedAnswers(prev => ({
       ...prev,
       [currentQuestionIndex]: optionIndex,
     }));
@@ -143,9 +100,9 @@ export function CBTPractice() {
   };
 
   const toggleBookmark = () => {
-    setBookmarked((prev) =>
+    setBookmarked(prev =>
       prev.includes(currentQuestionIndex)
-        ? prev.filter((i) => i !== currentQuestionIndex)
+        ? prev.filter(i => i !== currentQuestionIndex)
         : [...prev, currentQuestionIndex]
     );
   };
@@ -172,18 +129,11 @@ export function CBTPractice() {
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 bg-zinc-800 px-3 py-1.5 rounded-lg">
                 <Clock className="w-4 h-4 text-orange-400" />
-                <span
-                  className={`font-mono font-medium ${
-                    timeRemaining < 300 ? "text-orange-400" : "text-white"
-                  }`}
-                >
+                <span className={`font-mono font-medium ${timeRemaining < 300 ? 'text-orange-400' : 'text-white'}`}>
                   {formatTime(timeRemaining)}
                 </span>
               </div>
-              <Dialog
-                open={showQuestionGrid}
-                onOpenChange={setShowQuestionGrid}
-              >
+              <Dialog open={showQuestionGrid} onOpenChange={setShowQuestionGrid}>
                 <DialogTrigger asChild>
                   <Button
                     size="sm"
@@ -195,9 +145,7 @@ export function CBTPractice() {
                 </DialogTrigger>
                 <DialogContent className="bg-zinc-900 border-zinc-800 max-w-sm">
                   <DialogHeader>
-                    <DialogTitle className="text-white">
-                      Question Navigator
-                    </DialogTitle>
+                    <DialogTitle className="text-white">Question Navigator</DialogTitle>
                   </DialogHeader>
                   <div className="grid grid-cols-5 gap-2 py-4 max-h-[60vh] overflow-y-auto">
                     {questions.map((_, index) => {
@@ -213,10 +161,10 @@ export function CBTPractice() {
                           }}
                           className={`h-12 rounded-lg font-medium text-sm relative ${
                             isCurrent
-                              ? "bg-emerald-500 text-white"
+                              ? 'bg-emerald-500 text-white'
                               : isAnswered
-                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                              : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
                           }`}
                         >
                           {index + 1}
@@ -249,49 +197,36 @@ export function CBTPractice() {
               size="sm"
               variant="ghost"
               onClick={toggleBookmark}
-              className={
-                bookmarked.includes(currentQuestionIndex)
-                  ? "text-orange-400"
-                  : "text-zinc-400"
-              }
+              className={bookmarked.includes(currentQuestionIndex) ? 'text-orange-400' : 'text-zinc-400'}
             >
-              <Bookmark
-                className={`w-5 h-5 ${
-                  bookmarked.includes(currentQuestionIndex)
-                    ? "fill-orange-400"
-                    : ""
-                }`}
-              />
+              <Bookmark className={`w-5 h-5 ${bookmarked.includes(currentQuestionIndex) ? 'fill-orange-400' : ''}`} />
             </Button>
           </div>
 
           <Card className="bg-zinc-900 border-zinc-800 p-6 mb-6">
-            <p className="text-white leading-relaxed">
-              {currentQuestion.question}
-            </p>
+            <p className="text-white leading-relaxed">{currentQuestion.question}</p>
           </Card>
 
           <div className="space-y-3">
             {currentQuestion.options.map((option, index) => {
-              const isSelected =
-                selectedAnswers[currentQuestionIndex] === index;
+              const isSelected = selectedAnswers[currentQuestionIndex] === index;
               const optionLabel = String.fromCharCode(65 + index);
               return (
                 <button
                   key={index}
                   onClick={() => handleAnswerSelect(index)}
-                  className={`w-full text-left p-4 rounded-sm border-2 transition-all ${
+                  className={`w-full text-left p-4 rounded-xl border-2 transition-all ${
                     isSelected
-                      ? "bg-emerald-500/10 border-emerald-500 text-white"
-                      : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700"
+                      ? 'bg-emerald-500/10 border-emerald-500 text-white'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700'
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 font-semibold ${
                         isSelected
-                          ? "bg-emerald-500 text-white"
-                          : "bg-zinc-800 text-zinc-400"
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-zinc-800 text-zinc-400'
                       }`}
                     >
                       {optionLabel}
@@ -319,10 +254,7 @@ export function CBTPractice() {
               Previous
             </Button>
             {currentQuestionIndex === questions.length - 1 ? (
-              <AlertDialog
-                open={showSubmitDialog}
-                onOpenChange={setShowSubmitDialog}
-              >
+              <AlertDialog open={showSubmitDialog} onOpenChange={setShowSubmitDialog}>
                 <Button
                   onClick={() => setShowSubmitDialog(true)}
                   className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white"
@@ -332,13 +264,10 @@ export function CBTPractice() {
                 </Button>
                 <AlertDialogContent className="bg-zinc-900 border-zinc-800">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="text-white">
-                      Submit Test?
-                    </AlertDialogTitle>
+                    <AlertDialogTitle className="text-white">Submit Test?</AlertDialogTitle>
                     <AlertDialogDescription className="text-zinc-400">
-                      You have answered {answeredCount} out of{" "}
-                      {questions.length} questions. Are you sure you want to
-                      submit?
+                      You have answered {answeredCount} out of {questions.length} questions.
+                      Are you sure you want to submit?
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

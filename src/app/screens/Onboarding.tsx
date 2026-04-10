@@ -1,4 +1,3 @@
- import React from "react"
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useApp } from '../context/AppContext';
@@ -81,7 +80,7 @@ export function Onboarding() {
       <div className="p-6 space-y-3">
         <Button
           onClick={handleNext}
-          className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
+          className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
         >
           {currentSlide < slides.length - 1 ? (
             <>
@@ -94,7 +93,7 @@ export function Onboarding() {
         <Button
           onClick={handleSkip}
           variant="ghost"
-          className="w-full text-zinc-400 hover:text-white h-12 rounded-sm"
+          className="w-full text-zinc-400 hover:text-white h-12 rounded-xl"
         >
           Skip
         </Button>

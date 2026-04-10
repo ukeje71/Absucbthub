@@ -6,6 +6,7 @@ export interface User {
   email: string;
   department: string;
   level: string;
+  role: 'student' | 'admin' | 'lecturer';
 }
 
 export interface Course {
@@ -50,12 +51,35 @@ export interface StudyProgress {
   weakTopics: string[];
 }
 
+export interface UploadedMaterial {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  year: string;
+  uploadedBy: string;
+  uploadedAt: number;
+  questionCount: number;
+  fileName: string;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  userId: string;
+  userName: string;
+  department: string;
+  level: string;
+  totalScore: number;
+  totalTests: number;
+  averageScore: number;
+  rank: number;
+}
+
 interface AppContextType {
   user: User | null;
   isAuthenticated: boolean;
   hasSeenOnboarding: boolean;
-  login: (email: string, password: string, department?: string, level?: string) => Promise<void>;
-  signup: (name: string, email: string, password: string, department: string, level: string) => Promise<void>;
+  login: (email: string, password: string, department?: string, level?: string, role?: 'student' | 'admin' | 'lecturer') => Promise<void>;
+  signup: (name: string, email: string, password: string, department: string, level: string, role: 'student' | 'admin' | 'lecturer') => Promise<void>;
   logout: () => void;
   completeOnboarding: () => void;
   courses: Course[];
@@ -70,6 +94,9 @@ interface AppContextType {
   completeCBTSession: (sessionId: string, score: number) => void;
   toggleBookmark: (questionId: string) => void;
   toggleDownload: (courseId: string) => void;
+  uploadedMaterials: UploadedMaterial[];
+  uploadMaterial: (courseId: string, year: string, file: File) => Promise<void>;
+  leaderboard: LeaderboardEntry[];
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -100,6 +127,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [savedQuestions, setSavedQuestions] = useState<string[]>([]);
   const [downloadedCourses, setDownloadedCourses] = useState<string[]>([]);
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [uploadedMaterials, setUploadedMaterials] = useState<UploadedMaterial[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -110,6 +139,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const storedSaved = localStorage.getItem('absu_saved');
     const storedDownloaded = localStorage.getItem('absu_downloaded');
     const storedDarkMode = localStorage.getItem('absu_darkMode');
+    const storedMaterials = localStorage.getItem('absu_materials');
 
     if (storedUser) setUser(JSON.parse(storedUser));
     if (storedOnboarding) setHasSeenOnboarding(JSON.parse(storedOnboarding));
@@ -118,6 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (storedSaved) setSavedQuestions(JSON.parse(storedSaved));
     if (storedDownloaded) setDownloadedCourses(JSON.parse(storedDownloaded));
     if (storedDarkMode) setIsDarkMode(JSON.parse(storedDarkMode));
+    if (storedMaterials) setUploadedMaterials(JSON.parse(storedMaterials));
   }, []);
 
   // Apply dark mode class to document
@@ -129,7 +160,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isDarkMode]);
 
-  const login = async (email: string, password: string, department?: string, level?: string) => {
+  const login = async (email: string, password: string, department?: string, level?: string, role: 'student' | 'admin' | 'lecturer' = 'student') => {
     // Mock authentication
     await new Promise(resolve => setTimeout(resolve, 500));
     const newUser: User = {
@@ -138,14 +169,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       email,
       department: department || 'Computer Science',
       level: level || '200',
+      role,
     };
     setUser(newUser);
     localStorage.setItem('absu_user', JSON.stringify(newUser));
   };
 
-  const signup = async (name: string, email: string, password: string, department: string, level: string) => {
+  const signup = async (name: string, email: string, password: string, department: string, level: string, role: 'student' | 'admin' | 'lecturer' = 'student') => {
     await new Promise(resolve => setTimeout(resolve, 500));
-    const newUser: User = { id: Math.random().toString(36).substr(2, 9), name, email, department, level };
+    const newUser: User = { id: Math.random().toString(36).substr(2, 9), name, email, department, level, role };
     setUser(newUser);
     localStorage.setItem('absu_user', JSON.stringify(newUser));
   };
@@ -239,6 +271,76 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('absu_darkMode', JSON.stringify(newMode));
   };
 
+  const uploadMaterial = async (courseId: string, year: string, file: File) => {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const course = MOCK_COURSES.find(c => c.id === courseId);
+    const newMaterial: UploadedMaterial = {
+      id: Math.random().toString(36).substr(2, 9),
+      courseId,
+      courseTitle: course?.title || '',
+      year,
+      uploadedBy: user?.name || '',
+      uploadedAt: Date.now(),
+      questionCount: Math.floor(Math.random() * 30) + 20,
+      fileName: file.name,
+    };
+    const updated = [...uploadedMaterials, newMaterial];
+    setUploadedMaterials(updated);
+    localStorage.setItem('absu_materials', JSON.stringify(updated));
+  };
+
+  // Update leaderboard when sessions change
+  useEffect(() => {
+    const completedSessions = sessions.filter(s => s.endTime && s.score !== undefined);
+    const userStats: Record<string, { totalScore: number; testCount: number; user: User }> = {};
+
+    // Generate mock leaderboard data
+    const mockUsers: User[] = [
+      { id: '1', name: 'Chioma Okafor', email: 'chioma@absu.edu', department: 'Computer Science', level: '300', role: 'student' },
+      { id: '2', name: 'Emeka Nwankwo', email: 'emeka@absu.edu', department: 'Computer Science', level: '400', role: 'student' },
+      { id: '3', name: 'Blessing Eze', email: 'blessing@absu.edu', department: 'Mathematics', level: '300', role: 'student' },
+      { id: '4', name: 'Chukwudi Obi', email: 'chukwudi@absu.edu', department: 'Engineering', level: '200', role: 'student' },
+      { id: '5', name: 'Adaeze Okoro', email: 'adaeze@absu.edu', department: 'Physics', level: '400', role: 'student' },
+    ];
+
+    // Add current user if exists
+    if (user && user.role === 'student') {
+      const currentUserSessions = completedSessions;
+      const totalScore = currentUserSessions.reduce((sum, s) => sum + (s.score || 0), 0);
+      const testCount = currentUserSessions.length;
+      userStats[user.id] = { totalScore, testCount, user };
+    }
+
+    // Add mock users with random scores
+    mockUsers.forEach((mockUser, idx) => {
+      if (user && mockUser.id === user.id) return;
+      const testCount = Math.floor(Math.random() * 20) + 5;
+      const avgScore = 60 + Math.random() * 35;
+      userStats[mockUser.id] = {
+        totalScore: avgScore * testCount,
+        testCount,
+        user: mockUser,
+      };
+    });
+
+    const leaderboardData: LeaderboardEntry[] = Object.entries(userStats)
+      .map(([userId, stats]) => ({
+        id: userId,
+        userId,
+        userName: stats.user.name,
+        department: stats.user.department,
+        level: stats.user.level,
+        totalScore: Math.round(stats.totalScore),
+        totalTests: stats.testCount,
+        averageScore: stats.testCount > 0 ? Math.round(stats.totalScore / stats.testCount) : 0,
+        rank: 0,
+      }))
+      .sort((a, b) => b.averageScore - a.averageScore)
+      .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+
+    setLeaderboard(leaderboardData);
+  }, [sessions, user]);
+
   return (
     <AppContext.Provider
       value={{
@@ -261,6 +363,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completeCBTSession,
         toggleBookmark,
         toggleDownload,
+        uploadedMaterials,
+        uploadMaterial,
+        leaderboard,
       }}
     >
       {children}

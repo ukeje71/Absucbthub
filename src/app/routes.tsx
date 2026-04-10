@@ -11,6 +11,8 @@ import { CBTPractice } from './screens/CBTPractice';
 import { Result } from './screens/Result';
 import { Saved } from './screens/Saved';
 import { Profile } from './screens/Profile';
+import { AdminProfile } from './screens/AdminProfile';
+import { Leaderboard } from './screens/Leaderboard';
 
 export const router = createBrowserRouter([
   {
@@ -60,5 +62,13 @@ export const router = createBrowserRouter([
   {
     path: '/profile',
     Component: Profile,
+  },
+  {
+    path: '/admin',
+    Component: AdminProfile,
+  },
+  {
+    path: '/leaderboard',
+    Component: Leaderboard,
   },
 ]);
