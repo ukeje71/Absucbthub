@@ -80,7 +80,7 @@ export function AdminProfile() {
           <div className="flex items-center gap-3 p-4">
             <button
               onClick={() => navigate("/profile")}
-              className="w-10 h-10 rounded-xl bg-zinc-900 flex items-center justify-center hover:bg-zinc-800 transition-colors"
+              className="w-10 h-10 rounded-sm bg-zinc-900 flex items-center justify-center hover:bg-zinc-800 transition-colors"
             >
               <ChevronLeft className="w-5 h-5 text-white" />
             </button>
@@ -90,7 +90,7 @@ export function AdminProfile() {
                 {user.role === "admin" ? "Administrator" : "Lecturer"}
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
               <Shield className="w-5 h-5 text-white" />
             </div>
           </div>
@@ -100,7 +100,7 @@ export function AdminProfile() {
           {/* User Info */}
           <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-5 mb-6">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
                 <User className="w-6 h-6 text-white" />
               </div>
               <div>
@@ -193,7 +193,7 @@ export function AdminProfile() {
                   />
                   <label
                     htmlFor="file-upload"
-                    className="flex items-center justify-center gap-2 w-full p-4 bg-zinc-800 border-2 border-dashed border-zinc-700 rounded-xl cursor-pointer hover:border-emerald-500/50 transition-colors"
+                    className="flex items-center justify-center gap-2 w-full p-4 bg-zinc-800 border-2 border-dashed border-zinc-700 rounded-sm cursor-pointer hover:border-emerald-500/50 transition-colors"
                   >
                     <FileText className="w-5 h-5 text-zinc-400" />
                     <span className="text-sm text-zinc-300">
@@ -214,7 +214,7 @@ export function AdminProfile() {
                   !selectedFile ||
                   isUploading
                 }
-                className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isUploading ? (
                   <>

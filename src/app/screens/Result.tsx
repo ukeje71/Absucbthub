@@ -1,18 +1,30 @@
 import React from "react";
-import { useNavigate, useParams } from 'react-router';
-import { useApp } from '../context/AppContext';
-import { ArrowLeft, Trophy, Target, TrendingUp, Clock, CheckCircle, XCircle, RotateCcw, Home } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
-import { Progress } from '../components/ui/progress';
+import { useNavigate, useParams } from "react-router";
+import { useApp } from "../context/AppContext";
+import {
+  ArrowLeft,
+  Trophy,
+  Target,
+  TrendingUp,
+  Clock,
+  CheckCircle,
+  XCircle,
+  RotateCcw,
+  Home,
+} from "lucide-react";
+import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
+import { Progress } from "../components/ui/progress";
 
 export function Result() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const { sessions, courses } = useApp();
   const navigate = useNavigate();
 
-  const session = sessions.find(s => s.id === sessionId);
-  const course = session ? courses.find(c => c.id === session.courseId) : undefined;
+  const session = sessions.find((s) => s.id === sessionId);
+  const course = session
+    ? courses.find((c) => c.id === session.courseId)
+    : undefined;
 
   if (!session || !course) {
     return (
@@ -26,26 +38,27 @@ export function Result() {
   const totalQuestions = session.totalQuestions;
   const correctAnswers = Math.round((score / 100) * totalQuestions);
   const incorrectAnswers = totalQuestions - correctAnswers;
-  const timeTaken = session.endTime && session.startTime 
-    ? Math.round((session.endTime - session.startTime) / 1000 / 60) 
-    : 0;
+  const timeTaken =
+    session.endTime && session.startTime
+      ? Math.round((session.endTime - session.startTime) / 1000 / 60)
+      : 0;
 
   const getScoreColor = (score: number) => {
-    if (score >= 70) return 'text-emerald-400';
-    if (score >= 50) return 'text-orange-400';
-    return 'text-red-400';
+    if (score >= 70) return "text-emerald-400";
+    if (score >= 50) return "text-orange-400";
+    return "text-red-400";
   };
 
   const getScoreGradient = (score: number) => {
-    if (score >= 70) return 'from-emerald-500 to-emerald-600';
-    if (score >= 50) return 'from-orange-500 to-orange-600';
-    return 'from-red-500 to-red-600';
+    if (score >= 70) return "from-emerald-500 to-emerald-600";
+    if (score >= 50) return "from-orange-500 to-orange-600";
+    return "from-red-500 to-red-600";
   };
 
   const weakTopics = [
-    'Database Normalization',
-    'SQL Queries',
-    'Transaction Management',
+    "Database Normalization",
+    "SQL Queries",
+    "Transaction Management",
   ];
 
   return (
@@ -54,7 +67,7 @@ export function Result() {
         {/* Header */}
         <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 p-4 z-10">
           <button
-            onClick={() => navigate('/home')}
+            onClick={() => navigate("/home")}
             className="flex items-center gap-2 text-zinc-400 hover:text-white"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -64,15 +77,25 @@ export function Result() {
 
         {/* Score Card */}
         <div className="p-6">
-          <Card className={`bg-gradient-to-br ${getScoreGradient(score)} border-0 p-8 text-center mb-6`}>
+          <Card
+            className={`bg-gradient-to-br ${getScoreGradient(
+              score
+            )} border-0 p-8 text-center mb-6`}
+          >
             <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <Trophy className="w-12 h-12 text-white" />
             </div>
             <h1 className="text-4xl font-bold text-white mb-2">{score}%</h1>
             <p className="text-white/90 text-lg font-medium mb-1">
-              {score >= 70 ? 'Excellent Work!' : score >= 50 ? 'Good Effort!' : 'Keep Practicing!'}
+              {score >= 70
+                ? "Excellent Work!"
+                : score >= 50
+                ? "Good Effort!"
+                : "Keep Practicing!"}
             </p>
-            <p className="text-white/70 text-sm">{course.code} • {session.year} Session</p>
+            <p className="text-white/70 text-sm">
+              {course.code} • {session.year} Session
+            </p>
           </Card>
 
           {/* Stats Grid */}
@@ -89,7 +112,9 @@ export function Result() {
                 <XCircle className="w-4 h-4 text-red-400" />
                 <span className="text-xs text-zinc-400">Incorrect</span>
               </div>
-              <p className="text-2xl font-bold text-white">{incorrectAnswers}</p>
+              <p className="text-2xl font-bold text-white">
+                {incorrectAnswers}
+              </p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -117,14 +142,20 @@ export function Result() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-zinc-300">Accuracy</span>
-                  <span className={`text-sm font-semibold ${getScoreColor(score)}`}>{score}%</span>
+                  <span
+                    className={`text-sm font-semibold ${getScoreColor(score)}`}
+                  >
+                    {score}%
+                  </span>
                 </div>
                 <Progress value={score} className="h-2" />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm text-zinc-300">Speed</span>
-                  <span className="text-sm font-semibold text-blue-400">85%</span>
+                  <span className="text-sm font-semibold text-blue-400">
+                    85%
+                  </span>
                 </div>
                 <Progress value={85} className="h-2" />
               </div>
@@ -152,15 +183,15 @@ export function Result() {
           <div className="space-y-3">
             <Button
               onClick={() => navigate(`/course/${course.id}`)}
-              className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
+              className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
             >
               <RotateCcw className="w-5 h-5 mr-2" />
               Practice Again
             </Button>
             <Button
-              onClick={() => navigate('/home')}
+              onClick={() => navigate("/home")}
               variant="outline"
-              className="w-full border-zinc-700 text-zinc-300 hover:bg-zinc-800 h-12 rounded-xl"
+              className="w-full border-zinc-700 text-zinc-300 hover:bg-zinc-800 h-12 rounded-sm"
             >
               <Home className="w-5 h-5 mr-2" />
               Back to Home

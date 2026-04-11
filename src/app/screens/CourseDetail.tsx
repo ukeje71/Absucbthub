@@ -132,7 +132,7 @@ export function CourseDetail() {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center">
                       <FileText className="w-6 h-6 text-emerald-400" />
                     </div>
                     <div>

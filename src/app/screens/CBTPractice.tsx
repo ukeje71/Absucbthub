@@ -279,7 +279,7 @@ export function CBTPractice() {
                 <button
                   key={index}
                   onClick={() => handleAnswerSelect(index)}
-                  className={`w-full text-left p-4 rounded-xl border-2 transition-all ${
+                  className={`w-full text-left p-4 rounded-sm border-2 transition-all ${
                     isSelected
                       ? "bg-emerald-500/10 border-emerald-500 text-white"
                       : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700"

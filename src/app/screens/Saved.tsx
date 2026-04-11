@@ -36,12 +36,12 @@ export function Saved() {
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-            className="w-full"
+            className="w-full "
           >
-            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 p-1 rounded-xl">
+            <TabsList className="grid w-full h-full grid-cols-2 bg-zinc-900 p-1 rounded-sm">
               <TabsTrigger
                 value="bookmarks"
-                className="rounded-sm data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
+                className="rounded-sm data-[state=active]:bg-emerald-500 p-2 data-[state=active]:text-white"
               >
                 <Bookmark className="w-4 h-4 mr-2" />
                 Bookmarks
@@ -69,7 +69,7 @@ export function Saved() {
                   </p>
                   <Button
                     onClick={() => navigate("/library")}
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl"
+                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
                   >
                     Start Practicing
                   </Button>
@@ -122,7 +122,7 @@ export function Saved() {
                   </p>
                   <Button
                     onClick={() => navigate("/library")}
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl"
+                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
                   >
                     Browse Library
                   </Button>
@@ -146,7 +146,7 @@ export function Saved() {
                         className="bg-zinc-900 border-zinc-800 p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
+                          <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center shrink-0">
                             <FileText className="w-6 h-6 text-emerald-400" />
                           </div>
                           <div className="flex-1 min-w-0">

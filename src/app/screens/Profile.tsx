@@ -92,12 +92,12 @@ export function Profile() {
               <p className="text-xs text-zinc-400">Avg Score</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
-              <Award className="w-5 h-5 text-blue-400 mx-auto mb-2" />
+              <Award className="w-5 h-5 text-emerald-400 mx-auto mb-2" />
               <p className="text-xl font-bold text-white">{totalTests}</p>
               <p className="text-xs text-zinc-400">Completed</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
-              <GraduationCap className="w-5 h-5 text-purple-400 mx-auto mb-2" />
+              <GraduationCap className="w-5 h-5 text-emerald-400 mx-auto mb-2" />
               <p className="text-xl font-bold text-white">{totalAttempts}</p>
               <p className="text-xs text-zinc-400">Total Tests</p>
             </Card>
@@ -214,7 +214,7 @@ export function Profile() {
           <Button
             onClick={handleLogout}
             variant="outline"
-            className="w-full border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300 h-12 rounded-xl"
+            className="w-full border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300 h-12 rounded-sm"
           >
             <LogOut className="w-5 h-5 mr-2" />
             Log Out
