@@ -39,7 +39,7 @@ export function Saved() {
             onValueChange={setActiveTab}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 px-2 rounded-sm">
+            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 px-2 rounded-sm h-full">
               <TabsTrigger
                 value="bookmarks"
                 className="rounded-sm data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
@@ -49,7 +49,7 @@ export function Saved() {
               </TabsTrigger>
               <TabsTrigger
                 value="downloads"
-                className="rounded-sm data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
+                className="rounded-sm data-[state=active]:bg-emerald-500 data-[state=active]:text-white p-2"
               >
                 <Download className="w-4 h-4 mr-2" />
                 Downloads
@@ -60,7 +60,7 @@ export function Saved() {
               {savedQuestions.length === 0 ? (
                 <div className="text-center py-16">
                   <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Bookmark className="w-10 h-10 text-zinc-700" />
+                    <Bookmark className="w-10 h-10 text-zinc-700 p-2" />
                   </div>
                   <h3 className="text-lg font-semibold text-white mb-2">
                     No Bookmarks Yet
