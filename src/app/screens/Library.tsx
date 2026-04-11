@@ -1,45 +1,48 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useApp } from '../context/AppContext';
-import { BottomNav } from '../components/BottomNav';
-import { Search, Filter, BookOpen, Download, Check } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
+import React from "react";
+
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { useApp } from "../context/AppContext";
+import { BottomNav } from "../components/BottomNav";
+import { Search, Filter, BookOpen, Download, Check } from "lucide-react";
+import { Card } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Button } from "../components/ui/button";
+import { Badge } from "../components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../components/ui/select';
+} from "../components/ui/select";
 
 export function Library() {
   const { user, courses, downloadedCourses, toggleDownload } = useApp();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [levelFilter, setLevelFilter] = useState<string>('all');
-  const [departmentFilter, setDepartmentFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("all");
   const navigate = useNavigate();
 
-  const departments = Array.from(new Set(courses.map(c => c.department)));
-  const levels = Array.from(new Set(courses.map(c => c.level)));
+  const departments = Array.from(new Set(courses.map((c) => c.department)));
+  const levels = Array.from(new Set(courses.map((c) => c.level)));
 
-  const filteredCourses = courses.filter(course => {
-    const matchesSearch = 
+  const filteredCourses = courses.filter((course) => {
+    const matchesSearch =
       course.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
       course.title.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesLevel = levelFilter === 'all' || course.level === levelFilter;
-    const matchesDepartment = departmentFilter === 'all' || course.department === departmentFilter;
+    const matchesLevel = levelFilter === "all" || course.level === levelFilter;
+    const matchesDepartment =
+      departmentFilter === "all" || course.department === departmentFilter;
     return matchesSearch && matchesLevel && matchesDepartment;
   });
 
   // Recommend courses from user's department
   const recommendedCourses = filteredCourses.filter(
-    c => c.department === user?.department && c.level === user?.level
+    (c) => c.department === user?.department && c.level === user?.level
   );
   const otherCourses = filteredCourses.filter(
-    c => !(c.department === user?.department && c.level === user?.level)
+    (c) => !(c.department === user?.department && c.level === user?.level)
   );
 
   return (
@@ -47,7 +50,9 @@ export function Library() {
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
         <div className="p-6 pb-4">
-          <h1 className="text-2xl font-bold text-white mb-6">Past Questions Library</h1>
+          <h1 className="text-2xl font-bold text-white mb-6">
+            Past Questions Library
+          </h1>
 
           {/* Search */}
           <div className="relative mb-4">
@@ -56,7 +61,7 @@ export function Library() {
               placeholder="Search courses..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+              className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
             />
           </div>
 
@@ -70,18 +75,28 @@ export function Library() {
                 </div>
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem value="all" className="text-white focus:bg-zinc-800 focus:text-white">
+                <SelectItem
+                  value="all"
+                  className="text-white focus:bg-zinc-800 focus:text-white"
+                >
                   All Levels
                 </SelectItem>
-                {levels.map(level => (
-                  <SelectItem key={level} value={level} className="text-white focus:bg-zinc-800 focus:text-white">
+                {levels.map((level) => (
+                  <SelectItem
+                    key={level}
+                    value={level}
+                    className="text-white focus:bg-zinc-800 focus:text-white"
+                  >
                     {level} Level
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
-            <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+            <Select
+              value={departmentFilter}
+              onValueChange={setDepartmentFilter}
+            >
               <SelectTrigger className="flex-1 h-10 bg-zinc-900 border-zinc-800 text-white rounded-lg">
                 <div className="flex items-center gap-2">
                   <Filter className="w-4 h-4" />
@@ -89,11 +104,18 @@ export function Library() {
                 </div>
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem value="all" className="text-white focus:bg-zinc-800 focus:text-white">
+                <SelectItem
+                  value="all"
+                  className="text-white focus:bg-zinc-800 focus:text-white"
+                >
                   All Departments
                 </SelectItem>
-                {departments.map(dept => (
-                  <SelectItem key={dept} value={dept} className="text-white focus:bg-zinc-800 focus:text-white">
+                {departments.map((dept) => (
+                  <SelectItem
+                    key={dept}
+                    value={dept}
+                    className="text-white focus:bg-zinc-800 focus:text-white"
+                  >
                     {dept}
                   </SelectItem>
                 ))}
@@ -109,7 +131,7 @@ export function Library() {
               Recommended for You
             </h2>
             <div className="space-y-3">
-              {recommendedCourses.map(course => (
+              {recommendedCourses.map((course) => (
                 <CourseCard
                   key={course.id}
                   course={course}
@@ -129,7 +151,7 @@ export function Library() {
               All Courses
             </h2>
             <div className="space-y-3">
-              {otherCourses.map(course => (
+              {otherCourses.map((course) => (
                 <CourseCard
                   key={course.id}
                   course={course}
@@ -148,8 +170,12 @@ export function Library() {
             <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
               <BookOpen className="w-10 h-10 text-zinc-700" />
             </div>
-            <h3 className="text-lg font-semibold text-white mb-2">No courses found</h3>
-            <p className="text-zinc-400 text-sm">Try adjusting your filters or search query</p>
+            <h3 className="text-lg font-semibold text-white mb-2">
+              No courses found
+            </h3>
+            <p className="text-zinc-400 text-sm">
+              Try adjusting your filters or search query
+            </p>
           </div>
         )}
       </div>
@@ -173,14 +199,16 @@ interface CourseCardProps {
   onClick: () => void;
 }
 
-function CourseCard({ course, isDownloaded, onDownload, onClick }: CourseCardProps) {
+function CourseCard({
+  course,
+  isDownloaded,
+  onDownload,
+  onClick,
+}: CourseCardProps) {
   return (
     <Card className="bg-zinc-900 border-zinc-800 p-4 hover:border-zinc-700 transition-colors">
       <div className="flex items-start gap-3">
-        <div
-          className="flex-1 cursor-pointer"
-          onClick={onClick}
-        >
+        <div className="flex-1 cursor-pointer" onClick={onClick}>
           <div className="flex items-start justify-between mb-2">
             <div>
               <h3 className="font-semibold text-white mb-1">{course.code}</h3>
@@ -188,21 +216,27 @@ function CourseCard({ course, isDownloaded, onDownload, onClick }: CourseCardPro
             </div>
           </div>
           <div className="flex items-center gap-2 mb-3">
-            <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 border-0 text-xs">
+            <Badge
+              variant="secondary"
+              className="bg-zinc-800 text-zinc-300 border-0 text-xs"
+            >
               {course.level} Level
             </Badge>
-            <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 border-0 text-xs">
+            <Badge
+              variant="secondary"
+              className="bg-zinc-800 text-zinc-300 border-0 text-xs"
+            >
               {course.years.length} years
             </Badge>
           </div>
         </div>
         <Button
           size="sm"
-          variant={isDownloaded ? 'default' : 'outline'}
+          variant={isDownloaded ? "default" : "outline"}
           className={`shrink-0 ${
             isDownloaded
-              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/30'
-              : 'bg-transparent border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-white'
+              ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/30"
+              : "bg-transparent border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-white"
           } rounded-lg`}
           onClick={(e) => {
             e.stopPropagation();

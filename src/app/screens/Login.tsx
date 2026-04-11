@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useApp } from '../context/AppContext';
-import { GraduationCap, Mail, Lock } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+import React from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { useApp } from "../context/AppContext";
+import { GraduationCap, Mail, Lock } from "lucide-react";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 
 export function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { login } = useApp();
@@ -18,7 +19,7 @@ export function Login() {
     setIsLoading(true);
     try {
       await login(email, password);
-      navigate('/home');
+      navigate("/home");
     } catch (error) {
       console.error(error);
     } finally {
@@ -35,13 +36,17 @@ export function Login() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">Welcome Back</h1>
-            <p className="text-zinc-400 text-sm">Sign in to continue studying</p>
+            <p className="text-zinc-400 text-sm">
+              Sign in to continue studying
+            </p>
           </div>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-zinc-300">Email</Label>
+            <Label htmlFor="email" className="text-zinc-300">
+              Email
+            </Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -50,14 +55,16 @@ export function Login() {
                 placeholder="student@absu.edu.ng"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-zinc-300">Password</Label>
+            <Label htmlFor="password" className="text-zinc-300">
+              Password
+            </Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -66,7 +73,7 @@ export function Login() {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
               />
             </div>
@@ -74,7 +81,7 @@ export function Login() {
 
           <button
             type="button"
-            onClick={() => navigate('/forgot-password')}
+            onClick={() => navigate("/forgot-password")}
             className="text-emerald-400 text-sm hover:underline"
           >
             Forgot password?
@@ -83,17 +90,17 @@ export function Login() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
           >
-            {isLoading ? 'Signing in...' : 'Sign In'}
+            {isLoading ? "Signing in..." : "Sign In"}
           </Button>
         </form>
 
         <div className="mt-6 text-center">
           <p className="text-zinc-400 text-sm">
-            Don't have an account?{' '}
+            Don't have an account?{" "}
             <button
-              onClick={() => navigate('/signup')}
+              onClick={() => navigate("/signup")}
               className="text-emerald-400 font-medium hover:underline"
             >
               Sign Up

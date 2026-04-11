@@ -1,31 +1,39 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useApp } from '../context/AppContext';
-import { GraduationCap, User as UserIcon, Mail, Lock } from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import React from "react"
+
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { useApp } from "../context/AppContext";
+import { GraduationCap, User as UserIcon, Mail, Lock } from "lucide-react";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 
 const DEPARTMENTS = [
-  'Computer Science',
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'Biology',
-  'Engineering',
-  'Economics',
-  'Accounting',
+  "Computer Science",
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "Engineering",
+  "Economics",
+  "Accounting",
 ];
 
-const LEVELS = ['100', '200', '300', '400', '500'];
+const LEVELS = ["100", "200", "300", "400", "500"];
 
 export function Signup() {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [department, setDepartment] = useState('');
-  const [level, setLevel] = useState('');
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [department, setDepartment] = useState("");
+  const [level, setLevel] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { signup } = useApp();
@@ -33,11 +41,11 @@ export function Signup() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!department || !level) return;
-    
+
     setIsLoading(true);
     try {
       await signup(name, email, password, department, level);
-      navigate('/home');
+      navigate("/home");
     } catch (error) {
       console.error(error);
     } finally {
@@ -60,23 +68,27 @@ export function Signup() {
 
         <form onSubmit={handleSignup} className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-zinc-300">Full Name</Label>
+            <Label htmlFor="name" className="text-zinc-300">
+              Full Name
+            </Label>
             <div className="relative">
               <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
                 id="name"
                 type="text"
-                placeholder="John Doe"
+                placeholder="Ukeje Isaac"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-zinc-300">Email</Label>
+            <Label htmlFor="email" className="text-zinc-300">
+              Email
+            </Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -85,14 +97,16 @@ export function Signup() {
                 placeholder="student@absu.edu.ng"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-zinc-300">Password</Label>
+            <Label htmlFor="password" className="text-zinc-300">
+              Password
+            </Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -101,21 +115,27 @@ export function Signup() {
                 placeholder="Create a password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-xl"
+                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="department" className="text-zinc-300">Department</Label>
+            <Label htmlFor="department" className="text-zinc-300">
+              Department
+            </Label>
             <Select value={department} onValueChange={setDepartment}>
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-xl">
+              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                {DEPARTMENTS.map(dept => (
-                  <SelectItem key={dept} value={dept} className="text-white focus:bg-zinc-800 focus:text-white">
+                {DEPARTMENTS.map((dept) => (
+                  <SelectItem
+                    key={dept}
+                    value={dept}
+                    className="text-white focus:bg-zinc-800 focus:text-white"
+                  >
                     {dept}
                   </SelectItem>
                 ))}
@@ -124,14 +144,20 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="level" className="text-zinc-300">Level</Label>
+            <Label htmlFor="level" className="text-zinc-300">
+              Level
+            </Label>
             <Select value={level} onValueChange={setLevel}>
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-xl">
+              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                {LEVELS.map(lvl => (
-                  <SelectItem key={lvl} value={lvl} className="text-white focus:bg-zinc-800 focus:text-white">
+                {LEVELS.map((lvl) => (
+                  <SelectItem
+                    key={lvl}
+                    value={lvl}
+                    className="text-white focus:bg-zinc-800 focus:text-white"
+                  >
                     {lvl} Level
                   </SelectItem>
                 ))}
@@ -142,17 +168,17 @@ export function Signup() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-xl font-medium"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
           >
-            {isLoading ? 'Creating account...' : 'Create Account'}
+            {isLoading ? "Creating account..." : "Create Account"}
           </Button>
         </form>
 
         <div className="mt-6 text-center">
           <p className="text-zinc-400 text-sm">
-            Already have an account?{' '}
+            Already have an account?{" "}
             <button
-              onClick={() => navigate('/login')}
+              onClick={() => navigate("/login")}
               className="text-emerald-400 font-medium hover:underline"
             >
               Sign In
