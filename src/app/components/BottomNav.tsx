@@ -1,27 +1,27 @@
-import { Home, Library, Bookmark, User, Trophy, Shield } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
-import { useApp } from '../context/AppContext';
+import { Home, Library, Bookmark, User, Trophy, Shield } from "lucide-react";
+import { useLocation, useNavigate } from "react-router";
+import { useApp } from "../context/AppContext";
 
 export function BottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useApp();
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'lecturer';
+  const isAdmin = user?.role === "admin" || user?.role === "lecturer";
 
   const tabs = isAdmin
     ? [
-        { icon: Home, label: 'Home', path: '/home' },
-        { icon: Shield, label: 'Admin', path: '/admin' },
-        { icon: Trophy, label: 'Ranks', path: '/leaderboard' },
-        { icon: User, label: 'Profile', path: '/profile' },
+        { icon: Home, label: "Home", path: "/home" },
+        { icon: Shield, label: "Admin", path: "/admin" },
+        { icon: Trophy, label: "Ranks", path: "/leaderboard" },
+        { icon: User, label: "Profile", path: "/profile" },
       ]
     : [
-        { icon: Home, label: 'Home', path: '/home' },
-        { icon: Library, label: 'Library', path: '/library' },
-        { icon: Bookmark, label: 'Saved', path: '/saved' },
-        { icon: Trophy, label: 'Ranks', path: '/leaderboard' },
-        { icon: User, label: 'Profile', path: '/profile' },
+        { icon: Home, label: "Home", path: "/home" },
+        { icon: Library, label: "Library", path: "/library" },
+        { icon: Bookmark, label: "Saved", path: "/saved" },
+        { icon: Trophy, label: "Ranks", path: "/leaderboard" },
+        { icon: User, label: "Profile", path: "/profile" },
       ];
 
   return (
@@ -33,10 +33,10 @@ export function BottomNav() {
             <button
               key={path}
               onClick={() => navigate(path)}
-              className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-colors ${
+              className={`flex flex-col items-center gap-1 px-4 py-2 rounded-sm transition-colors ${
                 isActive
-                  ? 'text-emerald-400'
-                  : 'text-zinc-500 hover:text-zinc-300'
+                  ? "text-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
               <Icon className="w-5 h-5" />
