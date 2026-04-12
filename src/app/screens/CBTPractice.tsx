@@ -70,7 +70,7 @@ export function CBTPractice() {
   const [bookmarked, setBookmarked] = useState<number[]>(
     session?.bookmarked || []
   );
-  const [timeRemaining, setTimeRemaining] = useState(90 * 60); // 90 minutes in seconds
+  const [timeRemaining, setTimeRemaining] = useState(30 * 60); // 90 minutes in seconds
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
 
   const questions = session
