@@ -140,7 +140,7 @@ export function CourseDetail() {
                         {year} Session
                       </h3>
                       <p className="text-zinc-400 text-sm">
-                        50 Questions • 90 Minutes
+                        50 Questions • 30 Minutes
                       </p>
                     </div>
                   </div>

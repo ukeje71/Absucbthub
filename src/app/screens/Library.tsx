@@ -76,7 +76,7 @@ export function Library() {
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 <SelectItem
                   value="all"
-                  className="text-white focus:bg-zinc-800 focus:text-white"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   All Levels
                 </SelectItem>
@@ -84,7 +84,7 @@ export function Library() {
                   <SelectItem
                     key={level}
                     value={level}
-                    className="text-white focus:bg-zinc-800 focus:text-white"
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
                   >
                     {level} Level
                   </SelectItem>
@@ -105,7 +105,7 @@ export function Library() {
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 <SelectItem
                   value="all"
-                  className="text-white focus:bg-zinc-800 focus:text-white"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   All Departments
                 </SelectItem>
@@ -113,7 +113,7 @@ export function Library() {
                   <SelectItem
                     key={dept}
                     value={dept}
-                    className="text-white focus:bg-zinc-800 focus:text-white"
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
                   >
                     {dept}
                   </SelectItem>

@@ -76,7 +76,7 @@ export function Signup() {
               <Input
                 id="name"
                 type="text"
-                placeholder="John Doe"
+                placeholder="User name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
@@ -126,7 +126,7 @@ export function Signup() {
               Department
             </Label>
             <Select value={department} onValueChange={setDepartment}>
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
@@ -134,7 +134,7 @@ export function Signup() {
                   <SelectItem
                     key={dept}
                     value={dept}
-                    className="text-white focus:bg-zinc-800 focus:text-white"
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
                   >
                     {dept}
                   </SelectItem>
@@ -148,7 +148,7 @@ export function Signup() {
               Level
             </Label>
             <Select value={level} onValueChange={setLevel}>
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
@@ -156,7 +156,7 @@ export function Signup() {
                   <SelectItem
                     key={lvl}
                     value={lvl}
-                    className="text-white focus:bg-zinc-800 focus:text-white"
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
                   >
                     {lvl} Level
                   </SelectItem>
@@ -175,25 +175,25 @@ export function Signup() {
                 setRole(value as "student" | "admin" | "lecturer")
               }
             >
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 <SelectItem
                   value="student"
-                  className="text-white focus:bg-zinc-800 focus:text-white"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   Student
                 </SelectItem>
                 <SelectItem
                   value="lecturer"
-                  className="text-white focus:bg-zinc-800 focus:text-white"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   Lecturer
                 </SelectItem>
                 <SelectItem
                   value="admin"
-                  className="text-white focus:bg-zinc-800 focus:text-white"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   Administrator
                 </SelectItem>

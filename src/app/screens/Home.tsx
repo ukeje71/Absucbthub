@@ -57,7 +57,7 @@ export function Home() {
             </div>
             <div className="flex items-center gap-2 bg-zinc-900 border-zinc-800 px-3 py-2  border rounded-sm">
               <Flame className="w-5 h-5 text-emerald-400 " />
-              <span className="text-white font-bold">7</span>
+              <span className="text-white font-bold">5</span>
             </div>
           </div>
 

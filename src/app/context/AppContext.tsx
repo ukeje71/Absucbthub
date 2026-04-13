@@ -167,8 +167,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: Math.random().toString(36).substr(2, 9),
       name: email.split('@')[0],
       email,
-      department: department || 'Computer Science',
-      level: level || '200',
+      department: department || 'Accountancy',
+      level: level || '100',
       role,
     };
     setUser(newUser);
