@@ -17,7 +17,7 @@ import { Button } from "../components/ui/button";
 import { Progress } from "../components/ui/progress";
 
 export function Home() {
-  const { user, sessions, progress, courses } = useApp();
+  const { user, sessions, progress, courses, leaderboard } = useApp();
   const navigate = useNavigate();
 
   const activeSessions = sessions.filter((s) => !s.endTime);
@@ -41,6 +41,10 @@ export function Home() {
         )
       : 0;
 
+  // Leaderboard
+  const currentUserEntry = leaderboard.find(
+    (entry) => entry.userId === user?.id
+  );
   return (
     <div className="min-h-screen bg-zinc-950 pb-24">
       <div className="max-w-screen-sm mx-auto">
@@ -57,7 +61,9 @@ export function Home() {
             </div>
             <div className="flex items-center gap-2 bg-zinc-900 border-zinc-800 px-3 py-2  border rounded-sm">
               <Flame className="w-5 h-5 text-emerald-400 " />
-              <span className="text-white font-bold">5</span>
+              {currentUserEntry && (
+                <p className="text-white font-bold">{currentUserEntry.rank}</p>
+              )}
             </div>
           </div>
 
