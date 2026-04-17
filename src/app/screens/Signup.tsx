@@ -76,7 +76,11 @@ export function Signup() {
               <Input
                 id="name"
                 type="text"
+<<<<<<< HEAD
                 placeholder="John Doe"
+=======
+                placeholder="User name"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
@@ -126,7 +130,11 @@ export function Signup() {
               Department
             </Label>
             <Select value={department} onValueChange={setDepartment}>
+<<<<<<< HEAD
               <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+=======
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
@@ -134,7 +142,11 @@ export function Signup() {
                   <SelectItem
                     key={dept}
                     value={dept}
+<<<<<<< HEAD
                     className="text-white focus:bg-zinc-800 focus:text-white"
+=======
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                   >
                     {dept}
                   </SelectItem>
@@ -148,7 +160,11 @@ export function Signup() {
               Level
             </Label>
             <Select value={level} onValueChange={setLevel}>
+<<<<<<< HEAD
               <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+=======
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
@@ -156,7 +172,11 @@ export function Signup() {
                   <SelectItem
                     key={lvl}
                     value={lvl}
+<<<<<<< HEAD
                     className="text-white focus:bg-zinc-800 focus:text-white"
+=======
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                   >
                     {lvl} Level
                   </SelectItem>
@@ -175,25 +195,41 @@ export function Signup() {
                 setRole(value as "student" | "admin" | "lecturer")
               }
             >
+<<<<<<< HEAD
               <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+=======
+              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 <SelectItem
                   value="student"
+<<<<<<< HEAD
                   className="text-white focus:bg-zinc-800 focus:text-white"
+=======
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Student
                 </SelectItem>
                 <SelectItem
                   value="lecturer"
+<<<<<<< HEAD
                   className="text-white focus:bg-zinc-800 focus:text-white"
+=======
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Lecturer
                 </SelectItem>
                 <SelectItem
                   value="admin"
+<<<<<<< HEAD
                   className="text-white focus:bg-zinc-800 focus:text-white"
+=======
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Administrator
                 </SelectItem>

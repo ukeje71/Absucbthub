@@ -1,3 +1,4 @@
+import React from "react"
 import { useEffect, useState } from "react";
 import { X, Download, Smartphone } from "lucide-react";
 import { Card } from "./ui/card";

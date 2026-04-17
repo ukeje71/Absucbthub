@@ -70,7 +70,11 @@ export function Profile() {
                 </div>
                 <p className="text-emerald-300 text-sm mb-2">{user?.email}</p>
                 <div className="flex items-center gap-2">
+<<<<<<< HEAD
                   <div className="flex items-center gap-1.5 bg-emerald-500/20 px-2 py-1 rounded-sm">
+=======
+                  <div className="flex items-center gap-1.5 bg-emerald-500/20 px-2 py-1 rounded-sm p-4">
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                     <GraduationCap className="w-3.5 h-3.5 text-emerald-400" />
                     <span className="text-xs text-emerald-400 font-medium">
                       {user?.level} Level
@@ -92,12 +96,20 @@ export function Profile() {
               <p className="text-xs text-zinc-400">Avg Score</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
+<<<<<<< HEAD
               <Award className="w-5 h-5 text-emerald-400 mx-auto mb-2" />
+=======
+              <Award className="w-5 h-5  text-emerald-400 mx-auto mb-2" />
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
               <p className="text-xl font-bold text-white">{totalTests}</p>
               <p className="text-xs text-zinc-400">Completed</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
+<<<<<<< HEAD
               <GraduationCap className="w-5 h-5 text-emerald-400 mx-auto mb-2" />
+=======
+              <GraduationCap className="w-5 h-5  text-emerald-400 mx-auto mb-2" />
+>>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
               <p className="text-xl font-bold text-white">{totalAttempts}</p>
               <p className="text-xs text-zinc-400">Total Tests</p>
             </Card>
