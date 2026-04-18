@@ -36,11 +36,7 @@ export function Saved() {
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-<<<<<<< HEAD
-            className="w-full "
-=======
             className="w-full"
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
           >
             <TabsList className="grid w-full h-full grid-cols-2 bg-zinc-900 p-1 rounded-sm">
               <TabsTrigger

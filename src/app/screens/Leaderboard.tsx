@@ -18,15 +18,9 @@ export function Leaderboard() {
   const navigate = useNavigate();
 
   const getRankIcon = (rank: number) => {
-<<<<<<< HEAD
-    if (rank === 1) return <Crown className="w-5 h-5 text-yellow-400" />;
-    if (rank === 2) return <Medal className="w-5 h-5 text-gray-400" />;
-    if (rank === 3) return <Medal className="w-5 h-5 text-amber-600" />;
-=======
     if (rank === 1) return <Crown />;
     if (rank === 2) return <Medal />;
     if (rank === 3) return <Medal  />;
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
     return <span className="text-zinc-500 font-bold text-sm">#{rank}</span>;
   };
 

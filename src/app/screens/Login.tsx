@@ -97,41 +97,25 @@ export function Login() {
                 setRole(value as "student" | "admin" | "lecturer")
               }
             >
-<<<<<<< HEAD
-              <SelectTrigger className="h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
-=======
               <SelectTrigger className="h-12 min-h-13 bg-zinc-900 border-zinc-800 text-white rounded-sm">
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 <SelectItem
                   value="student"
-<<<<<<< HEAD
-                  className="text-white focus:bg-zinc-800 focus:text-white"
-=======
                   className="text-white focus:bg-zinc-800 focus:text-white h-10"
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Student
                 </SelectItem>
                 <SelectItem
                   value="lecturer"
-<<<<<<< HEAD
-                  className="text-white focus:bg-zinc-800 focus:text-white"
-=======
                   className="text-white focus:bg-zinc-800 focus:text-white h-10"
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Lecturer
                 </SelectItem>
                 <SelectItem
                   value="admin"
-<<<<<<< HEAD
-                  className="text-white focus:bg-zinc-800 focus:text-white"
-=======
                   className="text-white focus:bg-zinc-800 focus:text-white h-10"
->>>>>>> 6889aea376947fbfd071d0460a6b1c3f81d493dd
                 >
                   Administrator
                 </SelectItem>
