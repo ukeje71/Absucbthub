@@ -33,7 +33,7 @@ export function AdminProfile() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  if (!user || (user.role !== "admin" && user.role !== "lecturer")) {
+  if (!user || (user.role !== "admin")) {
     navigate("/profile");
     return null;
   }
@@ -87,7 +87,7 @@ export function AdminProfile() {
             <div className="flex-1">
               <h1 className="text-xl font-bold text-white">Admin Dashboard</h1>
               <p className="text-sm text-zinc-400">
-                {user.role === "admin" ? "Administrator" : "Lecturer"}
+                {user.role ? "admin" : "Administrator"}
               </p>
             </div>
             <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">

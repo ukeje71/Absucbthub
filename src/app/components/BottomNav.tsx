@@ -1,3 +1,4 @@
+import React from "react"
 import { Home, Library, Bookmark, User, Trophy, Shield } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
@@ -7,7 +8,7 @@ export function BottomNav() {
   const navigate = useNavigate();
   const { user } = useApp();
 
-  const isAdmin = user?.role === "admin" || user?.role === "lecturer";
+  const isAdmin = user?.role === "admin";
 
   const tabs = isAdmin
     ? [

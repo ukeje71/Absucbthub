@@ -1,7 +1,5 @@
-import React from "react";
-import { useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { useApp } from "../context/AppContext";
 import { GraduationCap, User as UserIcon, Mail, Lock } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -13,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+
+import { signupWithEmail } from "../../lib/firebase";  
 
 const DEPARTMENTS = [
   "Computer Science",
@@ -33,21 +33,38 @@ export function Signup() {
   const [password, setPassword] = useState("");
   const [department, setDepartment] = useState("");
   const [level, setLevel] = useState("");
-  const [role, setRole] = useState<"student" | "admin" | "lecturer">("student");
+  const [role, setRole] = useState<"student" | "admin">("student");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");           // ← Added for better UX
   const navigate = useNavigate();
-  const { signup } = useApp();
+
+  // Removed: const { signup } = useApp();   (we'll handle it directly)
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!department || !level) return;
+    if (!department || !level) {
+      setError("Please select department and level");
+      return;
+    }
 
     setIsLoading(true);
+    setError("");
+
     try {
-      await signup(name, email, password, department, level, role);
+      // ✅ Correct
+await signupWithEmail(name, email, password, department, level, role);
+      // Success → navigate (user is now signed in automatically)
       navigate("/home");
-    } catch (error) {
-      console.error(error);
+    } catch (err: any) {
+      console.error(err);
+      // Friendly error messages
+      if (err.code === "auth/email-already-in-use") {
+        setError("An account with this email already exists. Please sign in.");
+      } else if (err.code === "auth/weak-password") {
+        setError("Password should be at least 6 characters.");
+      } else {
+        setError(err.message || "Failed to create account. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -66,11 +83,17 @@ export function Signup() {
           </div>
         </div>
 
+        {error && (
+          <div className="mb-4 p-3 bg-red-950 border border-red-800 text-red-400 rounded text-sm">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSignup} className="space-y-5">
+          {/* Name, Email, Password fields remain exactly the same */}
+
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-zinc-300">
-              Full Name
-            </Label>
+            <Label htmlFor="name" className="text-zinc-300">Full Name</Label>
             <div className="relative">
               <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -86,9 +109,7 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-zinc-300">
-              Email
-            </Label>
+            <Label htmlFor="email" className="text-zinc-300">Email</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -104,9 +125,7 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-zinc-300">
-              Password
-            </Label>
+            <Label htmlFor="password" className="text-zinc-300">Password</Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -117,25 +136,22 @@ export function Signup() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
                 required
+                minLength={6}
               />
             </div>
           </div>
 
+          {/* Department, Level, Role selects remain the same */}
+
           <div className="space-y-2">
-            <Label htmlFor="department" className="text-zinc-300">
-              Department
-            </Label>
+            <Label htmlFor="department" className="text-zinc-300">Department</Label>
             <Select value={department} onValueChange={setDepartment}>
               <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 {DEPARTMENTS.map((dept) => (
-                  <SelectItem
-                    key={dept}
-                    value={dept}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                  >
+                  <SelectItem key={dept} value={dept} className="text-white focus:bg-zinc-800 focus:text-white h-10">
                     {dept}
                   </SelectItem>
                 ))}
@@ -144,20 +160,14 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="level" className="text-zinc-300">
-              Level
-            </Label>
+            <Label htmlFor="level" className="text-zinc-300">Level</Label>
             <Select value={level} onValueChange={setLevel}>
               <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 {LEVELS.map((lvl) => (
-                  <SelectItem
-                    key={lvl}
-                    value={lvl}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                  >
+                  <SelectItem key={lvl} value={lvl} className="text-white focus:bg-zinc-800 focus:text-white h-10">
                     {lvl} Level
                   </SelectItem>
                 ))}
@@ -166,35 +176,19 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="role" className="text-zinc-300">
-              Account Type
-            </Label>
+            <Label htmlFor="role" className="text-zinc-300">Account Type</Label>
             <Select
               value={role}
-              onValueChange={(value) =>
-                setRole(value as "student" | "admin" | "lecturer")
-              }
+              onValueChange={(value) => setRole(value as "student" | "admin")}
             >
               <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem
-                  value="student"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
+                <SelectItem value="student" className="text-white focus:bg-zinc-800 focus:text-white h-10">
                   Student
                 </SelectItem>
-                <SelectItem
-                  value="lecturer"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  Lecturer
-                </SelectItem>
-                <SelectItem
-                  value="admin"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
+                <SelectItem value="admin" className="text-white focus:bg-zinc-800 focus:text-white h-10">
                   Administrator
                 </SelectItem>
               </SelectContent>

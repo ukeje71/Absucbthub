@@ -1,12 +1,27 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  User as FirebaseUser,
+} from "firebase/auth";
+import {
+  doc,
+  getDoc,
+  setDoc,
+} from "firebase/firestore";
 
+import { auth, db } from "../../lib/firebase";
+
+// ====================== INTERFACES ======================
 export interface User {
   id: string;
   name: string;
   email: string;
   department: string;
   level: string;
-  role: 'student' | 'admin' | 'lecturer';
+  role: 'student' | 'admin';
 }
 
 export interface Course {
@@ -77,11 +92,22 @@ export interface LeaderboardEntry {
 interface AppContextType {
   user: User | null;
   isAuthenticated: boolean;
+  loading: boolean;
   hasSeenOnboarding: boolean;
-  login: (email: string, password: string, department?: string, level?: string, role?: 'student' | 'admin' | 'lecturer') => Promise<void>;
-  signup: (name: string, email: string, password: string, department: string, level: string, role: 'student' | 'admin' | 'lecturer') => Promise<void>;
-  logout: () => void;
+
+  login: (email: string, password: string) => Promise<void>;
+  signup: (
+    name: string,
+    email: string,
+    password: string,
+    department: string,
+    level: string,
+    role?: 'student' | 'admin'
+  ) => Promise<void>;
+  logout: () => Promise<void>;
+
   completeOnboarding: () => void;
+
   courses: Course[];
   sessions: CBTSession[];
   progress: Record<string, StudyProgress>;
@@ -89,13 +115,16 @@ interface AppContextType {
   downloadedCourses: string[];
   isDarkMode: boolean;
   toggleDarkMode: () => void;
+
   createCBTSession: (courseId: string, year: string) => string;
   updateCBTSession: (sessionId: string, updates: Partial<CBTSession>) => void;
   completeCBTSession: (sessionId: string, score: number) => void;
   toggleBookmark: (questionId: string) => void;
   toggleDownload: (courseId: string) => void;
+
   uploadedMaterials: UploadedMaterial[];
   uploadMaterial: (courseId: string, year: string, file: File) => Promise<void>;
+
   leaderboard: LeaderboardEntry[];
 }
 
@@ -107,7 +136,7 @@ export const useApp = () => {
   return context;
 };
 
-// Mock data
+// Mock Courses
 const MOCK_COURSES: Course[] = [
   { id: '1', code: 'CSC 201', title: 'Computer Programming I', department: 'Computer Science', level: '200', years: ['2023', '2022', '2021', '2020'] },
   { id: '2', code: 'MTH 201', title: 'Mathematical Methods I', department: 'Mathematics', level: '200', years: ['2023', '2022', '2021'] },
@@ -119,9 +148,11 @@ const MOCK_COURSES: Course[] = [
   { id: '8', code: 'ENG 201', title: 'Engineering Mathematics', department: 'Engineering', level: '200', years: ['2023', '2022'] },
 ];
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
+
   const [sessions, setSessions] = useState<CBTSession[]>([]);
   const [progress, setProgress] = useState<Record<string, StudyProgress>>({});
   const [savedQuestions, setSavedQuestions] = useState<string[]>([]);
@@ -130,9 +161,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [uploadedMaterials, setUploadedMaterials] = useState<UploadedMaterial[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
 
-  // Load from localStorage on mount
+  // Load data from localStorage
   useEffect(() => {
-    const storedUser = localStorage.getItem('absu_user');
     const storedOnboarding = localStorage.getItem('absu_onboarding');
     const storedSessions = localStorage.getItem('absu_sessions');
     const storedProgress = localStorage.getItem('absu_progress');
@@ -141,7 +171,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const storedDarkMode = localStorage.getItem('absu_darkMode');
     const storedMaterials = localStorage.getItem('absu_materials');
 
-    if (storedUser) setUser(JSON.parse(storedUser));
     if (storedOnboarding) setHasSeenOnboarding(JSON.parse(storedOnboarding));
     if (storedSessions) setSessions(JSON.parse(storedSessions));
     if (storedProgress) setProgress(JSON.parse(storedProgress));
@@ -151,7 +180,48 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (storedMaterials) setUploadedMaterials(JSON.parse(storedMaterials));
   }, []);
 
-  // Apply dark mode class to document
+  // Firebase Auth Listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      if (firebaseUser) {
+        try {
+          const userDocRef = doc(db, "users", firebaseUser.uid);
+          const userDoc = await getDoc(userDocRef);
+
+          if (userDoc.exists()) {
+            const profile = userDoc.data();
+            setUser({
+              id: firebaseUser.uid,
+              name: profile.name || firebaseUser.displayName || '',
+              email: firebaseUser.email || '',
+              department: profile.department || 'Computer Science',
+              level: profile.level || '200',
+              role: (profile.role as 'student' | 'admin') || 'student',
+            });
+          } else {
+            setUser({
+              id: firebaseUser.uid,
+              name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
+              email: firebaseUser.email || '',
+              department: 'Computer Science',
+              level: '200',
+              role: 'student',
+            });
+          }
+        } catch (err) {
+          console.error("Error fetching user profile:", err);
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Dark mode
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
@@ -160,31 +230,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [isDarkMode]);
 
-  const login = async (email: string, password: string, department?: string, level?: string, role: 'student' | 'admin' | 'lecturer' = 'student') => {
-    // Mock authentication
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const newUser: User = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: email.split('@')[0],
+  // ====================== AUTH FUNCTIONS ======================
+  const signup = async (
+    name: string,
+    email: string,
+    password: string,
+    department: string,
+    level: string,
+    role: 'student' | 'admin' = 'student'
+  ) => {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const firebaseUser = userCredential.user;
+
+    await setDoc(doc(db, "users", firebaseUser.uid), {
+      name,
       email,
-      department: department || 'Computer Science',
-      level: level || '200',
+      department,
+      level,
       role,
-    };
-    setUser(newUser);
-    localStorage.setItem('absu_user', JSON.stringify(newUser));
+      createdAt: Date.now(),
+    });
   };
 
-  const signup = async (name: string, email: string, password: string, department: string, level: string, role: 'student' | 'admin' | 'lecturer' = 'student') => {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const newUser: User = { id: Math.random().toString(36).substr(2, 9), name, email, department, level, role };
-    setUser(newUser);
-    localStorage.setItem('absu_user', JSON.stringify(newUser));
+  const login = async (email: string, password: string) => {
+    await signInWithEmailAndPassword(auth, email, password);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await signOut(auth);
     setUser(null);
-    localStorage.removeItem('absu_user');
   };
 
   const completeOnboarding = () => {
@@ -192,9 +266,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('absu_onboarding', JSON.stringify(true));
   };
 
+  // ====================== CBT & OTHER FUNCTIONS ======================
   const createCBTSession = (courseId: string, year: string): string => {
     const course = MOCK_COURSES.find(c => c.id === courseId);
     const sessionId = Math.random().toString(36).substr(2, 9);
+
     const newSession: CBTSession = {
       id: sessionId,
       courseId,
@@ -206,6 +282,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentQuestion: 0,
       totalQuestions: 50,
     };
+
     const updated = [...sessions, newSession];
     setSessions(updated);
     localStorage.setItem('absu_sessions', JSON.stringify(updated));
@@ -222,11 +299,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const session = sessions.find(s => s.id === sessionId);
     if (!session) return;
 
-    const updated = sessions.map(s => 
+    const updatedSessions = sessions.map(s =>
       s.id === sessionId ? { ...s, endTime: Date.now(), score } : s
     );
-    setSessions(updated);
-    localStorage.setItem('absu_sessions', JSON.stringify(updated));
+    setSessions(updatedSessions);
+    localStorage.setItem('absu_sessions', JSON.stringify(updatedSessions));
 
     // Update progress
     const courseProgress = progress[session.courseId] || {
@@ -236,6 +313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       lastAttempt: 0,
       weakTopics: [],
     };
+
     const updatedProgress = {
       ...progress,
       [session.courseId]: {
@@ -245,6 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastAttempt: Date.now(),
       },
     };
+
     setProgress(updatedProgress);
     localStorage.setItem('absu_progress', JSON.stringify(updatedProgress));
   };
@@ -272,61 +351,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const uploadMaterial = async (courseId: string, year: string, file: File) => {
-    await new Promise(resolve => setTimeout(resolve, 500));
+    // Simulate upload delay
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const course = MOCK_COURSES.find(c => c.id === courseId);
     const newMaterial: UploadedMaterial = {
       id: Math.random().toString(36).substr(2, 9),
       courseId,
       courseTitle: course?.title || '',
       year,
-      uploadedBy: user?.name || '',
+      uploadedBy: user?.name || 'Unknown',
       uploadedAt: Date.now(),
       questionCount: Math.floor(Math.random() * 30) + 20,
       fileName: file.name,
     };
+
     const updated = [...uploadedMaterials, newMaterial];
     setUploadedMaterials(updated);
     localStorage.setItem('absu_materials', JSON.stringify(updated));
   };
 
-  // Update leaderboard when sessions change
+  // Leaderboard (mock + real)
   useEffect(() => {
     const completedSessions = sessions.filter(s => s.endTime && s.score !== undefined);
-    const userStats: Record<string, { totalScore: number; testCount: number; user: User }> = {};
+    const userStats: Record<string, any> = {};
 
-    // Generate mock leaderboard data
-    const mockUsers: User[] = [
-      { id: '1', name: 'Chioma Okafor', email: 'chioma@absu.edu', department: 'Computer Science', level: '300', role: 'student' },
-      { id: '2', name: 'Emeka Nwankwo', email: 'emeka@absu.edu', department: 'Computer Science', level: '400', role: 'student' },
-      { id: '3', name: 'Blessing Eze', email: 'blessing@absu.edu', department: 'Mathematics', level: '300', role: 'student' },
-      { id: '4', name: 'Chukwudi Obi', email: 'chukwudi@absu.edu', department: 'Engineering', level: '200', role: 'student' },
-      { id: '5', name: 'Adaeze Okoro', email: 'adaeze@absu.edu', department: 'Physics', level: '400', role: 'student' },
-    ];
-
-    // Add current user if exists
-    if (user && user.role === 'student') {
-      const currentUserSessions = completedSessions;
-      const totalScore = currentUserSessions.reduce((sum, s) => sum + (s.score || 0), 0);
-      const testCount = currentUserSessions.length;
+    // Current user stats
+    if (user) {
+      const totalScore = completedSessions.reduce((sum, s) => sum + (s.score || 0), 0);
+      const testCount = completedSessions.length;
       userStats[user.id] = { totalScore, testCount, user };
     }
 
-    // Add mock users with random scores
-    mockUsers.forEach((mockUser, idx) => {
+    // Mock other users
+    const mockUsers: User[] = [
+      { id: 'm1', name: 'Chioma Okafor', email: 'chioma@absu.edu', department: 'Computer Science', level: '300', role: 'student' },
+      { id: 'm2', name: 'Emeka Nwankwo', email: 'emeka@absu.edu', department: 'Computer Science', level: '400', role: 'student' },
+      { id: 'm3', name: 'Blessing Eze', email: 'blessing@absu.edu', department: 'Mathematics', level: '300', role: 'student' },
+    ];
+
+    mockUsers.forEach((mockUser) => {
       if (user && mockUser.id === user.id) return;
-      const testCount = Math.floor(Math.random() * 20) + 5;
-      const avgScore = 60 + Math.random() * 35;
-      userStats[mockUser.id] = {
-        totalScore: avgScore * testCount,
-        testCount,
-        user: mockUser,
-      };
+      const testCount = Math.floor(Math.random() * 15) + 5;
+      const totalScore = Math.floor((60 + Math.random() * 35) * testCount);
+      userStats[mockUser.id] = { totalScore, testCount, user: mockUser };
     });
 
     const leaderboardData: LeaderboardEntry[] = Object.entries(userStats)
-      .map(([userId, stats]) => ({
-        id: userId,
-        userId,
+      .map(([id, stats]) => ({
+        id,
+        userId: id,
         userName: stats.user.name,
         department: stats.user.department,
         level: stats.user.level,
@@ -341,33 +415,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLeaderboard(leaderboardData);
   }, [sessions, user]);
 
+  const value: AppContextType = {
+    user,
+    isAuthenticated: !!user,
+    loading,
+    hasSeenOnboarding,
+    login,
+    signup,
+    logout,
+    completeOnboarding,
+    courses: MOCK_COURSES,
+    sessions,
+    progress,
+    savedQuestions,
+    downloadedCourses,
+    isDarkMode,
+    toggleDarkMode,
+    createCBTSession,
+    updateCBTSession,
+    completeCBTSession,
+    toggleBookmark,
+    toggleDownload,
+    uploadedMaterials,
+    uploadMaterial,
+    leaderboard,
+  };
+
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        hasSeenOnboarding,
-        login,
-        signup,
-        logout,
-        completeOnboarding,
-        courses: MOCK_COURSES,
-        sessions,
-        progress,
-        savedQuestions,
-        downloadedCourses,
-        isDarkMode,
-        toggleDarkMode,
-        createCBTSession,
-        updateCBTSession,
-        completeCBTSession,
-        toggleBookmark,
-        toggleDownload,
-        uploadedMaterials,
-        uploadMaterial,
-        leaderboard,
-      }}
-    >
+    <AppContext.Provider value={value}>
       {children}
     </AppContext.Provider>
   );

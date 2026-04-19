@@ -17,7 +17,7 @@ import {
 export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"student" | "admin" | "lecturer">("student");
+  const [role, setRole] = useState<"student" | "admin">("student");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const { login } = useApp();
@@ -26,7 +26,7 @@ export function Login() {
     e.preventDefault();
     setIsLoading(true);
     try {
-      await login(email, password, undefined, undefined, role);
+      await login(email, password);
       navigate("/home");
     } catch (error) {
       console.error(error);
@@ -94,7 +94,7 @@ export function Login() {
             <Select
               value={role}
               onValueChange={(value) =>
-                setRole(value as "student" | "admin" | "lecturer")
+                setRole(value as "student" | "admin" )
               }
             >
               <SelectTrigger className="h-12 min-h-13 bg-zinc-900 border-zinc-800 text-white rounded-sm">
@@ -107,12 +107,12 @@ export function Login() {
                 >
                   Student
                 </SelectItem>
-                <SelectItem
+                {/* <SelectItem
                   value="lecturer"
                   className="text-white focus:bg-zinc-800 focus:text-white h-10"
                 >
                   Lecturer
-                </SelectItem>
+                </SelectItem> */}
                 <SelectItem
                   value="admin"
                   className="text-white focus:bg-zinc-800 focus:text-white h-10"

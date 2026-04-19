@@ -44,7 +44,7 @@ export function Profile() {
     navigate("/login");
   };
 
-  const isAdmin = user?.role === "admin" || user?.role === "lecturer";
+  const isAdmin = user?.role === "admin";
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-24">
@@ -64,7 +64,7 @@ export function Profile() {
                   <h2 className="text-xl font-bold text-white">{user?.name}</h2>
                   {isAdmin && (
                     <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
-                      {user?.role === "admin" ? "Admin" : "Lecturer"}
+                      {user?.role ?"admin" : "Admin"}
                     </Badge>
                   )}
                 </div>
