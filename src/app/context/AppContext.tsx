@@ -138,14 +138,71 @@ export const useApp = () => {
 
 // Mock Courses
 const MOCK_COURSES: Course[] = [
-  { id: '1', code: 'CSC 201', title: 'Computer Programming I', department: 'Computer Science', level: '200', years: ['2023', '2022', '2021', '2020'] },
-  { id: '2', code: 'MTH 201', title: 'Mathematical Methods I', department: 'Mathematics', level: '200', years: ['2023', '2022', '2021'] },
-  { id: '3', code: 'PHY 201', title: 'General Physics I', department: 'Physics', level: '200', years: ['2023', '2022', '2021'] },
-  { id: '4', code: 'CHM 201', title: 'Organic Chemistry I', department: 'Chemistry', level: '200', years: ['2023', '2022', '2021'] },
-  { id: '5', code: 'CSC 301', title: 'Data Structures', department: 'Computer Science', level: '300', years: ['2023', '2022', '2021'] },
-  { id: '6', code: 'CSC 302', title: 'Database Management', department: 'Computer Science', level: '300', years: ['2023', '2022', '2021'] },
-  { id: '7', code: 'BIO 201', title: 'Cell Biology', department: 'Biology', level: '200', years: ['2023', '2022', '2021'] },
-  { id: '8', code: 'ENG 201', title: 'Engineering Mathematics', department: 'Engineering', level: '200', years: ['2023', '2022'] },
+  {
+    id: "1",
+    code: "AMS 101",
+    title: "Principles of Management",
+    department: "Management",
+    level: "100",
+    years: ["2023", "2022", "2021", "2020"],
+  },
+  {
+    id: "2",
+    code: "AMS 103",
+    title: "Intro to Computing",
+    department: "Computer Science",
+    level: "100",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "3",
+    code: "ACC 113",
+    title: "Statistics For Accounting I",
+    department: "Accounting",
+    level: "100",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "4",
+    code: "ECO 101",
+    title: "Principles Of Economics",
+    department: "Accounting",
+    level: "100",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "5",
+    code: "ACC 101",
+    title: "Intro to Financial Accounting I",
+    department: "Accounting",
+    level: "100",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "6",
+    code: "ACC 103",
+    title: "Coperate Communication",
+    department: "Accounting",
+    level: "100",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "7",
+    code: "FIN 101",
+    title: "Intro to Financial Banking ",
+    department: "Banking and Finance",
+    level: "200",
+    years: ["2023", "2022", "2021"],
+  },
+  {
+    id: "8",
+    code: "MGT 101",
+    title: "Dimensions of Marketing",
+    department: "Marketing",
+    level: "100",
+    years: ["2023", "2022"],
+  },
+
 ];
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {

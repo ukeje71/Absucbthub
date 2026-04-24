@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 
-import { signupWithEmail } from "../../lib/firebase";  
+import { signupWithEmail } from "../../lib/firebase";
 
 const DEPARTMENTS = [
   "Computer Science",
@@ -35,7 +35,7 @@ export function Signup() {
   const [level, setLevel] = useState("");
   const [role, setRole] = useState<"student" | "admin">("student");
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");           // ← Added for better UX
+  const [error, setError] = useState(""); // ← Added for better UX
   const navigate = useNavigate();
 
   // Removed: const { signup } = useApp();   (we'll handle it directly)
@@ -51,13 +51,10 @@ export function Signup() {
     setError("");
 
     try {
-      // ✅ Correct
-await signupWithEmail(name, email, password, department, level, role);
-      // Success → navigate (user is now signed in automatically)
+      await signupWithEmail(name, email, password, department, level, role);
       navigate("/home");
     } catch (err: any) {
       console.error(err);
-      // Friendly error messages
       if (err.code === "auth/email-already-in-use") {
         setError("An account with this email already exists. Please sign in.");
       } else if (err.code === "auth/weak-password") {
@@ -93,7 +90,9 @@ await signupWithEmail(name, email, password, department, level, role);
           {/* Name, Email, Password fields remain exactly the same */}
 
           <div className="space-y-2">
-            <Label htmlFor="name" className="text-zinc-300">Full Name</Label>
+            <Label htmlFor="name" className="text-zinc-300">
+              Full Name
+            </Label>
             <div className="relative">
               <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -109,7 +108,9 @@ await signupWithEmail(name, email, password, department, level, role);
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-zinc-300">Email</Label>
+            <Label htmlFor="email" className="text-zinc-300">
+              Email
+            </Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -125,7 +126,9 @@ await signupWithEmail(name, email, password, department, level, role);
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-zinc-300">Password</Label>
+            <Label htmlFor="password" className="text-zinc-300">
+              Password
+            </Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
@@ -144,14 +147,20 @@ await signupWithEmail(name, email, password, department, level, role);
           {/* Department, Level, Role selects remain the same */}
 
           <div className="space-y-2">
-            <Label htmlFor="department" className="text-zinc-300">Department</Label>
+            <Label htmlFor="department" className="text-zinc-300">
+              Department
+            </Label>
             <Select value={department} onValueChange={setDepartment}>
               <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 {DEPARTMENTS.map((dept) => (
-                  <SelectItem key={dept} value={dept} className="text-white focus:bg-zinc-800 focus:text-white h-10">
+                  <SelectItem
+                    key={dept}
+                    value={dept}
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                  >
                     {dept}
                   </SelectItem>
                 ))}
@@ -160,14 +169,20 @@ await signupWithEmail(name, email, password, department, level, role);
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="level" className="text-zinc-300">Level</Label>
+            <Label htmlFor="level" className="text-zinc-300">
+              Level
+            </Label>
             <Select value={level} onValueChange={setLevel}>
               <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
                 {LEVELS.map((lvl) => (
-                  <SelectItem key={lvl} value={lvl} className="text-white focus:bg-zinc-800 focus:text-white h-10">
+                  <SelectItem
+                    key={lvl}
+                    value={lvl}
+                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                  >
                     {lvl} Level
                   </SelectItem>
                 ))}
@@ -176,7 +191,9 @@ await signupWithEmail(name, email, password, department, level, role);
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="role" className="text-zinc-300">Account Type</Label>
+            <Label htmlFor="role" className="text-zinc-300">
+              Account Type
+            </Label>
             <Select
               value={role}
               onValueChange={(value) => setRole(value as "student" | "admin")}
@@ -185,10 +202,16 @@ await signupWithEmail(name, email, password, department, level, role);
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem value="student" className="text-white focus:bg-zinc-800 focus:text-white h-10">
+                <SelectItem
+                  value="student"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                >
                   Student
                 </SelectItem>
-                <SelectItem value="admin" className="text-white focus:bg-zinc-800 focus:text-white h-10">
+                <SelectItem
+                  value="admin"
+                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                >
                   Administrator
                 </SelectItem>
               </SelectContent>
