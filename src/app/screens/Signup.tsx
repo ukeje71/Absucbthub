@@ -15,12 +15,9 @@ import {
 import { signupWithEmail } from "../../lib/firebase";
 
 const DEPARTMENTS = [
-  "Computer Science",
-  "Mathematics",
-  "Physics",
-  "Chemistry",
-  "Biology",
-  "Engineering",
+  "Banking & Finance",
+  "Management",
+  "Marketing",
   "Economics",
   "Accounting",
 ];
@@ -68,15 +65,19 @@ export function Signup() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 flex flex-col p-6 overflow-y-auto pb-24">
+    <div className="min-h-screen bg-background flex flex-col p-6 overflow-y-auto pb-24">
       <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
         <div className="flex items-center gap-3 mb-8">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
             <GraduationCap className="w-9 h-9 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">Create Account</h1>
-            <p className="text-zinc-400 text-sm">Join ABSU study community</p>
+            <h1 className="text-2xl font-bold text-foreground">
+              Create Account
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              Join ABSU study community
+            </p>
           </div>
         </div>
 
@@ -101,14 +102,14 @@ export function Signup() {
                 placeholder="User name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
+                className="pl-11 h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-zinc-300">
+            <Label htmlFor="email" className="text-foreground">
               Email
             </Label>
             <div className="relative">
@@ -119,14 +120,14 @@ export function Signup() {
                 placeholder="student@absu.edu.ng"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
+                className="pl-11 h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-sm"
                 required
               />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-zinc-300">
+            <Label htmlFor="password" className="text-foreground">
               Password
             </Label>
             <div className="relative">
@@ -137,7 +138,7 @@ export function Signup() {
                 placeholder="Create a password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
+                className="pl-11 h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-sm"
                 required
                 minLength={6}
               />
@@ -147,19 +148,19 @@ export function Signup() {
           {/* Department, Level, Role selects remain the same */}
 
           <div className="space-y-2">
-            <Label htmlFor="department" className="text-zinc-300">
+            <Label htmlFor="department" className="text-foreground">
               Department
             </Label>
             <Select value={department} onValueChange={setDepartment}>
-              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+              <SelectTrigger className="h-12 min-h-12 bg-input border-border text-foreground rounded-sm">
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-800">
+              <SelectContent className="bg-popover border-border">
                 {DEPARTMENTS.map((dept) => (
                   <SelectItem
                     key={dept}
                     value={dept}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                    className="text-foreground focus:bg-accent focus:text-accent-foreground h-10"
                   >
                     {dept}
                   </SelectItem>
@@ -169,19 +170,19 @@ export function Signup() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="level" className="text-zinc-300">
+            <Label htmlFor="level" className="text-foreground">
               Level
             </Label>
             <Select value={level} onValueChange={setLevel}>
-              <SelectTrigger className="h-12 min-h-12 bg-zinc-900 border-zinc-800 text-white rounded-sm">
+              <SelectTrigger className="h-12 min-h-12 bg-input border-border text-foreground rounded-sm">
                 <SelectValue placeholder="Select level" />
               </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-800">
+              <SelectContent className="bg-popover border-border">
                 {LEVELS.map((lvl) => (
                   <SelectItem
                     key={lvl}
                     value={lvl}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
+                    className="text-foreground focus:bg-accent focus:text-accent-foreground h-10"
                   >
                     {lvl} Level
                   </SelectItem>

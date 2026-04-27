@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import QuizIllustration from "../../assets/images/Quizbackground.jpg";
 
 const slides = [
   {
@@ -66,11 +67,19 @@ export function Onboarding() {
 
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center p-6">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 w-full h-60">
         <div
-          className={`w-32 h-32 rounded-3xl bg-gradient-to-br ${slide.color} flex items-center justify-center shadow-2xl mb-8`}
+          className={`w-full h-60 rounded-x  flex items-center justify-center shadow-2xl mb-8`}
         >
+          {currentSlide === 0 ? (
+            <img
+              src={QuizIllustration}
+              alt="Quiz Illustration"
+              className=" rounded-x object-cover"
+            />
+          ) : (
           <Icon className="w-16 h-16 text-white" />
+          )}
         </div>
 
         <h2 className="text-2xl font-bold text-white text-center mb-4">

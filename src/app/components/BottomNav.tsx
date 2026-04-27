@@ -1,4 +1,4 @@
-import React from "react"
+import React from "react";
 import { Home, Library, Bookmark, User, Trophy, Shield } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
@@ -26,7 +26,7 @@ export function BottomNav() {
       ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-zinc-900 border-t border-zinc-800 z-50 safe-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 safe-bottom">
       <div className="max-w-screen-sm mx-auto flex items-center justify-around px-2 py-2 pb-safe">
         {tabs.map(({ icon: Icon, label, path }) => {
           const isActive = location.pathname === path;

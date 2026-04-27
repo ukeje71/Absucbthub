@@ -31,12 +31,12 @@ export function Profile() {
     Object.values(progress).length > 0
       ? Math.round(
           Object.values(progress).reduce((sum, p) => sum + p.bestScore, 0) /
-            Object.values(progress).length
+            Object.values(progress).length,
         )
       : 0;
   const totalAttempts = Object.values(progress).reduce(
     (sum, p) => sum + p.attemptCount,
-    0
+    0,
   );
 
   const handleLogout = () => {
@@ -47,7 +47,7 @@ export function Profile() {
   const isAdmin = user?.role === "admin";
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24">
+    <div className="min-h-screen bg-background pb-24">
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
         <div className="p-6 pb-4">
@@ -64,7 +64,7 @@ export function Profile() {
                   <h2 className="text-xl font-bold text-white">{user?.name}</h2>
                   {isAdmin && (
                     <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
-                      {user?.role ?"admin" : "Admin"}
+                      {user?.role ? "admin" : "Admin"}
                     </Badge>
                   )}
                 </div>
@@ -112,12 +112,14 @@ export function Profile() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-zinc-800 flex items-center justify-center">
-                    <Moon className="w-5 h-5 text-zinc-400" />
+                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
+                    <Moon className="w-5 h-5 text-muted-foreground" />
                   </div>
                   <div>
-                    <p className="text-white font-medium text-sm">Dark Mode</p>
-                    <p className="text-zinc-500 text-xs">
+                    <p className="text-foreground font-medium text-sm">
+                      Dark Mode
+                    </p>
+                    <p className="text-muted-foreground text-xs">
                       Optimized for night study
                     </p>
                   </div>
@@ -125,7 +127,7 @@ export function Profile() {
                 <Switch checked={isDarkMode} onCheckedChange={toggleDarkMode} />
               </div>
 
-              <Separator className="bg-zinc-800" />
+              <Separator className="bg-border" />
 
               <button className="flex items-center justify-between w-full group">
                 <div className="flex items-center gap-3">

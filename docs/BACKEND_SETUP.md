@@ -1,0 +1,188 @@
+/\*\*
+
+- Backend API Reference Implementation
+-
+- This is a sample Node.js/Express backend for generating quiz questions
+- with multiple-choice options using OpenAI.
+-
+- Setup Instructions:
+- 1.  Create a new Node.js project:
+- mkdir absucbthub-backend
+- cd absucbthub-backend
+- npm init -y
+-
+- 2.  Install dependencies:
+- npm install express dotenv openai cors axios
+-
+- 3.  Create a .env file:
+- OPENAI_API_KEY=your_openai_api_key_here
+- PORT=5000
+- FRONTEND_URL=http://localhost:5173
+-
+- 4.  Create server.js and add the code below
+-
+- 5.  Run the server:
+- node server.js
+  \*/
+
+// ============= SAMPLE SERVER.JS =============
+
+/\*
+const express = require('express');
+const cors = require('cors');
+const { OpenAI } = require('openai');
+require('dotenv').config();
+
+const app = express();
+const client = new OpenAI({
+apiKey: process.env.OPENAI_API_KEY,
+});
+
+app.use(cors({
+origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+}));
+app.use(express.json());
+
+// Generate answers and options for a single question
+app.post('/api/generate-answer', async (req, res) => {
+try {
+const { question, courseId, year } = req.body;
+
+    if (!question) {
+      return res.status(400).json({ error: 'Question text is required' });
+    }
+
+    const prompt = `You are a helpful quiz assistant. Given the following exam question, generate:
+
+1. Four multiple-choice options (A, B, C, D) that are realistic and plausible
+2. The correct answer (indicate which one: A, B, C, or D)
+3. A brief explanation for why this answer is correct
+
+Question: "${question}"
+
+Course Info: ${courseId || 'General'} (${year || 'General'})
+
+Format your response as a valid JSON object with this exact structure:
+{
+"options": ["Option A", "Option B", "Option C", "Option D"],
+"correctAnswer": 0,
+"explanation": "Brief explanation of why the correct answer is right"
+}
+
+Important: Respond ONLY with valid JSON, no additional text.`;
+
+    const message = await client.messages.create({
+      model: 'claude-3-5-sonnet-20241022',
+      max_tokens: 1024,
+      messages: [
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+    });
+
+    // Extract the text content
+    const content = message.content[0];
+    if (content.type !== 'text') {
+      throw new Error('Unexpected response type from API');
+    }
+
+    // Parse the JSON response
+    const result = JSON.parse(content.text);
+
+    return res.json({
+      options: result.options,
+      correctAnswer: result.correctAnswer,
+      explanation: result.explanation,
+    });
+
+} catch (error) {
+console.error('OpenAI API error:', error);
+res.status(500).json({
+error: error.message || 'Failed to generate answer',
+});
+}
+});
+
+// Health check
+app.get('/api/health', (req, res) => {
+res.json({ status: 'OK' });
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+console.log(`Backend server running on port ${PORT}`);
+});
+\*/
+
+// ============= USING WITH OPENAI API DIRECTLY =============
+// If you prefer using OpenAI directly instead of Anthropic Claude:
+
+/\*
+const prompt = `You are a helpful quiz assistant. Given the following exam question, generate:
+
+1. Four multiple-choice options (A, B, C, D) that are realistic and plausible
+2. The correct answer (indicate which one: 0, 1, 2, or 3 for A, B, C, D)
+3. A brief explanation for why this answer is correct
+
+Question: "${question}"
+
+Course Info: ${courseId || 'General'} (${year || 'General'})
+
+Format your response as ONLY a valid JSON object, no extra text:
+{
+"options": ["Option A", "Option B", "Option C", "Option D"],
+"correctAnswer": 0,
+"explanation": "Brief explanation"
+}`;
+
+const response = await client.chat.completions.create({
+model: 'gpt-4-turbo', // or gpt-3.5-turbo for faster/cheaper results
+messages: [
+{
+role: 'user',
+content: prompt,
+},
+],
+temperature: 0.7,
+max_tokens: 1024,
+});
+
+const result = JSON.parse(response.choices[0].message.content);
+\*/
+
+export const BACKEND_SETUP_GUIDE = `
+=== BACKEND SETUP GUIDE ===
+
+Option 1: Using Node.js/Express (Recommended for beginners)
+
+1. Create a new folder: mkdir absucbthub-backend
+2. cd absucbthub-backend && npm init -y
+3. npm install express cors dotenv openai
+4. Create .env with OPENAI_API_KEY and PORT
+5. Copy the server.js code from this file
+6. Run: node server.js
+
+Option 2: Using Python/Flask
+
+1. Create a virtual environment: python -m venv venv
+2. Activate: source venv/bin/activate (or venv\\Scripts\\activate on Windows)
+3. Install: pip install flask python-dotenv openai
+4. Create app.py with similar logic
+5. Run: python app.py
+
+Option 3: Using Vercel/Netlify Serverless Functions
+
+1. Deploy your backend functions as serverless endpoints
+2. Set VITE_API_BASE_URL to your function URL
+3. Your API key stays secure on the server
+
+How to get OpenAI API key:
+
+1. Go to https://platform.openai.com/account/api-keys
+2. Sign up or log in
+3. Create a new secret key
+4. Copy it and add to your backend .env file
+5. NEVER commit this to git - use .env.example as template
+   `;

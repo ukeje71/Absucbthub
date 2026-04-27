@@ -31,8 +31,9 @@ import {
 } from "../components/ui/select";
 import { toast } from "sonner";
 import { createWorker, PSM, OEM } from "tesseract.js";
+import { generateAnswerForQuestion } from "../../lib/ai";
 export function AdminProfile() {
-  const { user, courses, uploadedMaterials, uploadMaterial } = useApp();
+  const { user, courses, uploadedMaterials, saveQuestionSet } = useApp();
   const navigate = useNavigate();
 
   // Form states
@@ -52,7 +53,8 @@ export function AdminProfile() {
       id: string;
       number: number;
       text: string;
-      answer: string;
+      options: string[];
+      correctAnswer: number;
       explanation: string;
     }[]
   >([]);
@@ -93,7 +95,8 @@ export function AdminProfile() {
     id: string;
     number: number;
     text: string;
-    answer: string;
+    options: string[];
+    correctAnswer: number;
     explanation: string;
   }[] => {
     const lines = rawText
@@ -104,7 +107,8 @@ export function AdminProfile() {
       id: string;
       number: number;
       text: string;
-      answer: string;
+      options: string[];
+      correctAnswer: number;
       explanation: string;
     }[] = [];
     let currentNumber = 0;
@@ -122,7 +126,8 @@ export function AdminProfile() {
             id: crypto.randomUUID(),
             number: currentNumber,
             text: currentText.join(" ").trim(),
-            answer: "",
+            options: ["", "", "", ""],
+            correctAnswer: 0,
             explanation: "",
           });
         }
@@ -140,7 +145,8 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: currentNumber,
         text: currentText.join(" ").trim(),
-        answer: "",
+        options: ["", "", "", ""],
+        correctAnswer: 0,
         explanation: "",
       });
     }
@@ -150,7 +156,8 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: 1,
         text: rawText.trim(),
-        answer: "",
+        options: ["", "", "", ""],
+        correctAnswer: 0,
         explanation: "",
       });
     }
@@ -226,24 +233,32 @@ export function AdminProfile() {
     setIsGeneratingAnswers(true);
 
     try {
-      // TODO: Replace this stub with a real AI backend call.
-      // Example: fetch('/api/generate-answers', { method: 'POST', body: JSON.stringify({ questions }) })
-      await new Promise((resolve) => setTimeout(resolve, 900));
+      const enrichedQuestions = await Promise.all(
+        questions.map(async (q) => {
+          const aiResult = await generateAnswerForQuestion(
+            q.text,
+            selectedCourse,
+            selectedYear,
+          );
 
-      setQuestions((prev) =>
-        prev.map((q) => ({
-          ...q,
-          answer: q.answer || "[Generate an answer using AI here]",
-          explanation: q.explanation || "[Add explanation after AI review]",
-        })),
+          return {
+            ...q,
+            options: q.options.some((o) => o.trim())
+              ? q.options
+              : aiResult.options,
+            correctAnswer: q.correctAnswer || aiResult.correctAnswer,
+            explanation: q.explanation || aiResult.explanation,
+          };
+        }),
       );
 
+      setQuestions(enrichedQuestions);
       toast.success(
-        "Answer suggestions generated. Review and edit before saving.",
+        "Multiple-choice options generated. Review and edit before saving.",
       );
     } catch (error) {
       console.error("Answer generation error:", error);
-      toast.error("Failed to generate answers. Try again later.");
+      toast.error("Failed to generate options. Check if backend is running.");
     } finally {
       setIsGeneratingAnswers(false);
     }
@@ -251,11 +266,28 @@ export function AdminProfile() {
 
   const updateQuestion = (
     id: string,
-    field: "number" | "text" | "answer" | "explanation",
-    value: string | number,
+    field:
+      | "number"
+      | "text"
+      | "options"
+      | "correctAnswer"
+      | "explanation"
+      | "optionIndex",
+    value: string | number | string[],
+    optionIdx?: number,
   ) => {
     setQuestions((prev) =>
-      prev.map((q) => (q.id === id ? { ...q, [field]: value } : q)),
+      prev.map((q) => {
+        if (q.id !== id) return q;
+
+        if (field === "optionIndex" && optionIdx !== undefined) {
+          const newOptions = [...q.options];
+          newOptions[optionIdx] = value as string;
+          return { ...q, options: newOptions };
+        }
+
+        return { ...q, [field]: value };
+      }),
     );
   };
 
@@ -273,7 +305,8 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: maxNumber + 1,
         text: "",
-        answer: "",
+        options: ["", "", "", ""],
+        correctAnswer: 0,
         explanation: "",
       },
     ]);
@@ -290,23 +323,34 @@ export function AdminProfile() {
       return;
     }
 
-    try {
-      const payload = {
-        courseId: selectedCourse,
-        year: selectedYear,
-        questions: questions
-          .slice()
-          .sort((a, b) => a.number - b.number)
-          .map((q) => ({
-            id: q.id,
-            number: q.number,
-            question: q.text,
-            answer: q.answer,
-            explanation: q.explanation,
-          })),
-      };
+    // Validate all questions have options
+    const invalidQuestions = questions.filter(
+      (q) =>
+        !q.text.trim() ||
+        q.options.some((opt) => !opt.trim()) ||
+        q.explanation.trim() === "",
+    );
 
-      console.log("Uploading questions:", payload);
+    if (invalidQuestions.length > 0) {
+      toast.error(
+        "All questions must have text, all 4 options, and an explanation",
+      );
+      return;
+    }
+
+    try {
+      const questionPayload = questions
+        .slice()
+        .sort((a, b) => a.number - b.number)
+        .map((q) => ({
+          questionNumber: q.number,
+          question: q.text,
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+          explanation: q.explanation,
+        }));
+
+      await saveQuestionSet(selectedCourse, selectedYear, questionPayload);
 
       toast.success(`${questions.length} questions saved successfully!`);
 
@@ -316,6 +360,7 @@ export function AdminProfile() {
       setSelectedCourse("");
       setSelectedYear("");
     } catch (error) {
+      console.error("Upload error:", error);
       toast.error("Failed to save questions");
     }
   };
@@ -325,7 +370,7 @@ export function AdminProfile() {
   );
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24">
+    <div className="min-h-screen bg-background pb-24">
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/50">
@@ -567,40 +612,71 @@ export function AdminProfile() {
                       onChange={(e) =>
                         updateQuestion(q.id, "text", e.target.value)
                       }
-                      rows={5}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-4 text-zinc-200 text-sm resize-y min-h-[120px]"
+                      rows={4}
+                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-4 text-zinc-200 text-sm resize-y min-h-[100px]"
                       placeholder="Enter question text here..."
                     />
 
-                    <div className="grid gap-4 md:grid-cols-2 mt-4">
-                      <div>
-                        <Label className="text-sm text-zinc-400 mb-2 block">
-                          Answer
-                        </Label>
-                        <textarea
-                          value={q.answer}
-                          onChange={(e) =>
-                            updateQuestion(q.id, "answer", e.target.value)
-                          }
-                          rows={3}
-                          className="w-full bg-zinc-900 border border-zinc-700 rounded p-3 text-zinc-200 text-sm resize-y min-h-[90px]"
-                          placeholder="AI-generated answer or manual answer"
-                        />
+                    <div className="mt-6 space-y-3">
+                      <Label className="text-sm font-semibold text-emerald-400">
+                        Multiple-Choice Options
+                      </Label>
+                      <div className="space-y-2">
+                        {q.options.map((option, optIdx) => {
+                          const optionLetters = ["A", "B", "C", "D"];
+                          const isCorrect = q.correctAnswer === optIdx;
+
+                          return (
+                            <div key={optIdx} className="flex gap-2">
+                              <button
+                                onClick={() =>
+                                  updateQuestion(q.id, "correctAnswer", optIdx)
+                                }
+                                className={`flex items-center justify-center w-10 h-10 rounded text-sm font-semibold transition-colors flex-shrink-0 ${
+                                  isCorrect
+                                    ? "bg-emerald-500 text-white"
+                                    : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                                }`}
+                              >
+                                {optionLetters[optIdx]}
+                              </button>
+                              <input
+                                type="text"
+                                value={option}
+                                onChange={(e) =>
+                                  updateQuestion(
+                                    q.id,
+                                    "optionIndex",
+                                    e.target.value,
+                                    optIdx,
+                                  )
+                                }
+                                className="flex-1 bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600"
+                                placeholder={`Option ${optionLetters[optIdx]}`}
+                              />
+                            </div>
+                          );
+                        })}
                       </div>
-                      <div>
-                        <Label className="text-sm text-zinc-400 mb-2 block">
-                          Explanation
-                        </Label>
-                        <textarea
-                          value={q.explanation}
-                          onChange={(e) =>
-                            updateQuestion(q.id, "explanation", e.target.value)
-                          }
-                          rows={3}
-                          className="w-full bg-zinc-900 border border-zinc-700 rounded p-3 text-zinc-200 text-sm resize-y min-h-[90px]"
-                          placeholder="Optional explanation or notes"
-                        />
-                      </div>
+                      <p className="text-xs text-zinc-500 mt-2">
+                        Click on an option letter to mark it as the correct
+                        answer
+                      </p>
+                    </div>
+
+                    <div className="mt-6">
+                      <Label className="text-sm text-zinc-400 mb-2 block">
+                        Explanation
+                      </Label>
+                      <textarea
+                        value={q.explanation}
+                        onChange={(e) =>
+                          updateQuestion(q.id, "explanation", e.target.value)
+                        }
+                        rows={3}
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded p-3 text-zinc-200 text-sm resize-y min-h-[90px]"
+                        placeholder="Explain why the correct answer is right"
+                      />
                     </div>
                   </div>
                 ))}

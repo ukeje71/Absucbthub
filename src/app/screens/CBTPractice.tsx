@@ -36,7 +36,7 @@ import {
 const generateQuestions = (
   courseTitle: string,
   year: string,
-  count: number = 50
+  count: number = 50,
 ) => {
   return Array.from({ length: count }, (_, i) => ({
     id: `q-${i}`,
@@ -62,13 +62,13 @@ export function CBTPractice() {
 
   const session = sessions.find((s) => s.id === sessionId);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(
-    session?.currentQuestion || 0
+    session?.currentQuestion || 0,
   );
   const [selectedAnswers, setSelectedAnswers] = useState<
     Record<number, number>
   >(session?.answers || {});
   const [bookmarked, setBookmarked] = useState<number[]>(
-    session?.bookmarked || []
+    session?.bookmarked || [],
   );
   const [timeRemaining, setTimeRemaining] = useState(30 * 60); // 90 minutes in seconds
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
@@ -77,7 +77,7 @@ export function CBTPractice() {
     ? generateQuestions(
         session.courseTitle,
         session.year,
-        session.totalQuestions
+        session.totalQuestions,
       )
     : [];
 
@@ -145,7 +145,7 @@ export function CBTPractice() {
     setBookmarked((prev) =>
       prev.includes(currentQuestionIndex)
         ? prev.filter((i) => i !== currentQuestionIndex)
-        : [...prev, currentQuestionIndex]
+        : [...prev, currentQuestionIndex],
     );
   };
 
@@ -214,8 +214,8 @@ export function CBTPractice() {
                             isCurrent
                               ? "bg-emerald-500 text-white"
                               : isAnswered
-                              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                              : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                           }`}
                         >
                           {index + 1}
