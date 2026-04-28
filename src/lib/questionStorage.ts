@@ -19,6 +19,7 @@ export interface StoredQuestion {
   options: string[];
   correctAnswer: number;
   explanation: string;
+  category?: string;
   uploadedBy: string;
   createdAt: number;
 }
@@ -32,6 +33,7 @@ export async function saveQuestionSetToFirestore(
     options: string[];
     correctAnswer: number;
     explanation: string;
+    category?: string;
   }[],
   uploadedBy: string,
 ) {
@@ -48,6 +50,7 @@ export async function saveQuestionSetToFirestore(
       options: question.options,
       correctAnswer: question.correctAnswer,
       explanation: question.explanation,
+      category: question.category || null,
       uploadedBy,
       createdAt: serverTimestamp(),
     });
@@ -75,9 +78,10 @@ export async function fetchQuestionSetFromFirestore(
       year,
       questionNumber: data.questionNumber || 0,
       question: data.question || "",
-      options: data.options || ["", "", "", ""],
+      options: data.options || ["", "", "", "", ""],
       correctAnswer: data.correctAnswer ?? 0,
       explanation: data.explanation || "",
+      category: data.category || undefined,
       uploadedBy: data.uploadedBy || "",
       createdAt:
         data.createdAt && typeof data.createdAt.toMillis === "function"

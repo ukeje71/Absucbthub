@@ -49,6 +49,7 @@ export interface Question {
   options: string[];
   correctAnswer: number;
   explanation?: string;
+  category?: string;
 }
 
 export interface CBTSession {
@@ -142,6 +143,7 @@ interface AppContextType {
       options: string[];
       correctAnswer: number;
       explanation: string;
+      category?: string;
     }[],
   ) => Promise<void>;
   fetchQuestionSet: (
@@ -468,6 +470,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       options: string[];
       correctAnswer: number;
       explanation: string;
+      category?: string;
     }[],
   ) => {
     if (!user) {

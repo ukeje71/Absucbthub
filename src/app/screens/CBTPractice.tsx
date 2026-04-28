@@ -2,6 +2,7 @@ import React from "react";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
+import { StoredQuestion } from "../../lib/questionStorage";
 import {
   ArrowLeft,
   Bookmark,
@@ -32,31 +33,10 @@ import {
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
 
-// Mock questions
-const generateQuestions = (
-  courseTitle: string,
-  year: string,
-  count: number = 50,
-) => {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `q-${i}`,
-    questionNumber: i + 1,
-    question: `Which of the following best describes the concept taught in ${courseTitle} regarding topic ${
-      i + 1
-    }? (${year} Session)`,
-    options: [
-      "This is the first possible answer option for this question",
-      "This is the second possible answer option for this question",
-      "This is the third possible answer option for this question",
-      "This is the fourth possible answer option for this question",
-    ],
-    correctAnswer: Math.floor(Math.random() * 4),
-  }));
-};
-
 export function CBTPractice() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const { sessions, updateCBTSession, completeCBTSession } = useApp();
+  const { sessions, updateCBTSession, completeCBTSession, fetchQuestionSet } =
+    useApp();
   const navigate = useNavigate();
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
 
@@ -72,14 +52,27 @@ export function CBTPractice() {
   );
   const [timeRemaining, setTimeRemaining] = useState(30 * 60); // 90 minutes in seconds
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
+  const [questions, setQuestions] = useState<StoredQuestion[]>([]);
+  const [loadingQuestions, setLoadingQuestions] = useState(true);
 
-  const questions = session
-    ? generateQuestions(
-        session.courseTitle,
-        session.year,
-        session.totalQuestions,
-      )
-    : [];
+  useEffect(() => {
+    if (!session) return;
+
+    setLoadingQuestions(true);
+    fetchQuestionSet(session.courseId, session.year)
+      .then((data) => {
+        setQuestions(data);
+        setLoadingQuestions(false);
+        if (currentQuestionIndex >= data.length) {
+          setCurrentQuestionIndex(0);
+        }
+      })
+      .catch((error) => {
+        console.error("Error loading questions:", error);
+        setQuestions([]);
+        setLoadingQuestions(false);
+      });
+  }, [session?.courseId, session?.year, fetchQuestionSet]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -102,7 +95,14 @@ export function CBTPractice() {
         bookmarked,
       });
     }
-  }, [currentQuestionIndex, selectedAnswers, bookmarked]);
+  }, [
+    currentQuestionIndex,
+    selectedAnswers,
+    bookmarked,
+    sessionId,
+    session,
+    updateCBTSession,
+  ]);
 
   if (!session) {
     return (
@@ -112,9 +112,36 @@ export function CBTPractice() {
     );
   }
 
+  if (loadingQuestions) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <p className="text-zinc-400">Loading practice questions...</p>
+      </div>
+    );
+  }
+
+  if (!loadingQuestions && questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6">
+        <div className="max-w-screen-sm text-center">
+          <h2 className="text-white text-xl font-semibold mb-3">
+            No Questions Available
+          </h2>
+          <p className="text-zinc-400">
+            There are no stored practice questions for {session.courseTitle} (
+            {session.year}). Please ask an administrator to upload questions for
+            this course.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const currentQuestion = questions[currentQuestionIndex];
   const answeredCount = Object.keys(selectedAnswers).length;
-  const progressPercentage = (answeredCount / questions.length) * 100;
+  const progressPercentage = questions.length
+    ? (answeredCount / questions.length) * 100
+    : 0;
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);

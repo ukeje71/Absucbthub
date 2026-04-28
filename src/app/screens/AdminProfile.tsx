@@ -39,15 +39,19 @@ export function AdminProfile() {
   // Form states
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
-  const [mode, setMode] = useState<"image" | "pdf">("image");
+  const [mode, setMode] = useState<"image" | "pdf" | "manual">("image");
 
   // Image OCR states
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [pdfFiles, setPdfFiles] = useState<File[]>([]);
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [isGeneratingAnswers, setIsGeneratingAnswers] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
-  // Editable questions
+  const optionLetters = ["A", "B", "C", "D", "E"];
+
+  // Editable questions (for both OCR and manual)
   const [questions, setQuestions] = useState<
     {
       id: string;
@@ -56,6 +60,7 @@ export function AdminProfile() {
       options: string[];
       correctAnswer: number;
       explanation: string;
+      category?: string;
     }[]
   >([]);
 
@@ -63,14 +68,6 @@ export function AdminProfile() {
     navigate("/profile");
     return null;
   }
-
-  // Toggle between Image OCR and PDF (PDF coming later)
-  const toggleMode = () => {
-    setMode(mode === "image" ? "pdf" : "image");
-    setQuestions([]);
-    setImageFiles([]);
-    setImagePreviews([]);
-  };
 
   // Handle multiple image upload
   const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -88,6 +85,19 @@ export function AdminProfile() {
     setQuestions([]); // Clear previous results
   };
 
+  const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((file) =>
+      file.type === "application/pdf",
+    );
+
+    if (files.length === 0) {
+      toast.error("Please select a valid PDF file");
+      return;
+    }
+
+    setPdfFiles(files);
+  };
+
   // Improved Question Parser
   const parseQuestions = (
     rawText: string,
@@ -98,6 +108,7 @@ export function AdminProfile() {
     options: string[];
     correctAnswer: number;
     explanation: string;
+    category?: string;
   }[] => {
     const lines = rawText
       .split(/\n+/)
@@ -110,6 +121,7 @@ export function AdminProfile() {
       options: string[];
       correctAnswer: number;
       explanation: string;
+      category?: string;
     }[] = [];
     let currentNumber = 0;
     let currentText: string[] = [];
@@ -126,7 +138,7 @@ export function AdminProfile() {
             id: crypto.randomUUID(),
             number: currentNumber,
             text: currentText.join(" ").trim(),
-            options: ["", "", "", ""],
+            options: ["", "", "", "", ""],
             correctAnswer: 0,
             explanation: "",
           });
@@ -145,7 +157,7 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: currentNumber,
         text: currentText.join(" ").trim(),
-        options: ["", "", "", ""],
+        options: ["", "", "", "", ""],
         correctAnswer: 0,
         explanation: "",
       });
@@ -156,7 +168,7 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: 1,
         text: rawText.trim(),
-        options: ["", "", "", ""],
+        options: ["", "", "", "", ""],
         correctAnswer: 0,
         explanation: "",
       });
@@ -272,6 +284,7 @@ export function AdminProfile() {
       | "options"
       | "correctAnswer"
       | "explanation"
+      | "category"
       | "optionIndex",
     value: string | number | string[],
     optionIdx?: number,
@@ -305,9 +318,10 @@ export function AdminProfile() {
         id: crypto.randomUUID(),
         number: maxNumber + 1,
         text: "",
-        options: ["", "", "", ""],
+        options: ["", "", "", "", ""],
         correctAnswer: 0,
         explanation: "",
+        category: "",
       },
     ]);
   };
@@ -327,16 +341,18 @@ export function AdminProfile() {
     const invalidQuestions = questions.filter(
       (q) =>
         !q.text.trim() ||
-        q.options.some((opt) => !opt.trim()) ||
+        q.options.filter((opt) => opt.trim()).length < 4 ||
         q.explanation.trim() === "",
     );
 
     if (invalidQuestions.length > 0) {
       toast.error(
-        "All questions must have text, all 4 options, and an explanation",
+        "All questions must have text, at least 4 options filled, and an explanation",
       );
       return;
     }
+
+    setIsUploading(true);
 
     try {
       const questionPayload = questions
@@ -348,6 +364,7 @@ export function AdminProfile() {
           options: q.options,
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
+          category: q.category || undefined,
         }));
 
       await saveQuestionSet(selectedCourse, selectedYear, questionPayload);
@@ -362,6 +379,8 @@ export function AdminProfile() {
     } catch (error) {
       console.error("Upload error:", error);
       toast.error("Failed to save questions");
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -414,20 +433,28 @@ export function AdminProfile() {
 
           {/* Mode Toggle */}
           <Card className="bg-zinc-900 border-zinc-800 p-4">
-            <div className="flex items-center justify-between">
-              <Label className="text-white">Extraction Method</Label>
-              <button
-                onClick={toggleMode}
-                className="flex items-center gap-2 text-emerald-400 hover:text-emerald-300 transition-colors"
-              >
-                {mode === "image" ? (
-                  <ToggleLeft className="w-6 h-6" />
-                ) : (
-                  <ToggleRight className="w-6 h-6" />
-                )}
-                <span className="font-medium capitalize">{mode} Mode</span>
-              </button>
+            <div className="flex flex-col gap-3">
+            <Label className="text-white">Extraction Method</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { value: "image", label: "Image OCR" },
+                { value: "pdf", label: "PDF Upload" },
+                { value: "manual", label: "Manual Entry" },
+              ].map((method) => (
+                <button
+                  key={method.value}
+                  onClick={() => setMode(method.value as "image" | "pdf" | "manual")}
+                  className={`rounded-lg border px-3 py-3 text-sm font-medium transition-colors ${
+                    mode === method.value
+                      ? "bg-emerald-500 text-black border-emerald-500"
+                      : "bg-zinc-950 text-zinc-300 border-zinc-700 hover:border-emerald-500"
+                  }`}
+                >
+                  {method.label}
+                </button>
+              ))}
             </div>
+          </div>
           </Card>
 
           {/* Course & Year Selection */}
@@ -536,17 +563,79 @@ export function AdminProfile() {
             </Card>
           )}
 
+          {mode === "pdf" && (
+            <Card className="bg-zinc-900 border-zinc-800 p-6">
+              <div className="flex items-center gap-2 mb-5">
+                <FileText className="w-5 h-5 text-emerald-400" />
+                <h3 className="font-semibold text-white">Upload PDF</h3>
+              </div>
+
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={handlePdfChange}
+                className="hidden"
+                id="pdf-upload"
+              />
+              <label
+                htmlFor="pdf-upload"
+                className="flex flex-col items-center justify-center gap-3 w-full p-8 bg-zinc-800 border-2 border-dashed border-zinc-700 rounded-sm cursor-pointer hover:border-emerald-500/50 transition-colors"
+              >
+                <FileText className="w-8 h-8 text-zinc-400" />
+                <span className="text-sm text-zinc-300">
+                  {pdfFiles.length > 0
+                    ? `${pdfFiles.length} PDF file(s) selected`
+                    : "Click to upload a quiz PDF"}
+                </span>
+              </label>
+
+              <p className="mt-4 text-sm text-zinc-400">
+                PDF extraction support is coming soon. For now, upload PDF files
+                and then add questions manually or via image OCR.
+              </p>
+            </Card>
+          )}
+
+          {mode === "manual" && (
+            <Card className="bg-zinc-900 border-zinc-800 p-6">
+              <div className="flex items-center gap-2 mb-5">
+                <BookOpen className="w-5 h-5 text-emerald-400" />
+                <h3 className="font-semibold text-white">Bulk Manual Question Entry</h3>
+              </div>
+
+              <p className="text-sm text-zinc-400 mb-6">
+                Add multiple questions below. All questions will be saved together when you submit.
+              </p>
+
+              <div className="space-y-6">
+                <Button
+                  onClick={addNewQuestion}
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 h-12"
+                >
+                  <Plus className="w-5 h-5 mr-2" />
+                  Add New Question
+                </Button>
+
+                {questions.length === 0 && (
+                  <div className="text-center py-8">
+                    <BookOpen className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
+                    <p className="text-zinc-400">No questions added yet. Click "Add New Question" to start.</p>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
           {/* Editable Questions Section */}
           {questions.length > 0 && (
             <Card className="bg-zinc-900 border-zinc-800 p-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
                 <div>
                   <h3 className="font-semibold text-white">
-                    Review & Edit Questions
+                    Questions to Upload ({questions.length})
                   </h3>
                   <p className="text-sm text-zinc-400">
-                    Each question can now store an AI-generated answer and
-                    explanation.
+                    Review and edit all questions before submitting. Questions from OCR, PDF, or manual entry are shown here.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -617,13 +706,28 @@ export function AdminProfile() {
                       placeholder="Enter question text here..."
                     />
 
+                    <div className="mt-4">
+                      <Label className="text-sm text-zinc-400 mb-2 block">
+                        Category / Subject (Optional)
+                      </Label>
+                      <input
+                        type="text"
+                        value={q.category || ""}
+                        onChange={(e) =>
+                          updateQuestion(q.id, "category", e.target.value)
+                        }
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-zinc-200 text-sm"
+                        placeholder="e.g., Accounting Principles, Marketing"
+                      />
+                    </div>
+
                     <div className="mt-6 space-y-3">
                       <Label className="text-sm font-semibold text-emerald-400">
                         Multiple-Choice Options
                       </Label>
                       <div className="space-y-2">
                         {q.options.map((option, optIdx) => {
-                          const optionLetters = ["A", "B", "C", "D"];
+                          const optionLetters = ["A", "B", "C", "D", "E"];
                           const isCorrect = q.correctAnswer === optIdx;
 
                           return (
@@ -684,10 +788,17 @@ export function AdminProfile() {
 
               <Button
                 onClick={handleFinalUpload}
-                disabled={!selectedCourse || !selectedYear}
+                disabled={!selectedCourse || !selectedYear || isUploading}
                 className="w-full mt-8 bg-emerald-500 hover:bg-emerald-600 h-12 text-lg"
               >
-                Upload {questions.length} Questions to Course
+                {isUploading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                    Uploading {questions.length} Questions...
+                  </>
+                ) : (
+                  `Upload ${questions.length} Questions to Course`
+                )}
               </Button>
             </Card>
           )}
