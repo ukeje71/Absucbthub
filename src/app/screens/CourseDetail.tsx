@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Play, FileText, Download, Check } from "lucide-react";
@@ -14,8 +14,24 @@ export function CourseDetail() {
     downloadedCourses,
     toggleDownload,
     createCBTSession,
+    isAuthenticated,
+    user,
   } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
 
   const course = courses.find((c) => c.id === courseId);
   const courseProgress = courseId ? progress[courseId] : undefined;
@@ -110,7 +126,7 @@ export function CourseDetail() {
                     {courseProgress.lastAttempt
                       ? new Date(courseProgress.lastAttempt).toLocaleDateString(
                           "en-US",
-                          { month: "short", day: "numeric" }
+                          { month: "short", day: "numeric" },
                         )
                       : "-"}
                   </p>

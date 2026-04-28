@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
@@ -17,13 +17,22 @@ import { Button } from "../components/ui/button";
 import { Progress } from "../components/ui/progress";
 
 export function Home() {
-  const { user, sessions, progress, courses, leaderboard } = useApp();
+  const { user, sessions, progress, courses, leaderboard, isAuthenticated } =
+    useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const activeSessions = sessions.filter((s) => !s.endTime);
   const recentCourses = Object.keys(progress)
     .sort(
-      (a, b) => (progress[b].lastAttempt || 0) - (progress[a].lastAttempt || 0)
+      (a, b) => (progress[b].lastAttempt || 0) - (progress[a].lastAttempt || 0),
     )
     .slice(0, 3)
     .map((courseId) => courses.find((c) => c.id === courseId))
@@ -31,19 +40,19 @@ export function Home() {
 
   const totalAttempts = Object.values(progress).reduce(
     (sum, p) => sum + p.attemptCount,
-    0
+    0,
   );
   const avgScore =
     Object.values(progress).length > 0
       ? Math.round(
           Object.values(progress).reduce((sum, p) => sum + p.bestScore, 0) /
-            Object.values(progress).length
+            Object.values(progress).length,
         )
       : 0;
 
   // Leaderboard
   const currentUserEntry = leaderboard.find(
-    (entry) => entry.userId === user?.id
+    (entry) => entry.userId === user?.id,
   );
   return (
     <div className="min-h-screen bg-zinc-950 pb-24">

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
@@ -33,8 +33,16 @@ import { toast } from "sonner";
 import { createWorker, PSM, OEM } from "tesseract.js";
 import { generateAnswerForQuestion } from "../../lib/ai";
 export function AdminProfile() {
-  const { user, courses, uploadedMaterials, saveQuestionSet } = useApp();
+  const { user, courses, uploadedMaterials, saveQuestionSet, isAuthenticated } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user && user.role !== "admin") {
+      navigate("/home");
+    }
+  }, [isAuthenticated, user, navigate]);
 
   // Form states
   const [selectedCourse, setSelectedCourse] = useState("");

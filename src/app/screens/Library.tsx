@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
@@ -17,11 +17,20 @@ import {
 } from "../components/ui/select";
 
 export function Library() {
-  const { user, courses, downloadedCourses, toggleDownload } = useApp();
+  const { user, courses, downloadedCourses, toggleDownload, isAuthenticated } =
+    useApp();
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [departmentFilter, setDepartmentFilter] = useState<string>("all");
-  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const departments = Array.from(new Set(courses.map((c) => c.department)));
   const levels = Array.from(new Set(courses.map((c) => c.level)));
@@ -38,10 +47,10 @@ export function Library() {
 
   // Recommend courses from user's department
   const recommendedCourses = filteredCourses.filter(
-    (c) => c.department === user?.department && c.level === user?.level
+    (c) => c.department === user?.department && c.level === user?.level,
   );
   const otherCourses = filteredCourses.filter(
-    (c) => !(c.department === user?.department && c.level === user?.level)
+    (c) => !(c.department === user?.department && c.level === user?.level),
   );
 
   return (

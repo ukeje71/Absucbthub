@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
@@ -15,9 +15,29 @@ import {
 import { Badge } from "../components/ui/badge";
 
 export function Saved() {
-  const { savedQuestions, downloadedCourses, courses, toggleDownload } =
-    useApp();
+  const {
+    savedQuestions,
+    downloadedCourses,
+    courses,
+    toggleDownload,
+    isAuthenticated,
+    user,
+  } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
   const [activeTab, setActiveTab] = useState("bookmarks");
 
   const downloadedCoursesList = downloadedCourses

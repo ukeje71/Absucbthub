@@ -10,20 +10,20 @@ export function BottomNav() {
 
   const isAdmin = user?.role === "admin";
 
-  const tabs = isAdmin
-    ? [
-        { icon: Home, label: "Home", path: "/home" },
-        { icon: Shield, label: "Admin", path: "/admin" },
-        { icon: Trophy, label: "Ranks", path: "/leaderboard" },
-        { icon: User, label: "Profile", path: "/profile" },
-      ]
-    : [
-        { icon: Home, label: "Home", path: "/home" },
-        { icon: Library, label: "Library", path: "/library" },
-        { icon: Bookmark, label: "Saved", path: "/saved" },
-        { icon: Trophy, label: "Ranks", path: "/leaderboard" },
-        { icon: User, label: "Profile", path: "/profile" },
-      ];
+  const adminTabs = [
+    { icon: Shield, label: "Admin", path: "/admin" },
+    { icon: User, label: "Profile", path: "/profile" },
+  ];
+
+  const studentTabs = [
+    { icon: Home, label: "Home", path: "/home" },
+    { icon: Library, label: "Library", path: "/library" },
+    { icon: Bookmark, label: "Saved", path: "/saved" },
+    { icon: Trophy, label: "Ranks", path: "/leaderboard" },
+    { icon: User, label: "Profile", path: "/profile" },
+  ];
+
+  const tabs = isAdmin ? adminTabs : studentTabs;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 safe-bottom">

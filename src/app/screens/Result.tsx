@@ -1,4 +1,4 @@
-import React from "react";
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import {
@@ -18,8 +18,22 @@ import { Progress } from "../components/ui/progress";
 
 export function Result() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const { sessions, courses } = useApp();
+  const { sessions, courses, isAuthenticated, user } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
 
   const session = sessions.find((s) => s.id === sessionId);
   const course = session
@@ -79,7 +93,7 @@ export function Result() {
         <div className="p-6">
           <Card
             className={`bg-gradient-to-br ${getScoreGradient(
-              score
+              score,
             )} border-0 p-8 text-center mb-6`}
           >
             <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -90,8 +104,8 @@ export function Result() {
               {score >= 70
                 ? "Excellent Work!"
                 : score >= 50
-                ? "Good Effort!"
-                : "Keep Practicing!"}
+                  ? "Good Effort!"
+                  : "Keep Practicing!"}
             </p>
             <p className="text-white/70 text-sm">
               {course.code} • {session.year} Session

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
@@ -14,13 +14,27 @@ import { Card } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 
 export function Leaderboard() {
-  const { leaderboard, user } = useApp();
+  const { leaderboard, user, isAuthenticated } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
 
   const getRankIcon = (rank: number) => {
     if (rank === 1) return <Crown />;
     if (rank === 2) return <Medal />;
-    if (rank === 3) return <Medal  />;
+    if (rank === 3) return <Medal />;
     return <span className="text-zinc-500 font-bold text-sm">#{rank}</span>;
   };
 
@@ -37,7 +51,7 @@ export function Leaderboard() {
   const topThree = leaderboard.slice(0, 3);
   const others = leaderboard.slice(3);
   const currentUserEntry = leaderboard.find(
-    (entry) => entry.userId === user?.id
+    (entry) => entry.userId === user?.id,
   );
 
   return (

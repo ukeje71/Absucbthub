@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
@@ -22,9 +22,22 @@ import { Separator } from "../components/ui/separator";
 import { Badge } from "../components/ui/badge";
 
 export function Profile() {
-  const { user, logout, isDarkMode, toggleDarkMode, progress, sessions } =
-    useApp();
+  const {
+    user,
+    logout,
+    isDarkMode,
+    toggleDarkMode,
+    progress,
+    sessions,
+    isAuthenticated,
+  } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    }
+  }, [isAuthenticated, navigate]);
 
   const totalTests = sessions.filter((s) => s.endTime).length;
   const avgScore =

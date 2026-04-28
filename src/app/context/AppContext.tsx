@@ -286,15 +286,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
             if (userDoc.exists()) {
               const profile = userDoc.data();
+              const isAdmin = firebaseUser.email === "ukejeisaac71@gmail.com";
               setUser({
                 id: firebaseUser.uid,
                 name: profile.name || firebaseUser.displayName || "",
                 email: firebaseUser.email || "",
                 department: profile.department || "Computer Science",
                 level: profile.level || "200",
-                role: (profile.role as "student" | "admin") || "student",
+                role: isAdmin ? "admin" : "student",
               });
             } else {
+              const isAdmin = firebaseUser.email === "ukejeisaac71@gmail.com";
               setUser({
                 id: firebaseUser.uid,
                 name:
@@ -304,7 +306,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                 email: firebaseUser.email || "",
                 department: "Computer Science",
                 level: "200",
-                role: "student",
+                role: isAdmin ? "admin" : "student",
               });
             }
           } catch (err) {

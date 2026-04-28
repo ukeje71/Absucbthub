@@ -35,9 +35,24 @@ import {
 
 export function CBTPractice() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const { sessions, updateCBTSession, completeCBTSession, fetchQuestionSet } =
-    useApp();
+  const {
+    sessions,
+    updateCBTSession,
+    completeCBTSession,
+    fetchQuestionSet,
+    isAuthenticated,
+    user,
+  } = useApp();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
+
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
 
   const session = sessions.find((s) => s.id === sessionId);

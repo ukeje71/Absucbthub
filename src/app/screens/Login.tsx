@@ -1,35 +1,61 @@
 import React from "react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
-import { GraduationCap, Mail, Lock, Shield } from "lucide-react";
+import { GraduationCap, Mail, Lock } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
 
 export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"student" | "admin">("student");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
-  const { login } = useApp();
+  const { login, user, isAuthenticated } = useApp();
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.email === "ukejeisaac71@gmail.com") {
+        navigate("/admin");
+      } else {
+        navigate("/home");
+      }
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
+    setError("");
     try {
       await login(email, password);
-      navigate("/home");
-    } catch (error) {
+      // Navigation will be handled by useEffect above
+    } catch (error: any) {
       console.error(error);
+      // Handle different Firebase auth errors
+      if (error.code === "auth/user-not-found") {
+        setError(
+          "No account found with this email. Please sign up or contact support.",
+        );
+      } else if (error.code === "auth/wrong-password") {
+        setError(
+          "Invalid email or password. Please check your credentials and try again.",
+        );
+      } else if (error.code === "auth/invalid-email") {
+        setError("Please enter a valid email address.");
+      } else if (error.code === "auth/too-many-requests") {
+        setError(
+          "Too many failed attempts. Please wait a few minutes before trying again.",
+        );
+      } else if (error.code === "auth/network-request-failed") {
+        setError(
+          "Network error. Please check your internet connection and try again.",
+        );
+      } else {
+        setError("An unexpected error occurred. Please try again later.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -87,42 +113,6 @@ export function Login() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="role" className="text-zinc-300">
-              Login As
-            </Label>
-            <Select
-              value={role}
-              onValueChange={(value) =>
-                setRole(value as "student" | "admin" )
-              }
-            >
-              <SelectTrigger className="h-12 min-h-13 bg-zinc-900 border-zinc-800 text-white rounded-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem
-                  value="student"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  Student
-                </SelectItem>
-                {/* <SelectItem
-                  value="lecturer"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  Lecturer
-                </SelectItem> */}
-                <SelectItem
-                  value="admin"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  Administrator
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           <button
             type="button"
             onClick={() => navigate("/forgot-password")}
@@ -138,6 +128,12 @@ export function Login() {
           >
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
+
+          {error && (
+            <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-sm">
+              <p className="text-red-400 text-sm text-center">{error}</p>
+            </div>
+          )}
         </form>
 
         <div className="mt-6 text-center">
