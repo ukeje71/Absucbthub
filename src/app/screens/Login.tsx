@@ -6,6 +6,8 @@ import { GraduationCap, Mail, Lock } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { toast } from "sonner";
+
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -129,11 +131,11 @@ export function Login() {
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
 
-          {error && (
+          {/* {error && (
             <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-sm">
               <p className="text-red-400 text-sm text-center">{error}</p>
             </div>
-          )}
+          )} */}
         </form>
 
         <div className="mt-6 text-center">
