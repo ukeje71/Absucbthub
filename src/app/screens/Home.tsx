@@ -69,7 +69,7 @@ export function Home() {
               </p>
             </div>
             <div className="flex items-center gap-2 bg-zinc-900 border-zinc-800 px-3 py-2  border rounded-sm">
-              <Flame className="w-5 h-5 text-emerald-400 " />
+              <Flame className="w-5 h-5 text-primary" />
               {currentUserEntry && (
                 <p className="text-white font-bold">{currentUserEntry.rank}</p>
               )}
@@ -78,9 +78,9 @@ export function Home() {
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 gap-3 mb-6">
-            <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-4">
+            <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-4">
               <div className="flex items-center gap-2 mb-2">
-                <TrendingUp className="w-4 h-4 text-emerald-400" />
+                <TrendingUp className="w-4 h-4 text-primary" />
                 <span className="text-xs text-zinc-400">Best Score</span>
               </div>
               <p className="text-2xl font-bold text-white">{avgScore}%</p>
@@ -104,7 +104,7 @@ export function Home() {
             {activeSessions.map((session) => (
               <Card
                 key={session.id}
-                className="bg-gradient-to-r mb-4 from-emerald-600 to-emerald-500 border-0 p-4 cursor-pointer hover:from-emerald-500 hover:to-emerald-600 transition-all"
+                className="bg-gradient-to-r mb-4 from-primary to-primary/90 border-0 p-4 cursor-pointer hover:from-primary/90 hover:to-primary transition-all"
                 onClick={() => navigate(`/cbt/${session.id}`)}
               >
                 <div className="flex items-start justify-between mb-3">
@@ -112,7 +112,7 @@ export function Home() {
                     <h3 className="font-semibold text-white mb-1">
                       {session.courseTitle}
                     </h3>
-                    <p className="text-emerald-100 text-sm">
+                    <p className="text-primary-foreground text-sm">
                       {session.year} Session
                     </p>
                   </div>
@@ -122,9 +122,9 @@ export function Home() {
                   value={
                     (session.currentQuestion / session.totalQuestions) * 100
                   }
-                  className="h-2 bg-emerald-400/30"
+                  className="h-2 bg-primary/30"
                 />
-                <p className="text-emerald-100 text-xs mt-2">
+                <p className="text-primary-foreground text-xs mt-2">
                   Question {session.currentQuestion + 1} of{" "}
                   {session.totalQuestions}
                 </p>
@@ -142,7 +142,7 @@ export function Home() {
               </h2>
               <button
                 onClick={() => navigate("/library")}
-                className="text-emerald-400 text-sm font-medium hover:underline"
+                className="text-primary text-sm font-medium hover:underline"
               >
                 View all
               </button>
@@ -167,7 +167,7 @@ export function Home() {
                         </p>
                         <div className="flex items-center gap-4 text-xs text-zinc-500">
                           <span>{courseProgress.attemptCount} attempts</span>
-                          <span className="text-emerald-400 font-medium">
+                          <span className="text-primary font-medium">
                             {courseProgress.bestScore}% best
                           </span>
                         </div>
@@ -191,7 +191,7 @@ export function Home() {
               onClick={() => navigate("/library")}
               className="h-auto flex-col gap-2 py-4 bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 rounded-sm"
             >
-              <Play className="w-6 h-6 text-emerald-400" />
+              <Play className="w-6 h-6 text-primary" />
               <span className="text-sm">Start Practice</span>
             </Button>
             <Button
@@ -225,7 +225,7 @@ export function Home() {
             </p>
             <Button
               onClick={() => navigate("/library")}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-sm"
             >
               Browse Library
             </Button>

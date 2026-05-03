@@ -1,4 +1,4 @@
-import React from "react"
+import React from "react";
 import { useEffect, useState } from "react";
 import { X, Download, Smartphone } from "lucide-react";
 import { Card } from "./ui/card";
@@ -72,7 +72,7 @@ export function PWAInstallPrompt() {
 
   return (
     <div className="fixed bottom-20 left-0 right-0 z-50 px-4 pb-safe animate-in slide-in-from-bottom-5 duration-500">
-      <Card className="max-w-screen-sm mx-auto bg-gradient-to-br from-emerald-500 to-emerald-600 border-0 shadow-2xl shadow-emerald-500/20 p-5">
+      <Card className="max-w-screen-sm mx-auto bg-gradient-to-br from-primary to-primary/80 border-0 shadow-2xl shadow-primary/20 p-5">
         <button
           onClick={handleDismiss}
           className="absolute top-3 right-3 w-8 h-8 rounded-sm bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
@@ -89,7 +89,7 @@ export function PWAInstallPrompt() {
             <h3 className="font-bold text-white mb-1">
               Install ABSU Past Questions
             </h3>
-            <p className="text-emerald-50 text-sm mb-4 leading-relaxed">
+            <p className="text-primary-foreground text-sm mb-4 leading-relaxed">
               Add this app to your home screen for quick access, offline study,
               and a better experience!
             </p>
@@ -97,7 +97,7 @@ export function PWAInstallPrompt() {
             <div className="flex gap-2">
               <Button
                 onClick={handleInstall}
-                className="bg-white text-emerald-600 hover:bg-emerald-50 font-semibold rounded-sm h-10 px-4 flex-1"
+                className="bg-white text-primary hover:bg-primary-foreground font-semibold rounded-sm h-10 px-4 flex-1"
               >
                 <Download className="w-4 h-4 mr-2" />
                 Install App

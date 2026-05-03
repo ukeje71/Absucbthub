@@ -35,9 +35,7 @@ export function BottomNav() {
               key={path}
               onClick={() => navigate(path)}
               className={`flex flex-col items-center gap-1 px-4 py-2 rounded-sm transition-colors ${
-                isActive
-                  ? "text-emerald-400"
-                  : "text-zinc-500 hover:text-zinc-300"
+                isActive ? "text-primary" : "text-zinc-500 hover:text-zinc-300"
               }`}
             >
               <Icon className="w-5 h-5" />

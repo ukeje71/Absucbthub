@@ -61,14 +61,14 @@ export function Saved() {
             <TabsList className="grid w-full h-full grid-cols-2 bg-zinc-900 p-1 rounded-sm">
               <TabsTrigger
                 value="bookmarks"
-                className="rounded-sm data-[state=active]:bg-emerald-500 p-2 data-[state=active]:text-white"
+                className="rounded-sm data-[state=active]:bg-primary p-2 data-[state=active]:text-white"
               >
                 <Bookmark className="w-4 h-4 mr-2" />
                 Bookmarks
               </TabsTrigger>
               <TabsTrigger
                 value="downloads"
-                className="rounded-sm data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
+                className="rounded-sm data-[state=active]:bg-primary data-[state=active]:text-white"
               >
                 <Download className="w-4 h-4 mr-2" />
                 Downloads
@@ -89,7 +89,7 @@ export function Saved() {
                   </p>
                   <Button
                     onClick={() => navigate("/library")}
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+                    className="bg-primary hover:bg-primary/90 text-white rounded-sm"
                   >
                     Start Practicing
                   </Button>
@@ -110,7 +110,7 @@ export function Saved() {
                             Which of the following best describes the concept
                             taught in this topic?
                           </p>
-                          <Badge className="bg-emerald-500/20 text-emerald-400 border-0 text-xs">
+                          <Badge className="bg-primary/20 text-primary border-0 text-xs">
                             CSC 201
                           </Badge>
                         </div>
@@ -142,7 +142,7 @@ export function Saved() {
                   </p>
                   <Button
                     onClick={() => navigate("/library")}
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+                    className="bg-primary hover:bg-primary/90 text-white rounded-sm"
                   >
                     Browse Library
                   </Button>
@@ -153,8 +153,8 @@ export function Saved() {
                     <p className="text-zinc-400 text-sm">
                       {downloadedCoursesList.length} downloaded courses
                     </p>
-                    <div className="flex items-center gap-1.5 text-emerald-400 text-xs">
-                      <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <div className="flex items-center gap-1.5 text-primary text-xs">
+                      <div className="w-2 h-2 rounded-full bg-primary" />
                       Available Offline
                     </div>
                   </div>
@@ -166,8 +166,8 @@ export function Saved() {
                         className="bg-zinc-900 border-zinc-800 p-4"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center shrink-0">
-                            <FileText className="w-6 h-6 text-emerald-400" />
+                          <div className="w-12 h-12 rounded-sm bg-primary/10 flex items-center justify-center shrink-0">
+                            <FileText className="w-6 h-6 text-primary" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <h3 className="font-semibold text-white mb-1">

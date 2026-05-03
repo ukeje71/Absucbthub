@@ -8,7 +8,6 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
 
-
 export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,8 +20,10 @@ export function Login() {
     if (isAuthenticated && user) {
       if (user.email === "ukejeisaac71@gmail.com") {
         navigate("/admin");
+        toast.success("Welcome Again");
       } else {
         navigate("/home");
+        toast.success("Welcome Again");
       }
     }
   }, [isAuthenticated, user, navigate]);
@@ -35,7 +36,7 @@ export function Login() {
       await login(email, password);
       // Navigation will be handled by useEffect above
     } catch (error: any) {
-      console.error(error);
+      toast.error("something went wrong ");
       // Handle different Firebase auth errors
       if (error.code === "auth/user-not-found") {
         setError(
@@ -67,7 +68,7 @@ export function Login() {
     <div className="min-h-screen bg-zinc-950 flex flex-col p-6">
       <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
             <GraduationCap className="w-9 h-9 text-white" />
           </div>
           <div>
@@ -118,7 +119,7 @@ export function Login() {
           <button
             type="button"
             onClick={() => navigate("/forgot-password")}
-            className="text-emerald-400 text-sm hover:underline"
+            className="text-primary text-sm hover:underline"
           >
             Forgot password?
           </button>
@@ -126,7 +127,7 @@ export function Login() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground h-12 rounded-sm font-medium"
           >
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
@@ -143,7 +144,7 @@ export function Login() {
             Don't have an account?{" "}
             <button
               onClick={() => navigate("/signup")}
-              className="text-emerald-400 font-medium hover:underline"
+              className="text-primary font-medium hover:underline"
             >
               Sign Up
             </button>

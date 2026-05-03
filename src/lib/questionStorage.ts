@@ -2,14 +2,17 @@ import {
   collection,
   doc,
   getDocs,
-  orderBy,
+  addDoc,
+  updateDoc,
+  deleteDoc,
   query,
-  serverTimestamp,
   where,
-  writeBatch,
+  orderBy,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
 
+// ====================== INTERFACES ======================
 export interface StoredQuestion {
   id: string;
   courseId: string;
@@ -20,10 +23,43 @@ export interface StoredQuestion {
   correctAnswer: number;
   explanation: string;
   category?: string;
-  uploadedBy: string;
-  createdAt: number;
+  examFormat: "objective" | "theory";
+  faculty?: string;
+  department?: string;
+  createdAt: any;
 }
 
+export interface StoredCourse {
+  id: string;
+  code: string;
+  title: string;
+  semester: string;
+  level: string;
+  department: string;
+  createdAt: any;
+}
+
+export interface StoredFaculty {
+  id: string;
+  name: string;
+  createdAt: any;
+}
+
+export interface StoredDepartment {
+  id: string;
+  name: string;
+  facultyId: string;
+  createdAt: any;
+}
+
+export interface StoredAcademicYear {
+  id: string;
+  year: string;
+  isActive: boolean;
+  createdAt: any;
+}
+
+// ====================== QUESTION MANAGEMENT ======================
 export async function saveQuestionSetToFirestore(
   courseId: string,
   year: string,
@@ -34,30 +70,33 @@ export async function saveQuestionSetToFirestore(
     correctAnswer: number;
     explanation: string;
     category?: string;
+    examFormat: "objective" | "theory";
+    faculty?: string;
+    department?: string;
   }[],
-  uploadedBy: string,
-) {
-  const batch = writeBatch(db);
-  const questionCollection = collection(db, "questions");
-
-  questions.forEach((question) => {
-    const questionDoc = doc(questionCollection);
-    batch.set(questionDoc, {
+  createdBy?: string          // ← Add this
+): Promise<void> {
+  const batch = questions.map((q) =>
+    addDoc(collection(db, "questions"), {
       courseId,
       year,
-      questionNumber: question.questionNumber,
-      question: question.question,
-      options: question.options,
-      correctAnswer: question.correctAnswer,
-      explanation: question.explanation,
-      category: question.category || null,
-      uploadedBy,
+      questionNumber: q.questionNumber,
+      question: q.question.trim(),
+      options: q.options.map((opt) => opt.trim()),
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation.trim(),
+      category: q.category?.trim(),
+      examFormat: q.examFormat,
+      faculty: q.faculty,
+      department: q.department,
+      createdBy,                    // ← Save the user name
       createdAt: serverTimestamp(),
-    });
-  });
+    }),
+  );
 
-  await batch.commit();
+  await Promise.all(batch);
 }
+
 export async function fetchQuestionSetFromFirestore(
   courseId: string,
   year: string,
@@ -69,24 +108,153 @@ export async function fetchQuestionSetFromFirestore(
     orderBy("questionNumber", "asc"),
   );
 
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((docSnap) => {
-    const data = docSnap.data();
-    return {
-      id: docSnap.id,
-      courseId,
-      year,
-      questionNumber: data.questionNumber || 0,
-      question: data.question || "",
-      options: data.options || ["", "", "", "", ""],
-      correctAnswer: data.correctAnswer ?? 0,
-      explanation: data.explanation || "",
-      category: data.category || undefined,
-      uploadedBy: data.uploadedBy || "",
-      createdAt:
-        data.createdAt && typeof data.createdAt.toMillis === "function"
-          ? data.createdAt.toMillis()
-          : Date.now(),
-    };
+  const querySnapshot = await getDocs(q);
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredQuestion[];
+}
+
+export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]> {
+  const querySnapshot = await getDocs(collection(db, "questions"));
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredQuestion[];
+}
+
+// ====================== COURSE MANAGEMENT ======================
+export async function fetchCoursesFromFirestore(): Promise<StoredCourse[]> {
+  const querySnapshot = await getDocs(collection(db, "courses"));
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredCourse[];
+}
+
+export async function addCourseToFirestore(
+  code: string,
+  title: string,
+  semester: string,
+  level: string,
+  department: string,
+): Promise<string> {
+  const docRef = await addDoc(collection(db, "courses"), {
+    code: code.trim(),
+    title: title.trim(),
+    semester: semester.trim(),
+    level: level.trim(),
+    department: department.trim(),
+    createdAt: serverTimestamp(),
   });
+  return docRef.id;
+}
+
+export async function updateCourseInFirestore(
+  courseId: string,
+  updates: {
+    code?: string;
+    title?: string;
+    semester?: string;
+    level?: string;
+    department?: string;
+  },
+): Promise<void> {
+  await updateDoc(doc(db, "courses", courseId), updates);
+}
+
+export async function deleteCourseFromFirestore(courseId: string): Promise<void> {
+  await deleteDoc(doc(db, "courses", courseId));
+}
+
+// ====================== FACULTY MANAGEMENT ======================
+export async function fetchFacultiesFromFirestore(): Promise<StoredFaculty[]> {
+  const querySnapshot = await getDocs(collection(db, "faculties"));
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredFaculty[];
+}
+
+export async function addFacultyToFirestore(name: string): Promise<string> {
+  const docRef = await addDoc(collection(db, "faculties"), {
+    name: name.trim(),
+    createdAt: serverTimestamp(),
+  });
+  return docRef.id;
+}
+
+export async function deleteFacultyFromFirestore(facultyId: string): Promise<void> {
+  await deleteDoc(doc(db, "faculties", facultyId));
+}
+
+// ====================== DEPARTMENT MANAGEMENT ======================
+export async function fetchDepartmentsFromFirestore(): Promise<StoredDepartment[]> {
+  const querySnapshot = await getDocs(collection(db, "departments"));
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredDepartment[];
+}
+
+export async function fetchDepartmentsByFacultyFromFirestore(
+  facultyId: string,
+): Promise<StoredDepartment[]> {
+  const q = query(
+    collection(db, "departments"),
+    where("facultyId", "==", facultyId),
+  );
+  const querySnapshot = await getDocs(q);
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredDepartment[];
+}
+
+export async function addDepartmentToFirestore(
+  name: string,
+  facultyId: string,
+): Promise<string> {
+  const docRef = await addDoc(collection(db, "departments"), {
+    name: name.trim(),
+    facultyId,
+    createdAt: serverTimestamp(),
+  });
+  return docRef.id;
+}
+
+export async function deleteDepartmentFromFirestore(departmentId: string): Promise<void> {
+  await deleteDoc(doc(db, "departments", departmentId));
+}
+
+// ====================== ACADEMIC YEAR MANAGEMENT ======================
+export async function fetchAcademicYearsFromFirestore(): Promise<StoredAcademicYear[]> {
+  const querySnapshot = await getDocs(collection(db, "academicYears"));
+  return querySnapshot.docs.map((doc) => ({
+    id: doc.id,
+    ...doc.data(),
+  })) as StoredAcademicYear[];
+}
+
+export async function addAcademicYearToFirestore(
+  year: string,
+  isActive: boolean = false,
+): Promise<string> {
+  const docRef = await addDoc(collection(db, "academicYears"), {
+    year: year.trim(),
+    isActive,
+    createdAt: serverTimestamp(),
+  });
+  return docRef.id;
+}
+
+export async function updateAcademicYearInFirestore(
+  yearId: string,
+  updates: { year?: string; isActive?: boolean },
+): Promise<void> {
+  await updateDoc(doc(db, "academicYears", yearId), updates);
+}
+
+export async function deleteAcademicYearFromFirestore(yearId: string): Promise<void> {
+  await deleteDoc(doc(db, "academicYears", yearId));
 }

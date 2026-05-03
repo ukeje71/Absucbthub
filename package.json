@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite",
-    "--host": true
+    "dev": "vite --host",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

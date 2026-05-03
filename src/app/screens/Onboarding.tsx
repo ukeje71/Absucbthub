@@ -11,23 +11,28 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import QuizIllustration from "../../assets/images/Quizbackgroundbg.png";
+import AnimatedIllustration from "../components/ui/AnimatedIllustration";
+import animeVideo from "../../assets/images/anime1.webm";
 
 const slides = [
   {
-    icon: GraduationCap,
+    type: "image",
+    image: QuizIllustration,
     title: "Master Past Questions",
     description:
       "Access comprehensive past questions from all departments and levels at ABSU",
     color: "from-emerald-400 to-emerald-600",
   },
   {
-    icon: Download,
+    type: "animation",
+    animationSrc: animeVideo,
     title: "Study Offline Anytime",
     description:
       "Download courses and practice CBT exams without internet connection",
     color: "from-blue-400 to-blue-600",
   },
   {
+    type: "icon",
     icon: Target,
     title: "Realistic CBT Practice",
     description:
@@ -35,6 +40,7 @@ const slides = [
     color: "from-purple-400 to-purple-600",
   },
   {
+    type: "icon",
     icon: TrendingUp,
     title: "Track Your Progress",
     description:
@@ -63,7 +69,6 @@ export function Onboarding() {
   };
 
   const slide = slides[currentSlide];
-  const Icon = slide.icon;
 
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col">
@@ -71,14 +76,19 @@ export function Onboarding() {
         <div
           className={`w-full h-60 rounded-lg overflow-hidden  flex items-center justify-center shadow-2xl mb-8`}
         >
-          {currentSlide === 0 ? (
+          {slide.type === "image" ? (
             <img
-              src={QuizIllustration}
+              src={slide.image}
               alt="Quiz Illustration"
               className=" rounded-x object-cover"
             />
+          ) : slide.type === "animation" ? (
+            <AnimatedIllustration
+              src={slide.animationSrc}
+              className="w-full h-full object-cover"
+            />
           ) : (
-          <Icon className="w-16 h-16 text-white" />
+            <slide.icon className="w-16 h-16 text-white" />
           )}
         </div>
 
@@ -118,8 +128,8 @@ export function Onboarding() {
         </Button>
         <Button
           onClick={handleSkip}
-          variant="ghost"
-          className="w-full text-zinc-400 hover:text-white h-12 rounded-sm"
+          // variant="ghost"
+          className="w-full text-zinc-400 hover:text-white h-12 rounded-sm hover:bg-gray-300"
         >
           Skip
         </Button>

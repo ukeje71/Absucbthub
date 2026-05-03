@@ -28,20 +28,20 @@ export function Splash() {
   }, [navigate, isAuthenticated, hasSeenOnboarding, user]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-zinc-900 via-emerald-950 to-zinc-900 flex flex-col items-center justify-center p-6">
+    <div className="min-h-screen bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-900 flex flex-col items-center justify-center p-6">
       <div className="flex flex-col items-center gap-6 animate-pulse">
-        <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-2xl shadow-emerald-500/50">
+        <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-2xl shadow-primary/50">
           <GraduationCap className="w-14 h-14 text-white" />
         </div>
         <div className="text-center">
           <h1 className="text-3xl font-bold text-white mb-2">
             ABSU Past Questions
           </h1>
-          <p className="text-emerald-300 text-sm">Your Smart Study Companion</p>
+          <p className="text-primary text-sm">Your Smart Study Companion</p>
         </div>
       </div>
       <div className="absolute bottom-12 flex flex-col items-center gap-2">
-        <div className="w-8 h-8 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
         <p className="text-zinc-400 text-xs">Loading...</p>
       </div>
     </div>

@@ -18,7 +18,27 @@ import { auth, db } from "../../lib/firebase";
 import {
   saveQuestionSetToFirestore,
   fetchQuestionSetFromFirestore,
+  fetchAllQuestionsFromFirestore,
+  fetchCoursesFromFirestore,
+  fetchFacultiesFromFirestore,
+  fetchDepartmentsFromFirestore,
+  fetchDepartmentsByFacultyFromFirestore,
+  fetchAcademicYearsFromFirestore,
+  addFacultyToFirestore,
+  addDepartmentToFirestore,
+  addAcademicYearToFirestore,
+  deleteFacultyFromFirestore,
+  deleteDepartmentFromFirestore,
+  deleteAcademicYearFromFirestore,
+  updateAcademicYearInFirestore,
+  addCourseToFirestore,
+  updateCourseInFirestore,
+  deleteCourseFromFirestore,
   StoredQuestion,
+  StoredCourse,
+  StoredFaculty,
+  StoredDepartment,
+  StoredAcademicYear,
 } from "../../lib/questionStorage";
 
 // ====================== INTERFACES ======================
@@ -36,9 +56,16 @@ export interface Course {
   code: string;
   title: string;
   department: string;
+  semester: string;
   level: string;
   years: string[];
 }
+
+export interface Faculty extends StoredFaculty {}
+
+export interface Department extends StoredDepartment {}
+
+export interface AcademicYear extends StoredAcademicYear {}
 
 export interface Question {
   id: string;
@@ -117,6 +144,7 @@ interface AppContextType {
   completeOnboarding: () => void;
 
   courses: Course[];
+  loadingCourses: boolean;
   sessions: CBTSession[];
   progress: Record<string, StudyProgress>;
   savedQuestions: string[];
@@ -144,12 +172,50 @@ interface AppContextType {
       correctAnswer: number;
       explanation: string;
       category?: string;
+      examFormat: "objective" | "theory";
+      faculty?: string;
+      department?: string;
     }[],
   ) => Promise<void>;
   fetchQuestionSet: (
     courseId: string,
     year: string,
   ) => Promise<StoredQuestion[]>;
+  fetchAllQuestions: () => Promise<StoredQuestion[]>;
+
+  // Admin entities
+  faculties: Faculty[];
+  departments: Department[];
+  academicYears: AcademicYear[];
+  loadingAdminEntities: boolean;
+
+  // Faculty management
+  addFaculty: (name: string) => Promise<void>;
+  deleteFaculty: (facultyId: string) => Promise<void>;
+
+  // Department management
+  addDepartment: (name: string, facultyId: string) => Promise<void>;
+  deleteDepartment: (departmentId: string) => Promise<void>;
+  getDepartmentsByFaculty: (facultyId: string) => Promise<Department[]>;
+
+  // Academic year management
+  addAcademicYear: (year: string, isActive: boolean) => Promise<void>;
+  deleteAcademicYear: (yearId: string) => Promise<void>;
+  updateAcademicYear: (
+    yearId: string,
+    updates: { year?: string; isActive?: boolean },
+  ) => Promise<void>;
+
+  // Course management
+  addCourse: (
+    code: string,
+    title: string,
+    semester: string,
+    level: string,
+    department: string,
+  ) => Promise<void>;
+  updateCourse: (courseId: string, updates: Partial<Course>) => Promise<void>;
+  deleteCourse: (courseId: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -167,6 +233,7 @@ const MOCK_COURSES: Course[] = [
     code: "AMS 101",
     title: "Principles of Management",
     department: "Management",
+    semester: "First",
     level: "100",
     years: ["2023", "2022", "2021", "2020"],
   },
@@ -175,6 +242,7 @@ const MOCK_COURSES: Course[] = [
     code: "AMS 103",
     title: "Intro to Computing",
     department: "Computer Science",
+    semester: "First",
     level: "100",
     years: ["2023", "2022", "2021"],
   },
@@ -183,6 +251,7 @@ const MOCK_COURSES: Course[] = [
     code: "ACC 113",
     title: "Statistics For Accounting I",
     department: "Accounting",
+    semester: "First",
     level: "100",
     years: ["2023", "2022", "2021"],
   },
@@ -191,6 +260,7 @@ const MOCK_COURSES: Course[] = [
     code: "ECO 101",
     title: "Principles Of Economics",
     department: "Accounting",
+    semester: "Second",
     level: "300",
     years: ["2023", "2022", "2021"],
   },
@@ -199,6 +269,7 @@ const MOCK_COURSES: Course[] = [
     code: "ACC 101",
     title: "Intro to Financial Accounting I",
     department: "Accounting",
+    semester: "First",
     level: "100",
     years: ["2023", "2022", "2021"],
   },
@@ -207,6 +278,7 @@ const MOCK_COURSES: Course[] = [
     code: "ACC 103",
     title: "Coperate Communication",
     department: "Accounting",
+    semester: "Second",
     level: "100",
     years: ["2023", "2022", "2021"],
   },
@@ -215,6 +287,7 @@ const MOCK_COURSES: Course[] = [
     code: "FIN 101",
     title: "Intro to Financial Banking ",
     department: "Banking and Finance",
+    semester: "First",
     level: "200",
     years: ["2023", "2022", "2021"],
   },
@@ -223,6 +296,7 @@ const MOCK_COURSES: Course[] = [
     code: "MGT 101",
     title: "Dimensions of Marketing",
     department: "Marketing",
+    semester: "First",
     level: "100",
     years: ["2023", "2022"],
   },
@@ -244,6 +318,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     UploadedMaterial[]
   >([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loadingCourses, setLoadingCourses] = useState(true);
+
+  // Admin entities
+  const [faculties, setFaculties] = useState<Faculty[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
+  const [loadingAdminEntities, setLoadingAdminEntities] = useState(true);
 
   // Load data from localStorage
   useEffect(() => {
@@ -323,6 +406,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     return () => unsubscribe();
   }, []);
 
+  // Load courses from Firestore
+  useEffect(() => {
+    const loadCourses = async () => {
+      try {
+        const fetchedCourses = await fetchCoursesFromFirestore();
+        setCourses(fetchedCourses.map((c) => ({ ...c, years: [] })));
+      } catch (error) {
+        console.error("Error loading courses:", error);
+        // Fallback to mock courses if Firestore fails
+        setCourses(MOCK_COURSES);
+      } finally {
+        setLoadingCourses(false);
+      }
+    };
+    loadCourses();
+  }, []);
+
+  // Load admin entities from Firestore
+  useEffect(() => {
+    const loadAdminEntities = async () => {
+      try {
+        const [fetchedFaculties, fetchedDepartments, fetchedAcademicYears] =
+          await Promise.all([
+            fetchFacultiesFromFirestore(),
+            fetchDepartmentsFromFirestore(),
+            fetchAcademicYearsFromFirestore(),
+          ]);
+
+        setFaculties(fetchedFaculties);
+        setDepartments(fetchedDepartments);
+        setAcademicYears(fetchedAcademicYears);
+      } catch (error) {
+        console.error("Error loading admin entities:", error);
+      } finally {
+        setLoadingAdminEntities(false);
+      }
+    };
+
+    loadAdminEntities();
+  }, []);
+
   // Theme management
   useEffect(() => {
     const root = document.documentElement;
@@ -377,7 +501,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
   // ====================== CBT & OTHER FUNCTIONS ======================
   const createCBTSession = (courseId: string, year: string): string => {
-    const course = MOCK_COURSES.find((c) => c.id === courseId);
+    const course = courses.find((c) => c.id === courseId);
     const sessionId = Math.random().toString(36).substr(2, 9);
 
     const newSession: CBTSession = {
@@ -473,6 +597,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       correctAnswer: number;
       explanation: string;
       category?: string;
+      examFormat: "objective" | "theory";
+      faculty?: string;
+      department?: string;
     }[],
   ) => {
     if (!user) {
@@ -485,11 +612,123 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   const fetchQuestionSet = async (courseId: string, year: string) => {
     return await fetchQuestionSetFromFirestore(courseId, year);
   };
+
+  const fetchAllQuestions = async () => {
+    return await fetchAllQuestionsFromFirestore();
+  };
+
+  // ====================== ADMIN ENTITY FUNCTIONS ======================
+
+  // Faculty management
+  const addFaculty = async (name: string) => {
+    try {
+      const facultyId = await addFacultyToFirestore(name);
+      const newFaculty: Faculty = {
+        id: facultyId,
+        name: name.trim(),
+        createdAt: Date.now(),
+      };
+      setFaculties((prev) => [...prev, newFaculty]);
+    } catch (error) {
+      console.error("Error adding faculty:", error);
+      throw error;
+    }
+  };
+
+  const deleteFaculty = async (facultyId: string) => {
+    try {
+      await deleteFacultyFromFirestore(facultyId);
+      setFaculties((prev) => prev.filter((f) => f.id !== facultyId));
+    } catch (error) {
+      console.error("Error deleting faculty:", error);
+      throw error;
+    }
+  };
+
+  // Department management
+  const addDepartment = async (name: string, facultyId: string) => {
+    try {
+      const departmentId = await addDepartmentToFirestore(name, facultyId);
+      const newDepartment: Department = {
+        id: departmentId,
+        name: name.trim(),
+        facultyId,
+        createdAt: Date.now(),
+      };
+      setDepartments((prev) => [...prev, newDepartment]);
+    } catch (error) {
+      console.error("Error adding department:", error);
+      throw error;
+    }
+  };
+
+  const deleteDepartment = async (departmentId: string) => {
+    try {
+      await deleteDepartmentFromFirestore(departmentId);
+      setDepartments((prev) => prev.filter((d) => d.id !== departmentId));
+    } catch (error) {
+      console.error("Error deleting department:", error);
+      throw error;
+    }
+  };
+
+  const getDepartmentsByFaculty = async (
+    facultyId: string,
+  ): Promise<Department[]> => {
+    try {
+      return await fetchDepartmentsByFacultyFromFirestore(facultyId);
+    } catch (error) {
+      console.error("Error fetching departments:", error);
+      throw error;
+    }
+  };
+
+  // Academic year management
+  const addAcademicYear = async (year: string, isActive: boolean = false) => {
+    try {
+      const yearId = await addAcademicYearToFirestore(year, isActive);
+      const newYear: AcademicYear = {
+        id: yearId,
+        year: year.trim(),
+        isActive,
+        createdAt: Date.now(),
+      };
+      setAcademicYears((prev) => [...prev, newYear]);
+    } catch (error) {
+      console.error("Error adding academic year:", error);
+      throw error;
+    }
+  };
+
+  const deleteAcademicYear = async (yearId: string) => {
+    try {
+      await deleteAcademicYearFromFirestore(yearId);
+      setAcademicYears((prev) => prev.filter((y) => y.id !== yearId));
+    } catch (error) {
+      console.error("Error deleting academic year:", error);
+      throw error;
+    }
+  };
+
+  const updateAcademicYear = async (
+    yearId: string,
+    updates: { year?: string; isActive?: boolean },
+  ) => {
+    try {
+      await updateAcademicYearInFirestore(yearId, updates);
+      setAcademicYears((prev) =>
+        prev.map((y) => (y.id === yearId ? { ...y, ...updates } : y)),
+      );
+    } catch (error) {
+      console.error("Error updating academic year:", error);
+      throw error;
+    }
+  };
   const uploadMaterial = async (courseId: string, year: string, file: File) => {
     // Simulate upload delay
     await new Promise((resolve) => setTimeout(resolve, 800));
 
-    const course = MOCK_COURSES.find((c) => c.id === courseId);
+    const course = courses.find((c) => c.id === courseId);
     const newMaterial: UploadedMaterial = {
       id: Math.random().toString(36).substr(2, 9),
       courseId,
@@ -504,6 +743,60 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     const updated = [...uploadedMaterials, newMaterial];
     setUploadedMaterials(updated);
     localStorage.setItem("absu_materials", JSON.stringify(updated));
+  };
+
+  // Course management
+  const addCourse = async (
+    code: string,
+    title: string,
+    semester: string,
+    level: string,
+    department: string,
+  ) => {
+    try {
+      const courseId = await addCourseToFirestore(
+        code,
+        title,
+        semester,
+        level,
+        department,
+      );
+      const newCourse: Course = {
+        id: courseId,
+        code: code.trim(),
+        title: title.trim(),
+        department: department.trim(),
+        semester: semester.trim(),
+        level: level.trim(),
+        years: [],
+      };
+      setCourses((prev) => [...prev, newCourse]);
+    } catch (error) {
+      console.error("Error adding course:", error);
+      throw error;
+    }
+  };
+
+  const updateCourse = async (courseId: string, updates: Partial<Course>) => {
+    try {
+      await updateCourseInFirestore(courseId, updates);
+      setCourses((prev) =>
+        prev.map((c) => (c.id === courseId ? { ...c, ...updates } : c)),
+      );
+    } catch (error) {
+      console.error("Error updating course:", error);
+      throw error;
+    }
+  };
+
+  const deleteCourse = async (courseId: string) => {
+    try {
+      await deleteCourseFromFirestore(courseId);
+      setCourses((prev) => prev.filter((c) => c.id !== courseId));
+    } catch (error) {
+      console.error("Error deleting course:", error);
+      throw error;
+    }
   };
 
   // Leaderboard (mock + real)
@@ -588,7 +881,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     signup,
     logout,
     completeOnboarding,
-    courses: MOCK_COURSES,
+    courses,
+    loadingCourses,
     sessions,
     progress,
     savedQuestions,
@@ -604,7 +898,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     uploadMaterial,
     saveQuestionSet,
     fetchQuestionSet,
+    fetchAllQuestions,
     leaderboard,
+    // Admin entities
+    faculties,
+    departments,
+    academicYears,
+    loadingAdminEntities,
+    // Admin functions
+    addFaculty,
+    deleteFaculty,
+    addDepartment,
+    deleteDepartment,
+    getDepartmentsByFaculty,
+    addAcademicYear,
+    deleteAcademicYear,
+    updateAcademicYear,
+    addCourse,
+    updateCourse,
+    deleteCourse,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

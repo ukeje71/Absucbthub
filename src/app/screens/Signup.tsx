@@ -68,7 +68,7 @@ export function Signup() {
     <div className="min-h-screen bg-background flex flex-col p-6 overflow-y-auto pb-24">
       <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
             <GraduationCap className="w-9 h-9 text-white" />
           </div>
           <div>
@@ -222,7 +222,7 @@ export function Signup() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
+            className="w-full bg-primary hover:bg-primary/90 text-white h-12 rounded-sm font-medium"
           >
             {isLoading ? "Creating account..." : "Create Account"}
           </Button>
@@ -233,7 +233,7 @@ export function Signup() {
             Already have an account?{" "}
             <button
               onClick={() => navigate("/login")}
-              className="text-emerald-400 font-medium hover:underline"
+              className="text-primary font-medium hover:underline"
             >
               Sign In
             </button>

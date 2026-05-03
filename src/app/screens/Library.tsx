@@ -17,7 +17,7 @@ import {
 } from "../components/ui/select";
 
 export function Library() {
-  const { user, courses, downloadedCourses, toggleDownload, isAuthenticated } =
+  const { user, courses, downloadedCourses, toggleDownload, isAuthenticated, loadingCourses } =
     useApp();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
@@ -133,7 +133,18 @@ export function Library() {
         </div>
 
         {/* Recommended Courses */}
-        {recommendedCourses.length > 0 && (
+        {loadingCourses ? (
+          <div className="px-6 mb-6">
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse">
+                  <div className="h-4 bg-zinc-800 rounded mb-2"></div>
+                  <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : recommendedCourses.length > 0 && (
           <div className="px-6 mb-6">
             <h2 className="text-sm font-semibold text-emerald-400 mb-3 uppercase tracking-wide">
               Recommended for You
@@ -153,7 +164,18 @@ export function Library() {
         )}
 
         {/* All Courses */}
-        {otherCourses.length > 0 && (
+        {loadingCourses ? (
+          <div className="px-6 mb-6">
+            <div className="space-y-3">
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse">
+                  <div className="h-4 bg-zinc-800 rounded mb-2"></div>
+                  <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : otherCourses.length > 0 && (
           <div className="px-6 mb-6">
             <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
               All Courses
@@ -173,7 +195,7 @@ export function Library() {
         )}
 
         {/* Empty State */}
-        {filteredCourses.length === 0 && (
+        {!loadingCourses && filteredCourses.length === 0 && (
           <div className="px-6 text-center py-12">
             <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
               <BookOpen className="w-10 h-10 text-zinc-700" />

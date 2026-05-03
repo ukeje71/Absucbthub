@@ -70,21 +70,21 @@ export function Leaderboard() {
               <h1 className="text-xl font-bold text-white">Leaderboard</h1>
               <p className="text-sm text-zinc-400">Top performers this month</p>
             </div>
-            <Trophy className="w-6 h-6 text-emerald-400" />
+            <Trophy className="w-6 h-6 text-primary" />
           </div>
         </div>
 
         <div className="p-6">
           {/* Current User Stats */}
           {currentUserEntry && (
-            <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-5 mb-6">
+            <Card className="bg-gradient-to-br from-emerald-500/10 to-primary/5 border-emerald-500/20 p-5 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-primary to-primary flex items-center justify-center">
                     <Trophy className="w-6 h-6 text-white" />
                   </div>
                   <div>
-                    <p className="text-xs text-emerald-400 font-medium uppercase tracking-wide">
+                    <p className="text-xs text-primary font-medium uppercase tracking-wide">
                       Your Rank
                     </p>
                     <p className="text-2xl font-bold text-white">
@@ -94,7 +94,7 @@ export function Leaderboard() {
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-zinc-400 mb-1">Average Score</p>
-                  <p className="text-2xl font-bold text-emerald-400">
+                  <p className="text-2xl font-bold text-primary">
                     {currentUserEntry.averageScore}%
                   </p>
                 </div>
@@ -120,7 +120,7 @@ export function Leaderboard() {
           {topThree.length > 0 && (
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-zinc-400 mb-4 uppercase tracking-wide flex items-center gap-2">
-                <Crown className="w-4 h-4 text-emerald-400" />
+                <Crown className="w-4 h-4 text-primary" />
                 Top Performers
               </h3>
               <div className="flex items-end justify-center gap-2 mb-4">
@@ -144,9 +144,9 @@ export function Leaderboard() {
 
                 {/* 1st Place */}
                 {topThree[0] && (
-                  <Card className="flex-1 bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-4 text-center -mb-4">
-                    <Crown className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
-                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center mx-auto mb-2">
+                  <Card className="flex-1 bg-gradient-to-br from-emerald-500/10 to-primary/5 border-emerald-500/20 p-4 text-center -mb-4">
+                    <Crown className="w-6 h-6 text-primary mx-auto mb-2" />
+                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center mx-auto mb-2">
                       <span className="text-white font-bold text-xl">1</span>
                     </div>
                     <p className="font-bold text-white mb-1 truncate">
@@ -196,7 +196,7 @@ export function Leaderboard() {
                       key={entry.id}
                       className={`p-4 transition-colors ${
                         isCurrentUser
-                          ? "bg-gradient-to-r from-emerald-500/10 to-emerald-600/5 border-emerald-500/30"
+                          ? "bg-gradient-to-r from-emerald-500/10 to-primary/5 border-emerald-500/30"
                           : "bg-zinc-900 border-zinc-800 hover:border-zinc-700"
                       }`}
                     >
@@ -210,7 +210,7 @@ export function Leaderboard() {
                               {entry.userName}
                             </h4>
                             {isCurrentUser && (
-                              <Badge className="bg-emerald-500/20 text-emerald-400 border-0 text-xs">
+                              <Badge className="bg-emerald-500/20 text-primary border-0 text-xs">
                                 You
                               </Badge>
                             )}
@@ -223,7 +223,7 @@ export function Leaderboard() {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <div className="flex items-center gap-1 mb-1">
-                            <TrendingUp className="w-3 h-3 text-emerald-400" />
+                            <TrendingUp className="w-3 h-3 text-primary" />
                             <p className="font-bold text-white">
                               {entry.averageScore}%
                             </p>

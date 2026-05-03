@@ -39,7 +39,7 @@ export function CBTPractice() {
     sessions,
     updateCBTSession,
     completeCBTSession,
-    fetchQuestionSet,
+    fetchAllQuestions,
     isAuthenticated,
     user,
   } = useApp();
@@ -74,7 +74,7 @@ export function CBTPractice() {
     if (!session) return;
 
     setLoadingQuestions(true);
-    fetchQuestionSet(session.courseId, session.year)
+    fetchAllQuestions()
       .then((data) => {
         setQuestions(data);
         setLoadingQuestions(false);
@@ -87,7 +87,7 @@ export function CBTPractice() {
         setQuestions([]);
         setLoadingQuestions(false);
       });
-  }, [session?.courseId, session?.year, fetchQuestionSet]);
+  }, [session, fetchAllQuestions]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -254,9 +254,9 @@ export function CBTPractice() {
                           }}
                           className={`h-12 rounded-sm font-medium text-sm relative ${
                             isCurrent
-                              ? "bg-emerald-500 text-white"
+                              ? "bg-primary text-white"
                               : isAnswered
-                                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                ? "bg-emerald-500/20 text-primary border border-emerald-500/30"
                                 : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                           }`}
                         >
@@ -323,7 +323,7 @@ export function CBTPractice() {
                   onClick={() => handleAnswerSelect(index)}
                   className={`w-full text-left p-4 rounded-sm border-2 transition-all ${
                     isSelected
-                      ? "bg-emerald-500/10 border-emerald-500 text-white"
+                      ? "bg-emerald-500/10 border-primary text-white"
                       : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700"
                   }`}
                 >
@@ -331,7 +331,7 @@ export function CBTPractice() {
                     <div
                       className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 font-semibold ${
                         isSelected
-                          ? "bg-emerald-500 text-white"
+                          ? "bg-primary text-white"
                           : "bg-zinc-800 text-zinc-400"
                       }`}
                     >
@@ -366,7 +366,7 @@ export function CBTPractice() {
               >
                 <Button
                   onClick={() => setShowSubmitDialog(true)}
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white"
+                  className="flex-1 bg-primary hover:bg-primary text-white"
                 >
                   <Flag className="w-5 h-5 mr-2" />
                   Submit
@@ -388,7 +388,7 @@ export function CBTPractice() {
                     </AlertDialogCancel>
                     <AlertDialogAction
                       onClick={handleSubmit}
-                      className="bg-emerald-500 hover:bg-emerald-600 text-white"
+                      className="bg-primary hover:bg-primary text-white"
                     >
                       Submit
                     </AlertDialogAction>
@@ -398,7 +398,7 @@ export function CBTPractice() {
             ) : (
               <Button
                 onClick={handleNext}
-                className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white"
+                className="flex-1 bg-primary hover:bg-primary text-white"
               >
                 Next
                 <ChevronRight className="w-5 h-5 ml-2" />

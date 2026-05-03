@@ -11,13 +11,14 @@ import {
   ChevronLeft,
   Calendar,
   BookOpen,
-  Image as ImageIcon,
   Loader2,
-  ToggleLeft,
-  ToggleRight,
   Plus,
   Trash2,
   GripVertical,
+  Settings,
+  Building2,
+  Users,
+  Award,
 } from "lucide-react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -29,11 +30,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { Input } from "../components/ui/input";
 import { toast } from "sonner";
-import { createWorker, PSM, OEM } from "tesseract.js";
 import { generateAnswerForQuestion } from "../../lib/ai";
+
 export function AdminProfile() {
-  const { user, courses, uploadedMaterials, saveQuestionSet, isAuthenticated } = useApp();
+  const {
+    user,
+    courses,
+    uploadedMaterials,
+    saveQuestionSet,
+    isAuthenticated,
+    faculties,
+    departments,
+    academicYears,
+    addFaculty,
+    addDepartment,
+    addAcademicYear,
+    deleteFaculty,
+    deleteDepartment,
+    deleteAcademicYear,
+    updateAcademicYear,
+    addCourse,
+    updateCourse,
+    deleteCourse,
+  } = useApp();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,22 +65,39 @@ export function AdminProfile() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  // Form states
+  // Admin management states
+  const [activeAdminTab, setActiveAdminTab] = useState<
+    "courses-questions" | "faculties" | "departments" | "years"
+  >("courses-questions");
+  const [newFacultyName, setNewFacultyName] = useState("");
+  const [newDepartmentName, setNewDepartmentName] = useState("");
+  const [selectedFacultyForDept, setSelectedFacultyForDept] = useState("");
+  const [newAcademicYear, setNewAcademicYear] = useState("");
+  const [isAddingFaculty, setIsAddingFaculty] = useState(false);
+  const [isAddingDepartment, setIsAddingDepartment] = useState(false);
+  const [isAddingYear, setIsAddingYear] = useState(false);
+  const [isAddingCourse, setIsAddingCourse] = useState(false);
+
+  // Course creation states
+  const [newCourseCode, setNewCourseCode] = useState("");
+  const [newCourseTitle, setNewCourseTitle] = useState("");
+  const [newCourseSemester, setNewCourseSemester] = useState("");
+  const [newCourseLevel, setNewCourseLevel] = useState("");
+  const [selectedDepartmentForCourse, setSelectedDepartmentForCourse] =
+    useState("");
+
+  // Question upload states
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedYear, setSelectedYear] = useState("");
-  const [mode, setMode] = useState<"image" | "pdf" | "manual">("image");
-
-  // Image OCR states
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [pdfFiles, setPdfFiles] = useState<File[]>([]);
-  const [isProcessingOCR, setIsProcessingOCR] = useState(false);
+  const [selectedFaculty, setSelectedFaculty] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [examFormat, setExamFormat] = useState<"objective" | "theory">(
+    "objective",
+  );
   const [isGeneratingAnswers, setIsGeneratingAnswers] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
-  const optionLetters = ["A", "B", "C", "D", "E"];
-
-  // Editable questions (for both OCR and manual)
+  // Questionsn
   const [questions, setQuestions] = useState<
     {
       id: string;
@@ -69,33 +107,152 @@ export function AdminProfile() {
       correctAnswer: number;
       explanation: string;
       category?: string;
+      examFormat: "objective" | "theory";
     }[]
   >([]);
+
+  const [pdfFiles, setPdfFiles] = useState<File[]>([]);
 
   if (!user || user.role !== "admin") {
     navigate("/profile");
     return null;
   }
 
-  // Handle multiple image upload
-  const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter((file) =>
-      file.type.startsWith("image/"),
-    );
-
-    if (files.length === 0) {
-      toast.error("Please select valid image files");
+  // ==================== ADMIN MANAGEMENT FUNCTIONS ====================
+  const handleAddFaculty = async () => {
+    if (!newFacultyName.trim()) {
+      toast.error("Please enter a faculty name");
       return;
     }
 
-    setImageFiles(files);
-    setImagePreviews(files.map((file) => URL.createObjectURL(file)));
-    setQuestions([]); // Clear previous results
+    setIsAddingFaculty(true);
+    try {
+      await addFaculty(newFacultyName);
+      toast.success("Faculty added successfully!");
+      setNewFacultyName("");
+    } catch (error) {
+      console.error("Error adding faculty:", error);
+      toast.error("Failed to add faculty");
+    } finally {
+      setIsAddingFaculty(false);
+    }
   };
 
+  const handleAddDepartment = async () => {
+    if (!newDepartmentName.trim()) {
+      toast.error("Please enter a department name");
+      return;
+    }
+    if (!selectedFacultyForDept) {
+      toast.error("Please select a faculty");
+      return;
+    }
+
+    setIsAddingDepartment(true);
+    try {
+      await addDepartment(newDepartmentName, selectedFacultyForDept);
+      toast.success("Department added successfully!");
+      setNewDepartmentName("");
+      setSelectedFacultyForDept("");
+    } catch (error) {
+      console.error("Error adding department:", error);
+      toast.error("Failed to add department");
+    } finally {
+      setIsAddingDepartment(false);
+    }
+  };
+
+  const handleAddAcademicYear = async () => {
+    if (!newAcademicYear.trim()) {
+      toast.error("Please enter an academic year");
+      return;
+    }
+
+    setIsAddingYear(true);
+    try {
+      await addAcademicYear(newAcademicYear, false);
+      toast.success("Academic year added successfully!");
+      setNewAcademicYear("");
+    } catch (error) {
+      console.error("Error adding academic year:", error);
+      toast.error("Failed to add academic year");
+    } finally {
+      setIsAddingYear(false);
+    }
+  };
+
+  const handleAddCourse = async () => {
+    if (
+      !newCourseCode.trim() ||
+      !newCourseTitle.trim() ||
+      !newCourseSemester.trim() ||
+      !newCourseLevel.trim() ||
+      !selectedDepartmentForCourse.trim()
+    ) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    setIsAddingCourse(true);
+    try {
+      await addCourse(
+        newCourseCode,
+        newCourseTitle,
+        newCourseSemester,
+        newCourseLevel,
+        selectedDepartmentForCourse,
+      );
+      toast.success("Course added successfully!");
+      setNewCourseCode("");
+      setNewCourseTitle("");
+      setNewCourseSemester("");
+      setNewCourseLevel("");
+      setSelectedDepartmentForCourse("");
+    } catch (error) {
+      console.error("Error adding course:", error);
+      toast.error("Failed to add course");
+    } finally {
+      setIsAddingCourse(false);
+    }
+  };
+
+  const handleDeleteFaculty = async (facultyId: string) => {
+    if (!confirm("Are you sure you want to delete this faculty?")) return;
+    try {
+      await deleteFaculty(facultyId);
+      toast.success("Faculty deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting faculty:", error);
+      toast.error("Failed to delete faculty");
+    }
+  };
+
+  const handleDeleteDepartment = async (departmentId: string) => {
+    if (!confirm("Are you sure you want to delete this department?")) return;
+    try {
+      await deleteDepartment(departmentId);
+      toast.success("Department deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting department:", error);
+      toast.error("Failed to delete department");
+    }
+  };
+
+  const handleDeleteAcademicYear = async (yearId: string) => {
+    if (!confirm("Are you sure you want to delete this academic year?")) return;
+    try {
+      await deleteAcademicYear(yearId);
+      toast.success("Academic year deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting academic year:", error);
+      toast.error("Failed to delete academic year");
+    }
+  };
+
+  // ==================== QUESTION UPLOAD FUNCTIONS ====================
   const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).filter((file) =>
-      file.type === "application/pdf",
+    const files = Array.from(e.target.files || []).filter(
+      (file) => file.type === "application/pdf",
     );
 
     if (files.length === 0) {
@@ -104,184 +261,6 @@ export function AdminProfile() {
     }
 
     setPdfFiles(files);
-  };
-
-  // Improved Question Parser
-  const parseQuestions = (
-    rawText: string,
-  ): {
-    id: string;
-    number: number;
-    text: string;
-    options: string[];
-    correctAnswer: number;
-    explanation: string;
-    category?: string;
-  }[] => {
-    const lines = rawText
-      .split(/\n+/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const parsed: {
-      id: string;
-      number: number;
-      text: string;
-      options: string[];
-      correctAnswer: number;
-      explanation: string;
-      category?: string;
-    }[] = [];
-    let currentNumber = 0;
-    let currentText: string[] = [];
-
-    const questionRegex =
-      /^(\d+)[.)]\s*(.*)|(?:Question|Q)\s*(\d+)[.)]?\s*(.*)/i;
-
-    for (const line of lines) {
-      const match = line.match(questionRegex);
-
-      if (match) {
-        if (currentNumber && currentText.length > 0) {
-          parsed.push({
-            id: crypto.randomUUID(),
-            number: currentNumber,
-            text: currentText.join(" ").trim(),
-            options: ["", "", "", "", ""],
-            correctAnswer: 0,
-            explanation: "",
-          });
-        }
-
-        currentNumber = parseInt(match[1] || match[3]) || 0;
-        const textStart = (match[2] || match[4] || "").trim();
-        currentText = textStart ? [textStart] : [];
-      } else if (currentNumber) {
-        currentText.push(line);
-      }
-    }
-
-    if (currentNumber && currentText.length > 0) {
-      parsed.push({
-        id: crypto.randomUUID(),
-        number: currentNumber,
-        text: currentText.join(" ").trim(),
-        options: ["", "", "", "", ""],
-        correctAnswer: 0,
-        explanation: "",
-      });
-    }
-
-    if (parsed.length === 0 && rawText.length > 50) {
-      parsed.push({
-        id: crypto.randomUUID(),
-        number: 1,
-        text: rawText.trim(),
-        options: ["", "", "", "", ""],
-        correctAnswer: 0,
-        explanation: "",
-      });
-    }
-
-    return parsed.sort((a, b) => a.number - b.number);
-  };
-
-  // Run Tesseract OCR with improved settings
-
-  // Run Tesseract OCR with improved settings
-  const runOCR = async () => {
-    if (imageFiles.length === 0) {
-      toast.error("Please upload at least one image");
-      return;
-    }
-
-    setIsProcessingOCR(true);
-    let fullText = "";
-
-    const worker = await createWorker("eng", 1, {
-      logger: (m) => {
-        if (m.status === "recognizing text") {
-          console.log(`Progress: ${Math.round(m.progress * 100)}%`);
-        }
-      },
-    });
-
-    try {
-      // ✅ Fixed: Use the correct parameter format for TypeScript
-      await worker.setParameters({
-        tessedit_pageseg_mode: PSM.SINGLE_BLOCK as any, // Better for exam papers
-        tessedit_ocr_engine_mode: OEM.LSTM_ONLY as any, // Use LSTM engine
-        preserve_interword_spaces: "1",
-      });
-
-      for (let i = 0; i < imageFiles.length; i++) {
-        const { data } = await worker.recognize(imageFiles[i]);
-        fullText += `\n\n--- Image ${i + 1} ---\n${data.text}`;
-      }
-
-      const cleanedText = fullText.trim();
-      const parsedQuestions = parseQuestions(cleanedText);
-
-      setQuestions(parsedQuestions);
-
-      if (parsedQuestions.length > 0) {
-        toast.success(
-          `Successfully extracted ${parsedQuestions.length} questions!`,
-        );
-      } else {
-        toast.warning(
-          "Text extracted but questions could not be auto-detected. Edit manually.",
-        );
-      }
-    } catch (error) {
-      console.error("OCR Error:", error);
-      toast.error(
-        "Failed to process images. Try clearer or higher resolution images.",
-      );
-    } finally {
-      await worker.terminate();
-      setIsProcessingOCR(false);
-    }
-  };
-
-  // Question editing functions
-  const generateAnswers = async () => {
-    if (questions.length === 0) {
-      toast.error("No parsed questions available to generate answers");
-      return;
-    }
-
-    setIsGeneratingAnswers(true);
-
-    try {
-      const enrichedQuestions = await Promise.all(
-        questions.map(async (q) => {
-          const aiResult = await generateAnswerForQuestion(
-            q.text,
-            selectedCourse,
-            selectedYear,
-          );
-
-          return {
-            ...q,
-            options: q.options.some((o) => o.trim())
-              ? q.options
-              : aiResult.options,
-            correctAnswer: q.correctAnswer || aiResult.correctAnswer,
-            explanation: q.explanation || aiResult.explanation,
-          };
-        }),
-      );
-
-      setQuestions(enrichedQuestions);
-      toast.success(
-        "Multiple-choice options generated. Review and edit before saving.",
-      );
-    } catch (error) {
-      console.error("Answer generation error:", error);
-      toast.error("Failed to generate options. Check if backend is running.");
-    } finally {
-      setIsGeneratingAnswers(false);
-    }
   };
 
   const updateQuestion = (
@@ -293,6 +272,7 @@ export function AdminProfile() {
       | "correctAnswer"
       | "explanation"
       | "category"
+      | "examFormat"
       | "optionIndex",
     value: string | number | string[],
     optionIdx?: number,
@@ -330,8 +310,53 @@ export function AdminProfile() {
         correctAnswer: 0,
         explanation: "",
         category: "",
+        examFormat: "objective",
       },
     ]);
+  };
+
+  const generateAnswers = async () => {
+    if (questions.length === 0) {
+      toast.error("No parsed questions available to generate answers");
+      return;
+    }
+
+    setIsGeneratingAnswers(true);
+
+    try {
+      const enrichedQuestions = await Promise.all(
+        questions.map(async (q) => {
+          if (q.examFormat === "theory") {
+            return q; // Skip generation for theory questions
+          }
+
+          const aiResult = await generateAnswerForQuestion(
+            q.text,
+            selectedCourse,
+            selectedYear,
+          );
+
+          return {
+            ...q,
+            options: q.options.some((o) => o.trim())
+              ? q.options
+              : aiResult.options,
+            correctAnswer: q.correctAnswer || aiResult.correctAnswer,
+            explanation: q.explanation || aiResult.explanation,
+          };
+        }),
+      );
+
+      setQuestions(enrichedQuestions);
+      toast.success(
+        "Multiple-choice options generated. Review and edit before saving.",
+      );
+    } catch (error) {
+      console.error("Answer generation error:", error);
+      toast.error("Failed to generate options. Check if backend is running.");
+    } finally {
+      setIsGeneratingAnswers(false);
+    }
   };
 
   const handleFinalUpload = async () => {
@@ -340,22 +365,29 @@ export function AdminProfile() {
       return;
     }
 
+    if (!selectedFaculty || !selectedDepartment) {
+      toast.error("Please select faculty and department");
+      return;
+    }
+
     if (questions.length === 0) {
       toast.error("No questions to upload");
       return;
     }
 
-    // Validate all questions have options
-    const invalidQuestions = questions.filter(
-      (q) =>
-        !q.text.trim() ||
-        q.options.filter((opt) => opt.trim()).length < 4 ||
-        q.explanation.trim() === "",
-    );
+    // Validate all questions
+    const invalidQuestions = questions.filter((q) => {
+      if (!q.text.trim()) return true;
+      if (q.examFormat === "objective") {
+        if (q.options.filter((opt) => opt.trim()).length < 4) return true;
+      }
+      if (!q.explanation.trim()) return true;
+      return false;
+    });
 
     if (invalidQuestions.length > 0) {
       toast.error(
-        "All questions must have text, at least 4 options filled, and an explanation",
+        "All questions must have text. Objective questions need 4 options and an explanation.",
       );
       return;
     }
@@ -373,6 +405,9 @@ export function AdminProfile() {
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
           category: q.category || undefined,
+          examFormat: q.examFormat,
+          faculty: selectedFaculty,
+          department: selectedDepartment,
         }));
 
       await saveQuestionSet(selectedCourse, selectedYear, questionPayload);
@@ -380,10 +415,12 @@ export function AdminProfile() {
       toast.success(`${questions.length} questions saved successfully!`);
 
       setQuestions([]);
-      setImageFiles([]);
-      setImagePreviews([]);
+      setPdfFiles([]);
       setSelectedCourse("");
       setSelectedYear("");
+      setSelectedFaculty("");
+      setSelectedDepartment("");
+      setExamFormat("objective");
     } catch (error) {
       console.error("Upload error:", error);
       toast.error("Failed to save questions");
@@ -393,7 +430,7 @@ export function AdminProfile() {
   };
 
   const userMaterials = uploadedMaterials.filter(
-    (m) => m.uploadedBy === user.name,
+    (m) => m.uploadedBy === (user?.name || "Unknown"),
   );
 
   return (
@@ -412,461 +449,1081 @@ export function AdminProfile() {
               <h1 className="text-xl font-bold text-white">Admin Dashboard</h1>
               <p className="text-sm text-zinc-400">Administrator</p>
             </div>
-            <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
+              <Shield className="w-5 h-5 text-primary-foreground" />
             </div>
           </div>
         </div>
 
         <div className="p-6 space-y-8">
           {/* User Info */}
-          <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-5">
+          <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-5">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
-                <User className="w-6 h-6 text-white" />
+              <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
+                <User className="w-6 h-6 text-primary-foreground" />
               </div>
               <div>
                 <h2 className="font-semibold text-white">{user.name}</h2>
-                <p className="text-sm text-emerald-300">{user.email}</p>
+                <p className="text-sm text-primary/70">{user.email}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-sm text-zinc-400">
               <span>{user.department}</span>
               <span>•</span>
-              <span className="text-emerald-400 font-medium">
+              <span className="text-primary/70 font-medium">
                 {userMaterials.length} uploads
               </span>
             </div>
           </Card>
 
-          {/* Mode Toggle */}
-          <Card className="bg-zinc-900 border-zinc-800 p-4">
-            <div className="flex flex-col gap-3">
-            <Label className="text-white">Extraction Method</Label>
-            <div className="grid grid-cols-3 gap-2">
+          {/* Navigation Tabs */}
+          <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-xl p-1 backdrop-blur-sm">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-1">
               {[
-                { value: "image", label: "Image OCR" },
-                { value: "pdf", label: "PDF Upload" },
-                { value: "manual", label: "Manual Entry" },
-              ].map((method) => (
-                <button
-                  key={method.value}
-                  onClick={() => setMode(method.value as "image" | "pdf" | "manual")}
-                  className={`rounded-lg border px-3 py-3 text-sm font-medium transition-colors ${
-                    mode === method.value
-                      ? "bg-emerald-500 text-black border-emerald-500"
-                      : "bg-zinc-950 text-zinc-300 border-zinc-700 hover:border-emerald-500"
-                  }`}
-                >
-                  {method.label}
-                </button>
-              ))}
+                {
+                  value: "courses-questions",
+                  label: "Courses & Questions",
+                  icon: BookOpen,
+                  description: "Manage courses & upload questions",
+                },
+                {
+                  value: "faculties",
+                  label: "Faculties",
+                  icon: Users,
+                  description: "Academic faculties",
+                },
+                {
+                  value: "departments",
+                  label: "Departments",
+                  icon: Building2,
+                  description: "Department management",
+                },
+                {
+                  value: "years",
+                  label: "Academic Years",
+                  icon: Award,
+                  description: "Academic year settings",
+                },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeAdminTab === tab.value;
+                return (
+                  <button
+                    key={tab.value}
+                    onClick={() => setActiveAdminTab(tab.value as any)}
+                    className={`group relative p-4 rounded-lg transition-all duration-200 text-left ${
+                      isActive
+                        ? "bg-primary/10 border border-primary/20 shadow-lg shadow-primary/10"
+                        : "hover:bg-zinc-800/50 border border-transparent hover:border-zinc-700/50"
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-3 mb-2 ${
+                        isActive
+                          ? "text-primary"
+                          : "text-zinc-400 group-hover:text-zinc-200"
+                      }`}
+                    >
+                      <Icon className="w-5 h-5 flex-shrink-0" />
+                      <span className="font-medium text-sm leading-tight">
+                        {tab.label}
+                      </span>
+                    </div>
+                    <p
+                      className={`text-xs leading-tight ${
+                        isActive
+                          ? "text-primary/70"
+                          : "text-zinc-500 group-hover:text-zinc-400"
+                      }`}
+                    >
+                      {tab.description}
+                    </p>
+                    {isActive && (
+                      <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          </Card>
 
-          {/* Course & Year Selection */}
-          <Card className="bg-zinc-900 border-zinc-800 p-6">
-            <div className="space-y-4">
-              <div>
-                <Label className="text-sm text-zinc-400 mb-2 block">
-                  Select Course
-                </Label>
-                <Select
-                  value={selectedCourse}
-                  onValueChange={setSelectedCourse}
-                >
-                  <SelectTrigger className="bg-zinc-800 border-zinc-700 text-white">
-                    <SelectValue placeholder="Choose a course" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-zinc-800 border-zinc-700">
-                    {courses.map((course) => (
-                      <SelectItem key={course.id} value={course.id}>
-                        {course.code} - {course.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="text-sm text-zinc-400 mb-2 block">
-                  Academic Year
-                </Label>
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger className="bg-zinc-800 border-zinc-700 text-white">
-                    <SelectValue placeholder="Select year" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-zinc-800 border-zinc-700">
-                    {["2024", "2023", "2022", "2021", "2020", "2019"].map(
-                      (year) => (
-                        <SelectItem key={year} value={year}>
-                          {year}
-                        </SelectItem>
-                      ),
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </Card>
-
-          {/* Image OCR Section */}
-          {mode === "image" && (
-            <Card className="bg-zinc-900 border-zinc-800 p-6">
-              <div className="flex items-center gap-2 mb-5">
-                <ImageIcon className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-semibold text-white">
-                  Extract Questions from Images
-                </h3>
-              </div>
-
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleImagesChange}
-                className="hidden"
-                id="image-upload"
-              />
-              <label
-                htmlFor="image-upload"
-                className="flex flex-col items-center justify-center gap-3 w-full p-8 bg-zinc-800 border-2 border-dashed border-zinc-700 rounded-sm cursor-pointer hover:border-emerald-500/50 transition-colors"
-              >
-                <ImageIcon className="w-8 h-8 text-zinc-400" />
-                <span className="text-sm text-zinc-300">
-                  {imageFiles.length > 0
-                    ? `${imageFiles.length} image(s) selected`
-                    : "Click to upload quiz images (multiple allowed)"}
-                </span>
-              </label>
-
-              {imagePreviews.length > 0 && (
-                <div className="grid grid-cols-2 gap-3 mt-6">
-                  {imagePreviews.map((src, index) => (
-                    <img
-                      key={index}
-                      src={src}
-                      alt={`preview-${index}`}
-                      className="rounded-sm border border-zinc-700 object-contain"
-                    />
-                  ))}
-                </div>
-              )}
-
-              <Button
-                onClick={runOCR}
-                disabled={imageFiles.length === 0 || isProcessingOCR}
-                className="w-full mt-6 bg-emerald-500 hover:bg-emerald-600 h-12"
-              >
-                {isProcessingOCR ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Processing Images...
-                  </>
-                ) : (
-                  "Extract Questions with Tesseract"
-                )}
-              </Button>
-            </Card>
-          )}
-
-          {mode === "pdf" && (
-            <Card className="bg-zinc-900 border-zinc-800 p-6">
-              <div className="flex items-center gap-2 mb-5">
-                <FileText className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-semibold text-white">Upload PDF</h3>
-              </div>
-
-              <input
-                type="file"
-                accept="application/pdf"
-                onChange={handlePdfChange}
-                className="hidden"
-                id="pdf-upload"
-              />
-              <label
-                htmlFor="pdf-upload"
-                className="flex flex-col items-center justify-center gap-3 w-full p-8 bg-zinc-800 border-2 border-dashed border-zinc-700 rounded-sm cursor-pointer hover:border-emerald-500/50 transition-colors"
-              >
-                <FileText className="w-8 h-8 text-zinc-400" />
-                <span className="text-sm text-zinc-300">
-                  {pdfFiles.length > 0
-                    ? `${pdfFiles.length} PDF file(s) selected`
-                    : "Click to upload a quiz PDF"}
-                </span>
-              </label>
-
-              <p className="mt-4 text-sm text-zinc-400">
-                PDF extraction support is coming soon. For now, upload PDF files
-                and then add questions manually or via image OCR.
-              </p>
-            </Card>
-          )}
-
-          {mode === "manual" && (
-            <Card className="bg-zinc-900 border-zinc-800 p-6">
-              <div className="flex items-center gap-2 mb-5">
-                <BookOpen className="w-5 h-5 text-emerald-400" />
-                <h3 className="font-semibold text-white">Bulk Manual Question Entry</h3>
-              </div>
-
-              <p className="text-sm text-zinc-400 mb-6">
-                Add multiple questions below. All questions will be saved together when you submit.
-              </p>
-
-              <div className="space-y-6">
-                <Button
-                  onClick={addNewQuestion}
-                  className="w-full bg-emerald-500 hover:bg-emerald-600 h-12"
-                >
-                  <Plus className="w-5 h-5 mr-2" />
-                  Add New Question
-                </Button>
-
-                {questions.length === 0 && (
-                  <div className="text-center py-8">
-                    <BookOpen className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
-                    <p className="text-zinc-400">No questions added yet. Click "Add New Question" to start.</p>
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
-
-          {/* Editable Questions Section */}
-          {questions.length > 0 && (
-            <Card className="bg-zinc-900 border-zinc-800 p-6">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
-                <div>
-                  <h3 className="font-semibold text-white">
-                    Questions to Upload ({questions.length})
-                  </h3>
-                  <p className="text-sm text-zinc-400">
-                    Review and edit all questions before submitting. Questions from OCR, PDF, or manual entry are shown here.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    onClick={generateAnswers}
-                    variant="outline"
-                    size="sm"
-                    disabled={isGeneratingAnswers || questions.length === 0}
-                  >
-                    {isGeneratingAnswers ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-                        Generating Answers...
-                      </>
-                    ) : (
-                      "Generate Answers"
-                    )}
-                  </Button>
-                  <Button onClick={addNewQuestion} variant="outline" size="sm">
-                    <Plus className="w-4 h-4 mr-1" />
-                    Add Question
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
-                {questions.map((q, index) => (
-                  <div
-                    key={q.id}
-                    className="bg-zinc-950 border border-zinc-700 rounded-lg p-5"
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <GripVertical className="w-5 h-5 text-zinc-500" />
-                        <span className="font-medium text-emerald-400">
-                          Question
-                        </span>
-                        <input
-                          type="number"
-                          value={q.number}
-                          onChange={(e) =>
-                            updateQuestion(
-                              q.id,
-                              "number",
-                              parseInt(e.target.value) || 1,
-                            )
-                          }
-                          className="w-16 bg-zinc-800 border border-zinc-600 rounded px-2 py-1 text-center text-white"
-                        />
+          {/* Courses & Questions Tab */}
+          {activeAdminTab === "courses-questions" && (
+            <div className="space-y-8">
+              {/* Course Management Section */}
+              <div className="grid gap-6">
+                {/* Course Statistics */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                        <BookOpen className="w-6 h-6 text-primary" />
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteQuestion(q.id)}
-                        className="text-red-400 hover:text-red-500"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-
-                    <textarea
-                      value={q.text}
-                      onChange={(e) =>
-                        updateQuestion(q.id, "text", e.target.value)
-                      }
-                      rows={4}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded p-4 text-zinc-200 text-sm resize-y min-h-[100px]"
-                      placeholder="Enter question text here..."
-                    />
-
-                    <div className="mt-4">
-                      <Label className="text-sm text-zinc-400 mb-2 block">
-                        Category / Subject (Optional)
-                      </Label>
-                      <input
-                        type="text"
-                        value={q.category || ""}
-                        onChange={(e) =>
-                          updateQuestion(q.id, "category", e.target.value)
-                        }
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-zinc-200 text-sm"
-                        placeholder="e.g., Accounting Principles, Marketing"
-                      />
-                    </div>
-
-                    <div className="mt-6 space-y-3">
-                      <Label className="text-sm font-semibold text-emerald-400">
-                        Multiple-Choice Options
-                      </Label>
-                      <div className="space-y-2">
-                        {q.options.map((option, optIdx) => {
-                          const optionLetters = ["A", "B", "C", "D", "E"];
-                          const isCorrect = q.correctAnswer === optIdx;
-
-                          return (
-                            <div key={optIdx} className="flex gap-2">
-                              <button
-                                onClick={() =>
-                                  updateQuestion(q.id, "correctAnswer", optIdx)
-                                }
-                                className={`flex items-center justify-center w-10 h-10 rounded text-sm font-semibold transition-colors flex-shrink-0 ${
-                                  isCorrect
-                                    ? "bg-emerald-500 text-white"
-                                    : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-                                }`}
-                              >
-                                {optionLetters[optIdx]}
-                              </button>
-                              <input
-                                type="text"
-                                value={option}
-                                onChange={(e) =>
-                                  updateQuestion(
-                                    q.id,
-                                    "optionIndex",
-                                    e.target.value,
-                                    optIdx,
-                                  )
-                                }
-                                className="flex-1 bg-zinc-900 border border-zinc-700 rounded px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600"
-                                placeholder={`Option ${optionLetters[optIdx]}`}
-                              />
-                            </div>
-                          );
-                        })}
+                      <div>
+                        <p className="text-2xl font-bold text-white">
+                          {courses.length}
+                        </p>
+                        <p className="text-sm text-primary/70">Total Courses</p>
                       </div>
-                      <p className="text-xs text-zinc-500 mt-2">
-                        Click on an option letter to mark it as the correct
-                        answer
+                    </div>
+                  </Card>
+
+                  <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-zinc-700 flex items-center justify-center">
+                        <Users className="w-6 h-6 text-zinc-400" />
+                      </div>
+                      <div>
+                        <p className="text-2xl font-bold text-white">
+                          {faculties.length}
+                        </p>
+                        <p className="text-sm text-zinc-400">Faculties</p>
+                      </div>
+                    </div>
+                  </Card>
+
+                  <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-zinc-700 flex items-center justify-center">
+                        <Building2 className="w-6 h-6 text-zinc-400" />
+                      </div>
+                      <div>
+                        <p className="text-2xl font-bold text-white">
+                          {departments.length}
+                        </p>
+                        <p className="text-sm text-zinc-400">Departments</p>
+                      </div>
+                    </div>
+                  </Card>
+                </div>
+
+                {/* Add New Course */}
+                <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                      <Plus className="w-6 h-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-semibold text-white">
+                        Add New Course
+                      </h3>
+                      <p className="text-sm text-zinc-400">
+                        Create courses for your academic catalog
                       </p>
                     </div>
-
-                    <div className="mt-6">
-                      <Label className="text-sm text-zinc-400 mb-2 block">
-                        Explanation
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-zinc-300">
+                        Course Code
                       </Label>
-                      <textarea
-                        value={q.explanation}
-                        onChange={(e) =>
-                          updateQuestion(q.id, "explanation", e.target.value)
-                        }
-                        rows={3}
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded p-3 text-zinc-200 text-sm resize-y min-h-[90px]"
-                        placeholder="Explain why the correct answer is right"
+                      <Input
+                        value={newCourseCode}
+                        onChange={(e) => setNewCourseCode(e.target.value)}
+                        placeholder="e.g., CSC 101"
+                        className="bg-zinc-800/50 border-zinc-600 text-white h-12"
                       />
                     </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-zinc-300">
+                        Course Title
+                      </Label>
+                      <Input
+                        value={newCourseTitle}
+                        onChange={(e) => setNewCourseTitle(e.target.value)}
+                        placeholder="e.g., Introduction to Computer Science"
+                        className="bg-zinc-800/50 border-zinc-600 text-white h-12"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-zinc-300">
+                        Semester
+                      </Label>
+                      <Select
+                        value={newCourseSemester}
+                        onValueChange={setNewCourseSemester}
+                      >
+                        <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                          <SelectValue placeholder="Select semester" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-zinc-800 border-zinc-600">
+                          <SelectItem value="First Semester">
+                            First Semester
+                          </SelectItem>
+                          <SelectItem value="Second Semester">
+                            Second Semester
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-zinc-300">
+                        Level
+                      </Label>
+                      <Select
+                        value={newCourseLevel}
+                        onValueChange={setNewCourseLevel}
+                      >
+                        <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                          <SelectValue placeholder="Select level" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-zinc-800 border-zinc-600">
+                          <SelectItem value="100">100 Level</SelectItem>
+                          <SelectItem value="200">200 Level</SelectItem>
+                          <SelectItem value="300">300 Level</SelectItem>
+                          <SelectItem value="400">400 Level</SelectItem>
+                          <SelectItem value="500">500 Level</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                ))}
+                  <div className="space-y-2 mb-6">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Department (Optional)
+                    </Label>
+                    <Select
+                      value={selectedDepartmentForCourse}
+                      onValueChange={setSelectedDepartmentForCourse}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Select department" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    onClick={handleAddCourse}
+                    disabled={
+                      isAddingCourse ||
+                      !newCourseCode.trim() ||
+                      !newCourseTitle.trim() ||
+                      !newCourseSemester.trim() ||
+                      !newCourseLevel.trim()
+                    }
+                    className="w-full bg-primary hover:bg-primary/90 shadow-lg h-12"
+                  >
+                    {isAddingCourse ? (
+                      <>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Adding Course...
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-5 h-5 mr-2" />
+                        Add Course
+                      </>
+                    )}
+                  </Button>
+                </Card>
+
+                {/* Course List */}
+                <Card className="bg-zinc-900/50 border-zinc-800/50 p-6">
+                  <div className="flex items-center justify-between mb-6">
+                    <div>
+                      <h3 className="text-xl font-semibold text-white mb-2">
+                        Course Catalog
+                      </h3>
+                      <p className="text-sm text-zinc-400">
+                        All available courses in the system
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-2xl font-bold text-primary">
+                        {courses.length}
+                      </p>
+                      <p className="text-xs text-zinc-500">courses</p>
+                    </div>
+                  </div>
+
+                  {courses.length === 0 ? (
+                    <div className="text-center py-12">
+                      <BookOpen className="w-16 h-16 text-zinc-600 mx-auto mb-4" />
+                      <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                        No Courses Yet
+                      </h4>
+                      <p className="text-sm text-zinc-500">
+                        Courses will appear here once they are added to the
+                        system
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {courses.map((course) => (
+                        <Card
+                          key={course.id}
+                          className="bg-zinc-800/50 border-zinc-700/50 p-4 hover:bg-zinc-800/70 transition-colors"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
+                              <BookOpen className="w-5 h-5 text-primary" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-medium text-white mb-1 truncate">
+                                {course.title}
+                              </h4>
+                              <p className="text-sm text-primary font-medium mb-2">
+                                {course.code}
+                              </p>
+                              <div className="flex items-center gap-2 text-xs text-zinc-500">
+                                <span>{course.semester}</span>
+                                <span>•</span>
+                                <span>{course.level}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </Card>
               </div>
 
-              <Button
-                onClick={handleFinalUpload}
-                disabled={!selectedCourse || !selectedYear || isUploading}
-                className="w-full mt-8 bg-emerald-500 hover:bg-emerald-600 h-12 text-lg"
-              >
-                {isUploading ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    Uploading {questions.length} Questions...
-                  </>
-                ) : (
-                  `Upload ${questions.length} Questions to Course`
+              {/* Question Upload Section */}
+              {/* Course & Metadata Selection */}
+              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <Settings className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">
+                      Question Metadata
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Configure question settings and associations
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Faculty
+                    </Label>
+                    <Select
+                      value={selectedFaculty}
+                      onValueChange={setSelectedFaculty}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Choose faculty" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {faculties.map((faculty) => (
+                          <SelectItem key={faculty.id} value={faculty.id}>
+                            {faculty.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Department
+                    </Label>
+                    <Select
+                      value={selectedDepartment}
+                      onValueChange={setSelectedDepartment}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Choose department" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Select Course
+                    </Label>
+                    <Select
+                      value={selectedCourse}
+                      onValueChange={setSelectedCourse}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Choose a course" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {courses.map((course) => (
+                          <SelectItem key={course.id} value={course.id}>
+                            {course.code} - {course.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Academic Year
+                    </Label>
+                    <Select
+                      value={selectedYear}
+                      onValueChange={setSelectedYear}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Select year" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {academicYears.map((year) => (
+                          <SelectItem key={year.id} value={year.year}>
+                            {year.year}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Editable Questions Section */}
+              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+                  <div className="mb-4 sm:mb-0">
+                    <h3 className="text-xl font-semibold text-white mb-2">
+                      Questions to Upload ({questions.length})
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Manually add questions with exam format selection.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      onClick={generateAnswers}
+                      variant="outline"
+                      size="sm"
+                      disabled={isGeneratingAnswers || questions.length === 0}
+                      className="border-zinc-600 hover:bg-zinc-800"
+                    >
+                      {isGeneratingAnswers ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        "Generate Answers"
+                      )}
+                    </Button>
+                    <Button
+                      onClick={addNewQuestion}
+                      className="bg-primary hover:bg-primary/90 shadow-lg"
+                      size="sm"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Question
+                    </Button>
+                  </div>
+                </div>
+
+                {questions.length === 0 && (
+                  <div className="text-center py-16">
+                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                      <BookOpen className="w-10 h-10 text-zinc-600" />
+                    </div>
+                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                      No Questions Yet
+                    </h4>
+                    <p className="text-sm text-zinc-500 mb-6">
+                      Click "Add Question" to start building your quiz.
+                    </p>
+                  </div>
                 )}
-              </Button>
-            </Card>
+
+                <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
+                  {questions.map((q) => (
+                    <div
+                      key={q.id}
+                      className="bg-gradient-to-br from-zinc-800/50 to-zinc-900/50 border border-zinc-700/50 rounded-xl p-6 shadow-lg"
+                    >
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                            <GripVertical className="w-4 h-4 text-primary" />
+                          </div>
+                          <span className="font-semibold text-primary text-sm">
+                            Question
+                          </span>
+                          <input
+                            type="number"
+                            value={q.number}
+                            onChange={(e) =>
+                              updateQuestion(
+                                q.id,
+                                "number",
+                                parseInt(e.target.value) || 1,
+                              )
+                            }
+                            className="w-16 bg-zinc-800/50 border border-zinc-600 rounded-lg px-3 py-1.5 text-center text-white text-sm"
+                          />
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteQuestion(q.id)}
+                          className="text-red-400 hover:text-red-500 hover:bg-red-500/10"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div className="space-y-2">
+                          <Label className="text-xs font-medium text-zinc-400">
+                            Exam Format
+                          </Label>
+                          <Select
+                            value={q.examFormat}
+                            onValueChange={(value) =>
+                              updateQuestion(
+                                q.id,
+                                "examFormat",
+                                value as "objective" | "theory",
+                              )
+                            }
+                          >
+                            <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-10">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="bg-zinc-800 border-zinc-600">
+                              <SelectItem value="objective">
+                                Objective
+                              </SelectItem>
+                              <SelectItem value="theory">Theory</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-xs font-medium text-zinc-400">
+                            Category (Optional)
+                          </Label>
+                          <input
+                            type="text"
+                            value={q.category || ""}
+                            onChange={(e) =>
+                              updateQuestion(q.id, "category", e.target.value)
+                            }
+                            className="w-full bg-zinc-800/50 border border-zinc-600 rounded-lg px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600 h-10"
+                            placeholder="e.g., Chapter 1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mb-6">
+                        <Label className="text-sm font-medium text-zinc-300 mb-3 block">
+                          Question Text
+                        </Label>
+                        <textarea
+                          value={q.text}
+                          onChange={(e) =>
+                            updateQuestion(q.id, "text", e.target.value)
+                          }
+                          rows={4}
+                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-lg p-4 text-zinc-200 text-sm resize-y min-h-[100px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          placeholder="Enter question text here..."
+                        />
+                      </div>
+
+                      {q.examFormat === "objective" && (
+                        <div className="mb-6">
+                          <Label className="text-sm font-semibold text-primary mb-4 flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4" />
+                            Multiple-Choice Options
+                          </Label>
+                          <div className="space-y-3">
+                            {q.options.map((option, optIdx) => {
+                              const optionLetters = ["A", "B", "C", "D", "E"];
+                              const isCorrect = q.correctAnswer === optIdx;
+
+                              return (
+                                <div key={optIdx} className="flex gap-3">
+                                  <button
+                                    onClick={() =>
+                                      updateQuestion(
+                                        q.id,
+                                        "correctAnswer",
+                                        optIdx,
+                                      )
+                                    }
+                                    className={`flex items-center justify-center w-10 h-10 rounded-lg text-sm font-semibold transition-all duration-200 flex-shrink-0 ${
+                                      isCorrect
+                                        ? "bg-primary text-primary-foreground shadow-lg"
+                                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+                                    }`}
+                                  >
+                                    {optionLetters[optIdx]}
+                                  </button>
+                                  <input
+                                    type="text"
+                                    value={option}
+                                    onChange={(e) =>
+                                      updateQuestion(
+                                        q.id,
+                                        "optionIndex",
+                                        e.target.value,
+                                        optIdx,
+                                      )
+                                    }
+                                    className="flex-1 bg-zinc-900/50 border border-zinc-700 rounded-lg px-4 py-2 text-zinc-200 text-sm placeholder-zinc-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                                    placeholder={`Option ${optionLetters[optIdx]}`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="text-xs text-zinc-500 mt-3 flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                            Click on an option letter to mark it as the correct
+                            answer
+                          </p>
+                        </div>
+                      )}
+
+                      <div>
+                        <Label className="text-sm font-medium text-zinc-300 mb-3 flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-primary" />
+                          Explanation
+                        </Label>
+                        <textarea
+                          value={q.explanation}
+                          onChange={(e) =>
+                            updateQuestion(q.id, "explanation", e.target.value)
+                          }
+                          rows={3}
+                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-lg p-4 text-zinc-200 text-sm resize-y min-h-[90px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          placeholder="Explain the answer or provide context"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {questions.length > 0 && (
+                  <div className="mt-8 pt-6 border-t border-zinc-700/50">
+                    <Button
+                      onClick={handleFinalUpload}
+                      disabled={
+                        !selectedCourse ||
+                        !selectedYear ||
+                        !selectedFaculty ||
+                        !selectedDepartment ||
+                        isUploading
+                      }
+                      className="w-full bg-primary hover:bg-primary/90 h-14 text-lg shadow-xl"
+                    >
+                      {isUploading ? (
+                        <>
+                          <Loader2 className="w-6 h-6 mr-3 animate-spin" />
+                          Uploading {questions.length} Questions...
+                        </>
+                      ) : (
+                        `Upload ${questions.length} Questions`
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+
+              {/* Upload History */}
+              <div>
+                <h3 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
+                  Upload History
+                </h3>
+                {userMaterials.length === 0 ? (
+                  <Card className="bg-zinc-900 border-zinc-800 p-8 text-center">
+                    <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-3">
+                      <Upload className="w-8 h-8 text-zinc-600" />
+                    </div>
+                    <p className="text-zinc-400 text-sm">
+                      No materials uploaded yet
+                    </p>
+                  </Card>
+                ) : (
+                  <div className="space-y-3">
+                    {userMaterials
+                      .sort((a, b) => b.uploadedAt - a.uploadedAt)
+                      .map((material) => (
+                        <Card
+                          key={material.id}
+                          className="bg-zinc-900 border-zinc-800 p-4"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-sm bg-primary/10 flex items-center justify-center flex-shrink-0">
+                              <CheckCircle className="w-5 h-5 text-primary" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-medium text-white mb-1 truncate">
+                                {material.courseTitle}
+                              </h4>
+                              <p className="text-sm text-zinc-400 mb-2">
+                                {material.fileName}
+                              </p>
+                              <div className="flex items-center gap-3 text-xs text-zinc-500">
+                                <div className="flex items-center gap-1">
+                                  <Calendar className="w-3 h-3" />
+                                  <span>{material.year}</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <BookOpen className="w-3 h-3" />
+                                  <span>
+                                    {material.questionCount} questions
+                                  </span>
+                                </div>
+                                <span>
+                                  {new Date(
+                                    material.uploadedAt,
+                                  ).toLocaleDateString()}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
-          {/* Upload History */}
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
-              Upload History
-            </h3>
-            {userMaterials.length === 0 ? (
-              <Card className="bg-zinc-900 border-zinc-800 p-8 text-center">
-                <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Upload className="w-8 h-8 text-zinc-600" />
+          {/* Faculties Tab */}
+          {activeAdminTab === "faculties" && (
+            <div className="space-y-8">
+              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <Users className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">
+                      Add New Faculty
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Create academic faculties for your institution
+                    </p>
+                  </div>
                 </div>
-                <p className="text-zinc-400 text-sm">
-                  No materials uploaded yet
-                </p>
+                <div className="flex gap-3">
+                  <Input
+                    value={newFacultyName}
+                    onChange={(e) => setNewFacultyName(e.target.value)}
+                    placeholder="Enter faculty name (e.g., Faculty of Science)"
+                    className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                  />
+                  <Button
+                    onClick={handleAddFaculty}
+                    disabled={isAddingFaculty || !newFacultyName.trim()}
+                    className="bg-primary hover:bg-primary/90 shadow-lg h-12 px-6"
+                  >
+                    {isAddingFaculty ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Plus className="w-5 h-5" />
+                    )}
+                  </Button>
+                </div>
               </Card>
-            ) : (
-              <div className="space-y-3">
-                {userMaterials
-                  .sort((a, b) => b.uploadedAt - a.uploadedAt)
-                  .map((material) => (
+
+              <div className="space-y-4">
+                {faculties.length === 0 ? (
+                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
+                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                      <Users className="w-10 h-10 text-zinc-600" />
+                    </div>
+                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                      No Faculties Yet
+                    </h4>
+                    <p className="text-sm text-zinc-500">
+                      Create your first faculty to get started with organizing
+                      your institution.
+                    </p>
+                  </Card>
+                ) : (
+                  faculties.map((faculty) => (
                     <Card
-                      key={material.id}
-                      className="bg-zinc-900 border-zinc-800 p-4"
+                      key={faculty.id}
+                      className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
                     >
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-sm bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                          <CheckCircle className="w-5 h-5 text-emerald-400" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-medium text-white mb-1 truncate">
-                            {material.courseTitle}
-                          </h4>
-                          <p className="text-sm text-zinc-400 mb-2">
-                            {material.fileName}
-                          </p>
-                          <div className="flex items-center gap-3 text-xs text-zinc-500">
-                            <div className="flex items-center gap-1">
-                              <Calendar className="w-3 h-3" />
-                              <span>{material.year}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <BookOpen className="w-3 h-3" />
-                              <span>{material.questionCount} questions</span>
-                            </div>
-                            <span>
-                              {new Date(
-                                material.uploadedAt,
-                              ).toLocaleDateString()}
-                            </span>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                            <Users className="w-6 h-6 text-primary" />
                           </div>
+                          <div>
+                            <h4 className="font-semibold text-white text-lg">
+                              {faculty.name}
+                            </h4>
+                            <p className="text-sm text-zinc-500">
+                              Created{" "}
+                              {new Date(faculty.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteFaculty(faculty.id)}
+                          className="text-red-400 hover:text-red-500 hover:bg-red-500/10"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </Button>
+                      </div>
+                    </Card>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Departments Tab */}
+          {activeAdminTab === "departments" && (
+            <div className="space-y-8">
+              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <Building2 className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">
+                      Add New Department
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Create departments within faculties
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-6">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-zinc-300">
+                      Select Faculty
+                    </Label>
+                    <Select
+                      value={selectedFacultyForDept}
+                      onValueChange={setSelectedFacultyForDept}
+                    >
+                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectValue placeholder="Choose faculty" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                        {faculties.map((faculty) => (
+                          <SelectItem key={faculty.id} value={faculty.id}>
+                            {faculty.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex gap-3">
+                    <Input
+                      value={newDepartmentName}
+                      onChange={(e) => setNewDepartmentName(e.target.value)}
+                      placeholder="Enter department name (e.g., Computer Science)"
+                      className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                    />
+                    <Button
+                      onClick={handleAddDepartment}
+                      disabled={
+                        isAddingDepartment ||
+                        !newDepartmentName.trim() ||
+                        !selectedFacultyForDept
+                      }
+                      className="bg-primary hover:bg-primary/90 shadow-lg h-12 px-6"
+                    >
+                      {isAddingDepartment ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Plus className="w-5 h-5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+
+              <div className="space-y-4">
+                {departments.length === 0 ? (
+                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
+                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                      <Building2 className="w-10 h-10 text-zinc-600" />
+                    </div>
+                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                      No Departments Yet
+                    </h4>
+                    <p className="text-sm text-zinc-500">
+                      Create departments under faculties to organize your
+                      courses.
+                    </p>
+                  </Card>
+                ) : (
+                  departments.map((dept) => {
+                    const faculty = faculties.find(
+                      (f) => f.id === dept.facultyId,
+                    );
+                    return (
+                      <Card
+                        key={dept.id}
+                        className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                              <Building2 className="w-6 h-6 text-primary" />
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-white text-lg">
+                                {dept.name}
+                              </h4>
+                              <p className="text-sm text-zinc-400">
+                                {faculty?.name || "Unknown Faculty"}
+                              </p>
+                              <p className="text-xs text-zinc-500 mt-1">
+                                Created{" "}
+                                {new Date(dept.createdAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteDepartment(dept.id)}
+                            className="text-red-400 hover:text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </Button>
+                        </div>
+                      </Card>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Academic Years Tab */}
+          {activeAdminTab === "years" && (
+            <div className="space-y-8">
+              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <Award className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-white">
+                      Add New Academic Year
+                    </h3>
+                    <p className="text-sm text-zinc-400">
+                      Create academic years for question organization
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <Input
+                    value={newAcademicYear}
+                    onChange={(e) => setNewAcademicYear(e.target.value)}
+                    placeholder="e.g., 2024/2025"
+                    className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                  />
+                  <Button
+                    onClick={handleAddAcademicYear}
+                    disabled={isAddingYear || !newAcademicYear.trim()}
+                    className="bg-primary hover:bg-primary/90 shadow-lg h-12 px-6"
+                  >
+                    {isAddingYear ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Plus className="w-5 h-5" />
+                    )}
+                  </Button>
+                </div>
+              </Card>
+
+              <div className="space-y-4">
+                {academicYears.length === 0 ? (
+                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
+                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                      <Award className="w-10 h-10 text-zinc-600" />
+                    </div>
+                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                      No Academic Years Yet
+                    </h4>
+                    <p className="text-sm text-zinc-500">
+                      Create academic years to organize questions by time
+                      period.
+                    </p>
+                  </Card>
+                ) : (
+                  academicYears.map((year) => (
+                    <Card
+                      key={year.id}
+                      className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                            <Award className="w-6 h-6 text-primary" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-white text-lg">
+                              {year.year}
+                            </h4>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  year.isActive
+                                    ? "bg-primary/20 text-primary border border-primary/30"
+                                    : "bg-zinc-700 text-zinc-400 border border-zinc-600"
+                                }`}
+                              >
+                                {year.isActive ? "Active" : "Inactive"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-zinc-500 mt-2">
+                              Created{" "}
+                              {new Date(year.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              updateAcademicYear(year.id, {
+                                isActive: !year.isActive,
+                              })
+                            }
+                            className={
+                              year.isActive
+                                ? "text-primary hover:bg-primary/10"
+                                : "text-zinc-500 hover:bg-zinc-800"
+                            }
+                          >
+                            {year.isActive ? "Active" : "Inactive"}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteAcademicYear(year.id)}
+                            className="text-red-400 hover:text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </Button>
                         </div>
                       </div>
                     </Card>
-                  ))}
+                  ))
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
