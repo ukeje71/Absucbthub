@@ -1,6 +1,7 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
+import { fetchAvailableCourseSessionYearsFromFirestore } from "../../lib/questionStorage";
 import { ArrowLeft, Play, FileText, Download, Check } from "lucide-react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -16,8 +17,18 @@ export function CourseDetail() {
     createCBTSession,
     isAuthenticated,
     user,
+    departments,
   } = useApp();
   const navigate = useNavigate();
+  const [sessionYears, setSessionYears] = useState<
+    { year: string; questionCount: number }[]
+  >([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+
+  const departmentNamesById = useMemo(
+    () => Object.fromEntries(departments.map((d) => [d.id, d.name])),
+    [departments],
+  );
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -36,6 +47,45 @@ export function CourseDetail() {
   const course = courses.find((c) => c.id === courseId);
   const courseProgress = courseId ? progress[courseId] : undefined;
   const isDownloaded = courseId ? downloadedCourses.includes(courseId) : false;
+
+  useEffect(() => {
+    const loadSessions = async () => {
+      if (!course) return;
+      setLoadingSessions(true);
+
+      try {
+        const fetchedYears =
+          await fetchAvailableCourseSessionYearsFromFirestore(course.id);
+
+        if (fetchedYears.length > 0) {
+          setSessionYears(fetchedYears);
+        } else {
+          setSessionYears(
+            course.years
+              .slice()
+              .sort((a, b) => Number(b) - Number(a))
+              .map((year) => ({ year, questionCount: 50 })),
+          );
+        }
+      } catch (error) {
+        console.error("Error loading course sessions:", error);
+        setSessionYears(
+          course.years
+            .slice()
+            .sort((a, b) => Number(b) - Number(a))
+            .map((year) => ({ year, questionCount: 50 })),
+        );
+      } finally {
+        setLoadingSessions(false);
+      }
+    };
+
+    loadSessions();
+  }, [course]);
+
+  const courseDepartment = course?.department || "";
+  const departmentName =
+    (departmentNamesById[courseDepartment] ?? courseDepartment) || "Unknown";
 
   if (!course) {
     return (
@@ -77,7 +127,7 @@ export function CourseDetail() {
                   {course.level} Level
                 </Badge>
                 <Badge className="bg-blue-500/20 text-blue-400 border-0">
-                  {course.department}
+                  {departmentName}
                 </Badge>
               </div>
             </div>
@@ -141,35 +191,53 @@ export function CourseDetail() {
             Available Sessions
           </h2>
           <div className="space-y-3">
-            {course.years.map((year) => (
-              <Card
-                key={year}
-                className="bg-zinc-900 border-zinc-800 p-4 hover:border-zinc-700 transition-colors"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center">
-                      <FileText className="w-6 h-6 text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-white">
-                        {year} Session
-                      </h3>
-                      <p className="text-zinc-400 text-sm">
-                        50 Questions • 30 Minutes
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    onClick={() => handleStartCBT(year)}
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+            {loadingSessions ? (
+              <div className="space-y-3">
+                {[...Array(3)].map((_, index) => (
+                  <div
+                    key={index}
+                    className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
                   >
-                    <Play className="w-4 h-4 mr-2" />
-                    Start
-                  </Button>
-                </div>
-              </Card>
-            ))}
+                    <div className="h-4 bg-zinc-800 rounded mb-2" />
+                    <div className="h-3 bg-zinc-800 rounded w-3/4" />
+                  </div>
+                ))}
+              </div>
+            ) : sessionYears.length > 0 ? (
+              sessionYears.map((session) => (
+                <Card
+                  key={session.year}
+                  className="bg-zinc-900 border-zinc-800 p-4 hover:border-zinc-700 transition-colors"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center">
+                        <FileText className="w-6 h-6 text-emerald-400" />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-white">
+                          {session.year} Session
+                        </h3>
+                        <p className="text-zinc-400 text-sm">
+                          {session.questionCount} Questions • 30 Minutes
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => handleStartCBT(session.year)}
+                      className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+                    >
+                      <Play className="w-4 h-4 mr-2" />
+                      Start
+                    </Button>
+                  </div>
+                </Card>
+              ))
+            ) : (
+              <div className="text-zinc-400 text-sm">
+                No sessions available for this course yet.
+              </div>
+            )}
           </div>
 
           {/* PDF Preview Cards */}

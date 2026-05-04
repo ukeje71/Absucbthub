@@ -105,14 +105,15 @@ export async function fetchQuestionSetFromFirestore(
     collection(db, "questions"),
     where("courseId", "==", courseId),
     where("year", "==", year),
-    orderBy("questionNumber", "asc"),
   );
 
   const querySnapshot = await getDocs(q);
-  return querySnapshot.docs.map((doc) => ({
+  const questions = querySnapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
   })) as StoredQuestion[];
+
+  return questions.sort((a, b) => a.questionNumber - b.questionNumber);
 }
 
 export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]> {
@@ -121,6 +122,29 @@ export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]
     id: doc.id,
     ...doc.data(),
   })) as StoredQuestion[];
+}
+
+export async function fetchAvailableCourseSessionYearsFromFirestore(
+  courseId: string,
+): Promise<{ year: string; questionCount: number }[]> {
+  const q = query(
+    collection(db, "questions"),
+    where("courseId", "==", courseId),
+  );
+
+  const querySnapshot = await getDocs(q);
+  const yearCounts = new Map<string, number>();
+
+  querySnapshot.docs.forEach((doc) => {
+    const data = doc.data();
+    const year = String(data.year || "");
+    if (!year) return;
+    yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
+  });
+
+  return Array.from(yearCounts.entries())
+    .map(([year, questionCount]) => ({ year, questionCount }))
+    .sort((a, b) => Number(b.year) - Number(a.year));
 }
 
 // ====================== COURSE MANAGEMENT ======================

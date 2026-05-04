@@ -17,8 +17,15 @@ import {
 } from "../components/ui/select";
 
 export function Library() {
-  const { user, courses, downloadedCourses, toggleDownload, isAuthenticated, loadingCourses } =
-    useApp();
+  const {
+    user,
+    courses,
+    downloadedCourses,
+    toggleDownload,
+    isAuthenticated,
+    loadingCourses,
+    departments,
+  } = useApp();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [levelFilter, setLevelFilter] = useState<string>("all");
@@ -32,8 +39,17 @@ export function Library() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const departments = Array.from(new Set(courses.map((c) => c.department)));
+  const departmentNamesById = Object.fromEntries(
+    departments.map((dept) => [dept.id, dept.name]),
+  );
+
+  const departmentIds = Array.from(new Set(courses.map((c) => c.department)));
   const levels = Array.from(new Set(courses.map((c) => c.level)));
+
+  const departmentOptions = departmentIds.map((departmentId) => ({
+    id: departmentId,
+    name: departmentNamesById[departmentId] ?? departmentId,
+  }));
 
   const filteredCourses = courses.filter((course) => {
     const matchesSearch =
@@ -118,13 +134,13 @@ export function Library() {
                 >
                   All Departments
                 </SelectItem>
-                {departments.map((dept) => (
+                {departmentOptions.map((dept) => (
                   <SelectItem
-                    key={dept}
-                    value={dept}
+                    key={dept.id}
+                    value={dept.id}
                     className="text-white focus:bg-zinc-800 focus:text-white h-10"
                   >
-                    {dept}
+                    {dept.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -137,30 +153,35 @@ export function Library() {
           <div className="px-6 mb-6">
             <div className="space-y-3">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse">
+                <div
+                  key={i}
+                  className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
+                >
                   <div className="h-4 bg-zinc-800 rounded mb-2"></div>
                   <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
                 </div>
               ))}
             </div>
           </div>
-        ) : recommendedCourses.length > 0 && (
-          <div className="px-6 mb-6">
-            <h2 className="text-sm font-semibold text-emerald-400 mb-3 uppercase tracking-wide">
-              Recommended for You
-            </h2>
-            <div className="space-y-3">
-              {recommendedCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  isDownloaded={downloadedCourses.includes(course.id)}
-                  onDownload={() => toggleDownload(course.id)}
-                  onClick={() => navigate(`/course/${course.id}`)}
-                />
-              ))}
+        ) : (
+          recommendedCourses.length > 0 && (
+            <div className="px-6 mb-6">
+              <h2 className="text-sm font-semibold text-emerald-400 mb-3 uppercase tracking-wide">
+                Recommended for You
+              </h2>
+              <div className="space-y-3">
+                {recommendedCourses.map((course) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    isDownloaded={downloadedCourses.includes(course.id)}
+                    onDownload={() => toggleDownload(course.id)}
+                    onClick={() => navigate(`/course/${course.id}`)}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )
         )}
 
         {/* All Courses */}
@@ -168,30 +189,35 @@ export function Library() {
           <div className="px-6 mb-6">
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
-                <div key={i} className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse">
+                <div
+                  key={i}
+                  className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
+                >
                   <div className="h-4 bg-zinc-800 rounded mb-2"></div>
                   <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
                 </div>
               ))}
             </div>
           </div>
-        ) : otherCourses.length > 0 && (
-          <div className="px-6 mb-6">
-            <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
-              All Courses
-            </h2>
-            <div className="space-y-3">
-              {otherCourses.map((course) => (
-                <CourseCard
-                  key={course.id}
-                  course={course}
-                  isDownloaded={downloadedCourses.includes(course.id)}
-                  onDownload={() => toggleDownload(course.id)}
-                  onClick={() => navigate(`/course/${course.id}`)}
-                />
-              ))}
+        ) : (
+          otherCourses.length > 0 && (
+            <div className="px-6 mb-6">
+              <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
+                All Courses
+              </h2>
+              <div className="space-y-3">
+                {otherCourses.map((course) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    isDownloaded={downloadedCourses.includes(course.id)}
+                    onDownload={() => toggleDownload(course.id)}
+                    onClick={() => navigate(`/course/${course.id}`)}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
+          )
         )}
 
         {/* Empty State */}
