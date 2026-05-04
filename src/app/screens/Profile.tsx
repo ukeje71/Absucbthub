@@ -67,25 +67,25 @@ export function Profile() {
           <h1 className="text-2xl font-bold text-white mb-6">Profile</h1>
 
           {/* User Info Card */}
-          <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-6 mb-6">
+          <Card className="bgprimary border-emerald-500/20 p-6 mb-6">
             <div className="flex items-start gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-emerald-600 flex items-center justify-center">
                 <User className="w-8 h-8 text-white" />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <h2 className="text-xl font-bold text-white">{user?.name}</h2>
                   {isAdmin && (
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
+                    <Badge className="bg-emerald-500/20 text-primary border-emerald-500/30 text-xs">
                       {user?.role ? "admin" : "Admin"}
                     </Badge>
                   )}
                 </div>
-                <p className="text-emerald-300 text-sm mb-2">{user?.email}</p>
+                <p className="text-primary text-sm mb-2">{user?.email}</p>
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 bg-emerald-500/20 px-2 py-1 rounded-sm p-4">
-                    <GraduationCap className="w-3.5 h-3.5 text-emerald-400" />
-                    <span className="text-xs text-emerald-400 font-medium">
+                    <GraduationCap className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-xs text-primary font-medium">
                       {user?.level} Level
                     </span>
                   </div>
@@ -100,17 +100,17 @@ export function Profile() {
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3 mb-6">
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
-              <TrendingUp className="w-5 h-5 text-emerald-400 mx-auto mb-2" />
+              <TrendingUp className="w-5 h-5 text-primary mx-auto mb-2" />
               <p className="text-xl font-bold text-white">{avgScore}%</p>
               <p className="text-xs text-zinc-400">Avg Score</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
-              <Award className="w-5 h-5  text-emerald-400 mx-auto mb-2" />
+              <Award className="w-5 h-5  text-primary mx-auto mb-2" />
               <p className="text-xl font-bold text-white">{totalTests}</p>
               <p className="text-xs text-zinc-400">Completed</p>
             </Card>
             <Card className="bg-zinc-900 border-zinc-800 p-4 text-center">
-              <GraduationCap className="w-5 h-5  text-emerald-400 mx-auto mb-2" />
+              <GraduationCap className="w-5 h-5  text-primary mx-auto mb-2" />
               <p className="text-xl font-bold text-white">{totalAttempts}</p>
               <p className="text-xs text-zinc-400">Total Tests</p>
             </Card>
@@ -163,8 +163,8 @@ export function Profile() {
 
           {/* Admin Section */}
           {isAdmin && (
-            <Card className="bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-5 mb-6">
-              <h3 className="text-sm font-semibold text-emerald-400 mb-4 uppercase tracking-wide">
+            <Card className="bg-gradient-to-br from-primary-500/10 to-primary-600/5 border-primary-500/20 p-5 mb-6">
+              <h3 className="text-sm font-semibold text-primary mb-4 uppercase tracking-wide">
                 Admin Tools
               </h3>
 
@@ -174,7 +174,7 @@ export function Profile() {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-sm bg-emerald-500/20 flex items-center justify-center">
-                    <Upload className="w-5 h-5 text-emerald-400" />
+                    <Upload className="w-5 h-5 text-primary" />
                   </div>
                   <div className="text-left">
                     <p className="text-white font-medium text-sm">
@@ -185,7 +185,7 @@ export function Profile() {
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-emerald-600 group-hover:text-emerald-400" />
+                <ChevronRight className="w-5 h-5 text-emerald-600 group-hover:text-primary" />
               </button>
             </Card>
           )}

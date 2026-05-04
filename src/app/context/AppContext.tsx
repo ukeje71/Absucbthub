@@ -607,6 +607,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
 
     await saveQuestionSetToFirestore(courseId, year, questions, user.name);
+
+    const course = courses.find((c) => c.id === courseId);
+    const newMaterial: UploadedMaterial = {
+      id: Math.random().toString(36).substr(2, 9),
+      courseId,
+      courseTitle: course?.title || "Unknown Course",
+      year,
+      uploadedBy: user.name,
+      uploadedAt: Date.now(),
+      questionCount: questions.length,
+      fileName: "Manual questions upload",
+    };
+
+    const updatedMaterials = [...uploadedMaterials, newMaterial];
+    setUploadedMaterials(updatedMaterials);
+    localStorage.setItem("absu_materials", JSON.stringify(updatedMaterials));
   };
 
   const fetchQuestionSet = async (courseId: string, year: string) => {

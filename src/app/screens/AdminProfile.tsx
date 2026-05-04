@@ -23,6 +23,7 @@ import {
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Label } from "../components/ui/label";
+import { Badge } from "../components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -112,6 +113,7 @@ export function AdminProfile() {
   >([]);
 
   const [pdfFiles, setPdfFiles] = useState<File[]>([]);
+  const [selectedUploadCourseId, setSelectedUploadCourseId] = useState("");
 
   if (!user || user.role !== "admin") {
     navigate("/profile");
@@ -431,6 +433,46 @@ export function AdminProfile() {
 
   const userMaterials = uploadedMaterials.filter(
     (m) => m.uploadedBy === (user?.name || "Unknown"),
+  );
+
+  const courseUploadSummaries = Object.values(
+    userMaterials.reduce(
+      (acc, material) => {
+        const existing = acc[material.courseId];
+        if (!existing) {
+          acc[material.courseId] = {
+            courseId: material.courseId,
+            courseTitle: material.courseTitle,
+            totalQuestions: material.questionCount,
+            years: new Set([material.year]),
+            sessions: [material],
+          };
+        } else {
+          existing.totalQuestions += material.questionCount;
+          existing.years.add(material.year);
+          existing.sessions.push(material);
+        }
+        return acc;
+      },
+      {} as Record<
+        string,
+        {
+          courseId: string;
+          courseTitle: string;
+          totalQuestions: number;
+          years: Set<string>;
+          sessions: typeof userMaterials;
+        }
+      >,
+    ),
+  ).map((summary) => ({
+    ...summary,
+    years: [...summary.years],
+    sessions: summary.sessions.sort((a, b) => b.uploadedAt - a.uploadedAt),
+  }));
+
+  const selectedUploadSummary = courseUploadSummaries.find(
+    (summary) => summary.courseId === selectedUploadCourseId,
   );
 
   return (
@@ -1134,61 +1176,160 @@ export function AdminProfile() {
                 )}
               </Card>
 
-              {/* Upload History */}
+              {/* Course Upload Library */}
               <div>
                 <h3 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
-                  Upload History
+                  Course Upload Library
                 </h3>
-                {userMaterials.length === 0 ? (
+                {courseUploadSummaries.length === 0 ? (
                   <Card className="bg-zinc-900 border-zinc-800 p-8 text-center">
                     <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-3">
                       <Upload className="w-8 h-8 text-zinc-600" />
                     </div>
                     <p className="text-zinc-400 text-sm">
-                      No materials uploaded yet
+                      No courses have been uploaded yet.
                     </p>
                   </Card>
                 ) : (
-                  <div className="space-y-3">
-                    {userMaterials
-                      .sort((a, b) => b.uploadedAt - a.uploadedAt)
-                      .map((material) => (
-                        <Card
-                          key={material.id}
-                          className="bg-zinc-900 border-zinc-800 p-4"
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-sm bg-primary/10 flex items-center justify-center flex-shrink-0">
-                              <CheckCircle className="w-5 h-5 text-primary" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <h4 className="font-medium text-white mb-1 truncate">
-                                {material.courseTitle}
-                              </h4>
-                              <p className="text-sm text-zinc-400 mb-2">
-                                {material.fileName}
-                              </p>
-                              <div className="flex items-center gap-3 text-xs text-zinc-500">
-                                <div className="flex items-center gap-1">
-                                  <Calendar className="w-3 h-3" />
-                                  <span>{material.year}</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <BookOpen className="w-3 h-3" />
+                  <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+                    <div className="space-y-3">
+                      {courseUploadSummaries.map((summary) => {
+                        const course = courses.find(
+                          (course) => course.id === summary.courseId,
+                        );
+                        return (
+                          <Card
+                            key={summary.courseId}
+                            className={`cursor-pointer bg-zinc-900 border p-4 transition-colors ${
+                              selectedUploadCourseId === summary.courseId
+                                ? "border-primary/70 bg-zinc-800"
+                                : "border-zinc-800 hover:border-zinc-700"
+                            }`}
+                            onClick={() =>
+                              setSelectedUploadCourseId(summary.courseId)
+                            }
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
+                                <BookOpen className="w-5 h-5 text-primary" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-medium text-white mb-1 truncate">
+                                  {course?.code || "?"} {summary.courseTitle}
+                                </h4>
+                                <div className="flex flex-wrap gap-2 text-xs text-zinc-500">
                                   <span>
-                                    {material.questionCount} questions
+                                    {summary.totalQuestions} questions
+                                  </span>
+                                  <span>•</span>
+                                  <span>{summary.years.length} year(s)</span>
+                                  <span>•</span>
+                                  <span>
+                                    {summary.sessions.length} session(s)
                                   </span>
                                 </div>
-                                <span>
-                                  {new Date(
-                                    material.uploadedAt,
-                                  ).toLocaleDateString()}
-                                </span>
+                              </div>
+                            </div>
+                          </Card>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-3">
+                      <Card className="bg-zinc-900 border-zinc-800 p-6">
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <p className="text-sm text-zinc-400 uppercase tracking-wide">
+                              {selectedUploadSummary
+                                ? "Details"
+                                : "Select a course"}
+                            </p>
+                            <h3 className="text-xl font-semibold text-white">
+                              {selectedUploadSummary
+                                ? selectedUploadSummary.courseTitle
+                                : "Course Upload Details"}
+                            </h3>
+                          </div>
+                          {selectedUploadSummary && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedUploadCourseId("")}
+                              className="border-zinc-700 text-zinc-200"
+                            >
+                              Clear
+                            </Button>
+                          )}
+                        </div>
+                        {selectedUploadSummary ? (
+                          <div className="space-y-4">
+                            <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-4">
+                              <p className="text-sm text-zinc-400">
+                                Total questions uploaded
+                              </p>
+                              <p className="text-3xl font-semibold text-white">
+                                {selectedUploadSummary.totalQuestions}
+                              </p>
+                            </div>
+                            <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-4">
+                              <p className="text-sm text-zinc-400 mb-3">
+                                Academic sessions
+                              </p>
+                              <div className="space-y-3">
+                                {selectedUploadSummary.sessions.map(
+                                  (session) => (
+                                    <div
+                                      key={session.id}
+                                      className="p-4 rounded-xl bg-zinc-900 border border-zinc-800"
+                                    >
+                                      <div className="flex items-center justify-between gap-3 mb-3">
+                                        <div>
+                                          <p className="text-sm text-zinc-400">
+                                            {session.year}
+                                          </p>
+                                          <h4 className="text-white font-medium">
+                                            {session.questionCount} questions
+                                          </h4>
+                                        </div>
+                                        <div className="text-right text-zinc-500 text-xs">
+                                          <p>
+                                            {new Date(
+                                              session.uploadedAt,
+                                            ).toLocaleDateString()}
+                                          </p>
+                                        </div>
+                                      </div>
+                                      <div className="flex flex-wrap gap-2 items-center text-xs text-zinc-500">
+                                        <Badge className="bg-zinc-800 border-0 text-zinc-300">
+                                          {session.fileName}
+                                        </Badge>
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={() =>
+                                            toast.success(
+                                              "View questions coming soon",
+                                            )
+                                          }
+                                          className="border-zinc-700 text-zinc-200"
+                                        >
+                                          View / Manage
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  ),
+                                )}
                               </div>
                             </div>
                           </div>
-                        </Card>
-                      ))}
+                        ) : (
+                          <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-6 text-zinc-400">
+                            Select a course above to view upload sessions and
+                            manage them.
+                          </div>
+                        )}
+                      </Card>
+                    </div>
                   </div>
                 )}
               </div>

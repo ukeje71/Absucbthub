@@ -33,7 +33,7 @@ export function ForgotPassword() {
 
         <div className="flex-1 flex flex-col items-center justify-center max-w-md mx-auto w-full text-center">
           <div className="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
-            <CheckCircle className="w-10 h-10 text-emerald-400" />
+            <CheckCircle className="w-10 h-10 text-primary" />
           </div>
           <h1 className="text-2xl font-bold text-white mb-3">
             Check Your Email
@@ -44,7 +44,7 @@ export function ForgotPassword() {
           </p>
           <Button
             onClick={() => navigate("/login")}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm"
+            className="w-full bg-sidebar-primary hover:bg-sidebar-primary text-white h-12 rounded-sm"
           >
             Back to Login
           </Button>
@@ -92,7 +92,7 @@ export function ForgotPassword() {
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
+            className="w-full bg-primary hover:bg-sidebar-primary text-white h-12 rounded-sm font-medium"
           >
             {isLoading ? "Sending..." : "Send Reset Link"}
           </Button>

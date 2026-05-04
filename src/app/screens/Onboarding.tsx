@@ -105,7 +105,7 @@ export function Onboarding() {
               key={index}
               className={`h-1.5 rounded-full transition-all ${
                 index === currentSlide
-                  ? "w-8 bg-emerald-400"
+                  ? "w-8 bg-primary"
                   : "w-1.5 bg-zinc-700"
               }`}
             />
@@ -116,7 +116,7 @@ export function Onboarding() {
       <div className="p-6 space-y-3">
         <Button
           onClick={handleNext}
-          className="w-full bg-emerald-500 hover:bg-emerald-600 text-white h-12 rounded-sm font-medium"
+          className="w-full bg-primary hover:bg-primary text-white h-12 rounded-sm font-medium"
         >
           {currentSlide < slides.length - 1 ? (
             <>
@@ -126,13 +126,12 @@ export function Onboarding() {
             "Get Started"
           )}
         </Button>
-        <Button
+        <button
           onClick={handleSkip}
-          // variant="ghost"
-          className="w-full text-zinc-400 hover:text-white h-12 rounded-sm hover:bg-gray-300"
+          className="w-full text-zinc-400 hover:text-white h-12 rounded-sm border-none bg-zinc-900"
         >
           Skip
-        </Button>
+        </button>
       </div>
     </div>
   );
