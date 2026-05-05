@@ -17,7 +17,7 @@ import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
 import {
   saveQuestionSetToFirestore,
-  fetchQuestionSetFromFirestore,
+  fetchQuestionsForCourse as fetchQuestionsForCourseFromFirestore,
   fetchAllQuestionsFromFirestore,
   fetchCoursesFromFirestore,
   fetchFacultiesFromFirestore,
@@ -180,6 +180,10 @@ interface AppContextType {
   fetchQuestionSet: (
     courseId: string,
     year: string,
+  ) => Promise<StoredQuestion[]>;
+  fetchQuestionsForCourse: (
+    courseId: string,
+    year?: string,
   ) => Promise<StoredQuestion[]>;
   fetchAllQuestions: () => Promise<StoredQuestion[]>;
 
@@ -606,9 +610,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       throw new Error("You must be signed in to save questions");
     }
 
-    await saveQuestionSetToFirestore(courseId, year, questions, user.name);
-
     const course = courses.find((c) => c.id === courseId);
+    const courseCode = course?.code;
+
+    await saveQuestionSetToFirestore(
+      courseId,
+      year,
+      questions.map((q) => ({ ...q, courseCode })),
+      user.name,
+    );
+
     const newMaterial: UploadedMaterial = {
       id: Math.random().toString(36).substr(2, 9),
       courseId,
@@ -626,7 +637,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const fetchQuestionSet = async (courseId: string, year: string) => {
-    return await fetchQuestionSetFromFirestore(courseId, year);
+    return await fetchQuestionsForCourseFromFirestore(courseId, year);
+  };
+
+  const fetchQuestionsForCourse = async (courseId: string, year?: string) => {
+    return await fetchQuestionsForCourseFromFirestore(courseId, year);
   };
 
   const fetchAllQuestions = async () => {
@@ -914,6 +929,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     uploadMaterial,
     saveQuestionSet,
     fetchQuestionSet,
+    fetchQuestionsForCourse,
     fetchAllQuestions,
     leaderboard,
     // Admin entities

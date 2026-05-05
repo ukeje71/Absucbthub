@@ -39,7 +39,7 @@ export function CBTPractice() {
     sessions,
     updateCBTSession,
     completeCBTSession,
-    fetchAllQuestions,
+    fetchQuestionsForCourse,
     isAuthenticated,
     user,
   } = useApp();
@@ -49,7 +49,9 @@ export function CBTPractice() {
   const session = sessions.find((s) => s.id === sessionId);
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
+  const [selectedAnswers, setSelectedAnswers] = useState<
+    Record<number, number>
+  >({});
   const [bookmarked, setBookmarked] = useState<number[]>([]);
   const [timeRemaining, setTimeRemaining] = useState(30 * 60);
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
@@ -70,7 +72,7 @@ export function CBTPractice() {
     let isMounted = true;
     setLoadingQuestions(true);
 
-    fetchAllQuestions()
+    fetchQuestionsForCourse(session.courseId, session.year)
       .then((data) => {
         if (isMounted) {
           setQuestions(data || []);
@@ -119,7 +121,13 @@ export function CBTPractice() {
     }, 500);
 
     return () => clearTimeout(timeoutId);
-  }, [currentQuestionIndex, selectedAnswers, bookmarked, sessionId, updateCBTSession]);
+  }, [
+    currentQuestionIndex,
+    selectedAnswers,
+    bookmarked,
+    sessionId,
+    updateCBTSession,
+  ]);
 
   if (!session) {
     return (
@@ -141,7 +149,9 @@ export function CBTPractice() {
     return (
       <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-6 text-center">
         <div>
-          <h2 className="text-white text-xl font-semibold mb-3">No Questions Available</h2>
+          <h2 className="text-white text-xl font-semibold mb-3">
+            No Questions Available
+          </h2>
           <p className="text-zinc-400">
             No questions found for {session.courseTitle} ({session.year})
           </p>
@@ -161,7 +171,10 @@ export function CBTPractice() {
   };
 
   const handleAnswerSelect = (optionIndex: number) => {
-    setSelectedAnswers((prev) => ({ ...prev, [currentQuestionIndex]: optionIndex }));
+    setSelectedAnswers((prev) => ({
+      ...prev,
+      [currentQuestionIndex]: optionIndex,
+    }));
   };
 
   const handleNext = () => {
@@ -180,7 +193,7 @@ export function CBTPractice() {
     setBookmarked((prev) =>
       prev.includes(currentQuestionIndex)
         ? prev.filter((i) => i !== currentQuestionIndex)
-        : [...prev, currentQuestionIndex]
+        : [...prev, currentQuestionIndex],
     );
   };
 
@@ -197,27 +210,41 @@ export function CBTPractice() {
       <div className="sticky top-0 bg-zinc-900 border-b border-zinc-800 z-20">
         <div className="max-w-screen-sm mx-auto p-4">
           <div className="flex items-center justify-between mb-3">
-            <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-zinc-400 hover:text-white">
+            <button
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-2 text-zinc-400 hover:text-white"
+            >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 bg-zinc-800 px-3 py-1.5 rounded-sm">
                 <Clock className="w-4 h-4 text-orange-400" />
-                <span className={`font-mono font-medium ${timeRemaining < 300 ? "text-orange-400" : "text-white"}`}>
+                <span
+                  className={`font-mono font-medium ${timeRemaining < 300 ? "text-orange-400" : "text-white"}`}
+                >
                   {formatTime(timeRemaining)}
                 </span>
               </div>
 
-              <Dialog open={showQuestionGrid} onOpenChange={setShowQuestionGrid}>
+              <Dialog
+                open={showQuestionGrid}
+                onOpenChange={setShowQuestionGrid}
+              >
                 <DialogTrigger asChild>
-                  <Button size="sm" variant="outline" className="bg-zinc-800 border-zinc-700 hover:bg-zinc-700">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="bg-zinc-800 border-zinc-700 hover:bg-zinc-700"
+                  >
                     <Grid3x3 className="w-4 h-4 text-white" />
                   </Button>
                 </DialogTrigger>
                 {/* Dialog content same as before */}
                 <DialogContent className="bg-zinc-900 border-zinc-800 max-w-sm">
                   <DialogHeader>
-                    <DialogTitle className="text-white">Question Navigator</DialogTitle>
+                    <DialogTitle className="text-white">
+                      Question Navigator
+                    </DialogTitle>
                   </DialogHeader>
                   <div className="grid grid-cols-5 gap-2 py-4 max-h-[60vh] overflow-y-auto">
                     {questions.map((_, index) => {
@@ -235,12 +262,14 @@ export function CBTPractice() {
                             isCurrent
                               ? "bg-primary text-white"
                               : isAnswered
-                              ? "bg-emerald-500/20 text-primary border border-emerald-500/30"
-                              : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                                ? "bg-emerald-500/20 text-primary border border-emerald-500/30"
+                                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                           }`}
                         >
                           {index + 1}
-                          {isBookmarked && <Bookmark className="absolute top-1 right-1 w-3 h-3 fill-orange-400 text-orange-400" />}
+                          {isBookmarked && (
+                            <Bookmark className="absolute top-1 right-1 w-3 h-3 fill-orange-400 text-orange-400" />
+                          )}
                         </button>
                       );
                     })}
@@ -263,18 +292,32 @@ export function CBTPractice() {
             <h2 className="text-sm font-semibold text-zinc-400">
               Question {currentQuestionIndex + 1} of {questions.length}
             </h2>
-            <Button size="sm" variant="ghost" onClick={toggleBookmark} className={bookmarked.includes(currentQuestionIndex) ? "text-orange-400" : "text-zinc-400"}>
-              <Bookmark className={`w-5 h-5 ${bookmarked.includes(currentQuestionIndex) ? "fill-orange-400" : ""}`} />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={toggleBookmark}
+              className={
+                bookmarked.includes(currentQuestionIndex)
+                  ? "text-orange-400"
+                  : "text-zinc-400"
+              }
+            >
+              <Bookmark
+                className={`w-5 h-5 ${bookmarked.includes(currentQuestionIndex) ? "fill-orange-400" : ""}`}
+              />
             </Button>
           </div>
 
           <Card className="bg-zinc-900 border-zinc-800 p-6 mb-6">
-            <p className="text-white leading-relaxed">{currentQuestion.question}</p>
+            <p className="text-white leading-relaxed">
+              {currentQuestion.question}
+            </p>
           </Card>
 
           <div className="space-y-3">
             {currentQuestion.options.map((option, index) => {
-              const isSelected = selectedAnswers[currentQuestionIndex] === index;
+              const isSelected =
+                selectedAnswers[currentQuestionIndex] === index;
               const optionLabel = String.fromCharCode(65 + index);
               return (
                 <button
@@ -287,7 +330,9 @@ export function CBTPractice() {
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 font-semibold ${isSelected ? "bg-primary text-white" : "bg-zinc-800 text-zinc-400"}`}>
+                    <div
+                      className={`w-8 h-8 rounded-sm flex items-center justify-center shrink-0 font-semibold ${isSelected ? "bg-primary text-white" : "bg-zinc-800 text-zinc-400"}`}
+                    >
                       {optionLabel}
                     </div>
                     <span className="flex-1 pt-1">{option}</span>
@@ -303,30 +348,54 @@ export function CBTPractice() {
       <div className="fixed bottom-0 left-0 right-0 bg-zinc-900 border-t border-zinc-800 z-20">
         <div className="max-w-screen-sm mx-auto p-4">
           <div className="flex items-center gap-3">
-            <Button onClick={handlePrevious} disabled={currentQuestionIndex === 0} variant="outline" className="flex-1 border-zinc-700 hover:bg-zinc-800">
+            <Button
+              onClick={handlePrevious}
+              disabled={currentQuestionIndex === 0}
+              variant="outline"
+              className="flex-1 border-zinc-700 hover:bg-zinc-800"
+            >
               <ChevronLeft className="w-5 h-5 mr-2" /> Previous
             </Button>
 
             {currentQuestionIndex === questions.length - 1 ? (
-              <AlertDialog open={showSubmitDialog} onOpenChange={setShowSubmitDialog}>
-                <Button onClick={() => setShowSubmitDialog(true)} className="flex-1 bg-primary hover:bg-primary text-white">
+              <AlertDialog
+                open={showSubmitDialog}
+                onOpenChange={setShowSubmitDialog}
+              >
+                <Button
+                  onClick={() => setShowSubmitDialog(true)}
+                  className="flex-1 bg-primary hover:bg-primary text-white"
+                >
                   <Flag className="w-5 h-5 mr-2" /> Submit
                 </Button>
                 <AlertDialogContent className="bg-zinc-900 border-zinc-800">
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="text-white">Submit Test?</AlertDialogTitle>
+                    <AlertDialogTitle className="text-white">
+                      Submit Test?
+                    </AlertDialogTitle>
                     <AlertDialogDescription className="text-zinc-400">
-                      You have answered {answeredCount} out of {questions.length} questions. Are you sure?
+                      You have answered {answeredCount} out of{" "}
+                      {questions.length} questions. Are you sure?
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel className="bg-zinc-800 border-zinc-700 text-white hover:bg-zinc-700">Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleSubmit} className="bg-primary hover:bg-primary text-white">Submit</AlertDialogAction>
+                    <AlertDialogCancel className="bg-zinc-800 border-zinc-700 text-white hover:bg-zinc-700">
+                      Cancel
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleSubmit}
+                      className="bg-primary hover:bg-primary text-white"
+                    >
+                      Submit
+                    </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             ) : (
-              <Button onClick={handleNext} className="flex-1 bg-primary hover:bg-primary text-white">
+              <Button
+                onClick={handleNext}
+                className="flex-1 bg-primary hover:bg-primary text-white"
+              >
                 Next <ChevronRight className="w-5 h-5 ml-2" />
               </Button>
             )}

@@ -16,6 +16,7 @@ import { db } from "./firebase";
 export interface StoredQuestion {
   id: string;
   courseId: string;
+  courseCode?: string;
   year: string;
   questionNumber: number;
   question: string;
@@ -26,6 +27,7 @@ export interface StoredQuestion {
   examFormat: "objective" | "theory";
   faculty?: string;
   department?: string;
+  createdBy?: string;
   createdAt: any;
 }
 
@@ -73,12 +75,14 @@ export async function saveQuestionSetToFirestore(
     examFormat: "objective" | "theory";
     faculty?: string;
     department?: string;
+    courseCode?: string;
   }[],
-  createdBy?: string          // ← Add this
+  createdBy?: string,
 ): Promise<void> {
   const batch = questions.map((q) =>
     addDoc(collection(db, "questions"), {
       courseId,
+      courseCode: q.courseCode,
       year,
       questionNumber: q.questionNumber,
       question: q.question.trim(),
@@ -89,7 +93,7 @@ export async function saveQuestionSetToFirestore(
       examFormat: q.examFormat,
       faculty: q.faculty,
       department: q.department,
-      createdBy,                    // ← Save the user name
+      createdBy,
       createdAt: serverTimestamp(),
     }),
   );
@@ -97,16 +101,16 @@ export async function saveQuestionSetToFirestore(
   await Promise.all(batch);
 }
 
-export async function fetchQuestionSetFromFirestore(
+export async function fetchQuestionsForCourse(
   courseId: string,
-  year: string,
+  year?: string,
 ): Promise<StoredQuestion[]> {
-  const q = query(
-    collection(db, "questions"),
-    where("courseId", "==", courseId),
-    where("year", "==", year),
-  );
+  const constraints = [where("courseId", "==", courseId)];
+  if (year) {
+    constraints.push(where("year", "==", year));
+  }
 
+  const q = query(collection(db, "questions"), ...constraints);
   const querySnapshot = await getDocs(q);
   const questions = querySnapshot.docs.map((doc) => ({
     id: doc.id,
@@ -114,6 +118,13 @@ export async function fetchQuestionSetFromFirestore(
   })) as StoredQuestion[];
 
   return questions.sort((a, b) => a.questionNumber - b.questionNumber);
+}
+
+export async function fetchQuestionSetFromFirestore(
+  courseId: string,
+  year: string,
+): Promise<StoredQuestion[]> {
+  return await fetchQuestionsForCourse(courseId, year);
 }
 
 export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]> {
