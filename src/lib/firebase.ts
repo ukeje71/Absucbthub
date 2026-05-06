@@ -5,7 +5,8 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile 
+  updateProfile,
+  sendPasswordResetEmail,
 } from "firebase/auth";
 import { getFirestore, doc, setDoc } from "firebase/firestore";
 
@@ -77,6 +78,10 @@ export const signupWithEmail = async (
 export const signInWithEmail = async (email: string, password: string) => {
   const userCredential = await signInWithEmailAndPassword(auth, email, password);
   return userCredential.user;
+};
+
+export const sendPasswordReset = async (email: string) => {
+  return await sendPasswordResetEmail(auth, email);
 };
 
 // Re-export the ones you already had (for consistency)

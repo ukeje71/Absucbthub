@@ -123,10 +123,10 @@ export function CourseDetail() {
               </h1>
               <p className="text-zinc-400 mb-3">{course.title}</p>
               <div className="flex items-center gap-2">
-                <Badge className="bg-emerald-500/20 text-emerald-400 border-0">
+                <Badge className="bg-primary/20 text-primary border-0">
                   {course.level} Level
                 </Badge>
-                <Badge className="bg-blue-500/20 text-blue-400 border-0">
+                <Badge className="bg-secondary/20 text-secondary border-0">
                   {departmentName}
                 </Badge>
               </div>
@@ -136,7 +136,7 @@ export function CourseDetail() {
               variant={isDownloaded ? "default" : "outline"}
               className={`shrink-0 ${
                 isDownloaded
-                  ? "bg-emerald-500 text-white hover:bg-emerald-600"
+                  ? "bg-primary text-white hover:bg-primary/90"
                   : "border-zinc-700 text-zinc-400 hover:bg-zinc-800"
               }`}
               onClick={() => toggleDownload(course.id)}
@@ -157,7 +157,7 @@ export function CourseDetail() {
 
           {/* Stats */}
           {courseProgress && (
-            <Card className="bg-gradient-to-r from-emerald-500/10 to-emerald-600/5 border-emerald-500/20 p-4 mb-6">
+            <Card className="bg-gradient-to-r from-primary/15 to-primary/5 border-primary/20 p-4 mb-6">
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div>
                   <p className="text-2xl font-bold text-white">
@@ -166,7 +166,7 @@ export function CourseDetail() {
                   <p className="text-xs text-zinc-400">Attempts</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-emerald-400">
+                  <p className="text-2xl font-bold text-primary">
                     {courseProgress.bestScore}%
                   </p>
                   <p className="text-xs text-zinc-400">Best Score</p>
@@ -211,8 +211,8 @@ export function CourseDetail() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-sm bg-emerald-500/10 flex items-center justify-center">
-                        <FileText className="w-6 h-6 text-emerald-400" />
+                      <div className="w-12 h-12 rounded-sm bg-primary/10 flex items-center justify-center">
+                        <FileText className="w-6 h-6 text-primary" />
                       </div>
                       <div>
                         <h3 className="font-semibold text-white">
@@ -225,7 +225,7 @@ export function CourseDetail() {
                     </div>
                     <Button
                       onClick={() => handleStartCBT(session.year)}
-                      className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-sm"
+                      className="bg-primary hover:bg-primary/90 text-white rounded-sm"
                     >
                       <Play className="w-4 h-4 mr-2" />
                       Start
@@ -253,8 +253,8 @@ export function CourseDetail() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-sm bg-red-500/10 flex items-center justify-center">
-                        <FileText className="w-5 h-5 text-red-400" />
+                      <div className="w-10 h-10 rounded-sm bg-primary/10 flex items-center justify-center">
+                        <FileText className="w-5 h-5 text-primary" />
                       </div>
                       <div>
                         <h3 className="font-medium text-white text-sm">
@@ -266,7 +266,7 @@ export function CourseDetail() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
+                      className="text-secondary hover:text-secondary/80 hover:bg-secondary/10"
                     >
                       <Download className="w-4 h-4" />
                     </Button>

@@ -218,9 +218,9 @@ export function CBTPractice() {
             </button>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 bg-zinc-800 px-3 py-1.5 rounded-sm">
-                <Clock className="w-4 h-4 text-orange-400" />
+                <Clock className="w-4 h-4 text-secondary" />
                 <span
-                  className={`font-mono font-medium ${timeRemaining < 300 ? "text-orange-400" : "text-white"}`}
+                  className={`font-mono font-medium ${timeRemaining < 300 ? "text-secondary" : "text-white"}`}
                 >
                   {formatTime(timeRemaining)}
                 </span>
@@ -262,13 +262,13 @@ export function CBTPractice() {
                             isCurrent
                               ? "bg-primary text-white"
                               : isAnswered
-                                ? "bg-emerald-500/20 text-primary border border-emerald-500/30"
+                                ? "bg-primary/20 text-primary border border-primary/30"
                                 : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                           }`}
                         >
                           {index + 1}
                           {isBookmarked && (
-                            <Bookmark className="absolute top-1 right-1 w-3 h-3 fill-orange-400 text-orange-400" />
+                            <Bookmark className="absolute top-1 right-1 w-3 h-3 fill-secondary text-secondary" />
                           )}
                         </button>
                       );
@@ -298,12 +298,12 @@ export function CBTPractice() {
               onClick={toggleBookmark}
               className={
                 bookmarked.includes(currentQuestionIndex)
-                  ? "text-orange-400"
+                  ? "text-secondary"
                   : "text-zinc-400"
               }
             >
               <Bookmark
-                className={`w-5 h-5 ${bookmarked.includes(currentQuestionIndex) ? "fill-orange-400" : ""}`}
+                className={`w-5 h-5 ${bookmarked.includes(currentQuestionIndex) ? "fill-secondary" : ""}`}
               />
             </Button>
           </div>
@@ -325,7 +325,7 @@ export function CBTPractice() {
                   onClick={() => handleAnswerSelect(index)}
                   className={`w-full text-left p-4 rounded-sm border-2 transition-all ${
                     isSelected
-                      ? "bg-emerald-500/10 border-primary text-white"
+                      ? "bg-primary/10 border-primary text-white"
                       : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700"
                   }`}
                 >

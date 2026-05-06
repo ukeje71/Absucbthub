@@ -117,7 +117,7 @@ export function Saved() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-zinc-400 hover:text-red-400"
+                          className="text-zinc-400 hover:text-secondary"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
@@ -189,7 +189,7 @@ export function Saved() {
                             <Button
                               size="sm"
                               onClick={() => navigate(`/course/${course.id}`)}
-                              className="bg-emerald-500 hover:bg-emerald-600 text-white text-xs h-8 px-3"
+                              className="bg-primary hover:bg-primary/90 text-white text-xs h-8 px-3"
                             >
                               Open
                             </Button>
@@ -197,7 +197,7 @@ export function Saved() {
                               size="sm"
                               variant="ghost"
                               onClick={() => toggleDownload(course.id)}
-                              className="text-red-400 hover:text-red-300 hover:bg-red-500/10 text-xs h-8 px-3"
+                              className="text-secondary hover:text-secondary/80 hover:bg-secondary/10 text-xs h-8 px-3"
                             >
                               Remove
                             </Button>

@@ -85,9 +85,9 @@ export function Home() {
               </div>
               <p className="text-2xl font-bold text-white">{avgScore}%</p>
             </Card>
-            <Card className="bg-gradient-to-br from-blue-500/10 to-blue-600/5 border-blue-500/20 p-4">
+            <Card className="bg-gradient-to-br from-secondary/10 to-secondary/5 border-secondary/20 p-4">
               <div className="flex items-center gap-2 mb-2">
-                <Clock className="w-4 h-4 text-blue-400" />
+                <Clock className="w-4 h-4 text-secondary" />
                 <span className="text-xs text-zinc-400">Tests Taken</span>
               </div>
               <p className="text-2xl font-bold text-white">{totalAttempts}</p>
@@ -198,14 +198,14 @@ export function Home() {
               onClick={() => navigate("/leaderboard")}
               className="h-auto flex-col gap-2 py-4 bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 rounded-sm"
             >
-              <Trophy className="w-6 h-6 text-yellow-400" />
+              <Trophy className="w-6 h-6 text-secondary" />
               <span className="text-sm">Leaderboard</span>
             </Button>
             <Button
               onClick={() => navigate("/saved")}
               className="h-auto flex-col gap-2 py-4 bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-800 rounded-sm"
             >
-              <Bookmark className="w-6 h-6 text-blue-400" />
+              <Bookmark className="w-6 h-6 text-secondary" />
               <span className="text-sm">Saved Questions</span>
             </Button>
           </div>

@@ -40,11 +40,11 @@ export function Leaderboard() {
 
   const getRankBadgeColor = (rank: number) => {
     if (rank === 1)
-      return "bg-gradient-to-r from-yellow-500 to-yellow-600 text-white border-0";
+      return "bg-gradient-to-r from-primary/80 to-primary text-white border-0";
     if (rank === 2)
       return "bg-gradient-to-r from-gray-400 to-gray-500 text-white border-0";
     if (rank === 3)
-      return "bg-gradient-to-r from-amber-600 to-amber-700 text-white border-0";
+      return "bg-gradient-to-r from-secondary/70 to-secondary text-white border-0";
     return "bg-zinc-800 border-zinc-700 text-zinc-300";
   };
 
@@ -77,7 +77,7 @@ export function Leaderboard() {
         <div className="p-6">
           {/* Current User Stats */}
           {currentUserEntry && (
-            <Card className="bg-gradient-to-br from-emerald-500/10 to-primary/5 border-emerald-500/20 p-5 mb-6">
+            <Card className="bg-gradient-to-br from-primary/15 to-primary/5 border-primary/20 p-5 mb-6">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-primary to-primary flex items-center justify-center">
@@ -99,7 +99,7 @@ export function Leaderboard() {
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-emerald-500/20">
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-primary/20">
                 <div className="text-center">
                   <p className="text-xs text-zinc-400 mb-1">Total Tests</p>
                   <p className="text-lg font-bold text-white">
@@ -144,7 +144,7 @@ export function Leaderboard() {
 
                 {/* 1st Place */}
                 {topThree[0] && (
-                  <Card className="flex-1 bg-gradient-to-br from-emerald-500/10 to-primary/5 border-emerald-500/20 p-4 text-center -mb-4">
+                  <Card className="flex-1 bg-gradient-to-br from-primary/15 to-primary/5 border-primary/20 p-4 text-center -mb-4">
                     <Crown className="w-6 h-6 text-primary mx-auto mb-2" />
                     <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center mx-auto mb-2">
                       <span className="text-white font-bold text-xl">1</span>
@@ -155,7 +155,7 @@ export function Leaderboard() {
                     <p className="text-xs text-zinc-400 mb-2 truncate">
                       {topThree[0].department}
                     </p>
-                    <Badge className=" bg-emerald-500 text-white border-0">
+                    <Badge className="bg-primary text-white border-0">
                       {topThree[0].averageScore}%
                     </Badge>
                   </Card>
@@ -196,7 +196,7 @@ export function Leaderboard() {
                       key={entry.id}
                       className={`p-4 transition-colors ${
                         isCurrentUser
-                          ? "bg-gradient-to-r from-emerald-500/10 to-primary/5 border-emerald-500/30"
+                          ? "bg-gradient-to-r from-primary/15 to-primary/5 border-primary/30"
                           : "bg-zinc-900 border-zinc-800 hover:border-zinc-700"
                       }`}
                     >
@@ -210,7 +210,7 @@ export function Leaderboard() {
                               {entry.userName}
                             </h4>
                             {isCurrentUser && (
-                              <Badge className="bg-emerald-500/20 text-primary border-0 text-xs">
+                              <Badge className="bg-primary/20 text-primary border-0 text-xs">
                                 You
                               </Badge>
                             )}

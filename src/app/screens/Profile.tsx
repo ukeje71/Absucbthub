@@ -67,23 +67,23 @@ export function Profile() {
           <h1 className="text-2xl font-bold text-white mb-6">Profile</h1>
 
           {/* User Info Card */}
-          <Card className="bgprimary border-emerald-500/20 p-6 mb-6">
+          <Card className="bg-primary border-primary/20 p-6 mb-6">
             <div className="flex items-start gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-emerald-600 flex items-center justify-center">
+              <div className="w-16 h-16 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
                 <User className="w-8 h-8 text-white" />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <h2 className="text-xl font-bold text-white">{user?.name}</h2>
                   {isAdmin && (
-                    <Badge className="bg-emerald-500/20 text-primary border-emerald-500/30 text-xs">
+                    <Badge className="bg-primary/20 text-primary border-primary/30 text-xs">
                       {user?.role ? "admin" : "Admin"}
                     </Badge>
                   )}
                 </div>
                 <p className="text-primary text-sm mb-2">{user?.email}</p>
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-emerald-500/20 px-2 py-1 rounded-sm p-4">
+                  <div className="flex items-center gap-1.5 bg-primary/20 px-2 py-1 rounded-sm p-4">
                     <GraduationCap className="w-3.5 h-3.5 text-primary" />
                     <span className="text-xs text-primary font-medium">
                       {user?.level} Level
@@ -144,10 +144,10 @@ export function Profile() {
 
               <button className="flex items-center justify-between w-full group">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-zinc-800 flex items-center justify-center">
-                    <Bell className="w-5 h-5 text-zinc-400" />
+                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
+                    <Bell className="w-5 h-5 text-zinc-400 bg-muted" />
                   </div>
-                  <div className="text-left">
+                  <div className="text-left ">
                     <p className="text-white font-medium text-sm">
                       Notifications
                     </p>
@@ -163,7 +163,7 @@ export function Profile() {
 
           {/* Admin Section */}
           {isAdmin && (
-            <Card className="bg-gradient-to-br from-primary-500/10 to-primary-600/5 border-primary-500/20 p-5 mb-6">
+            <Card className="bg-zinc-900 border-zinc-800 p-5 mb-6">
               <h3 className="text-sm font-semibold text-primary mb-4 uppercase tracking-wide">
                 Admin Tools
               </h3>
@@ -173,8 +173,8 @@ export function Profile() {
                 className="flex items-center justify-between w-full group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-emerald-500/20 flex items-center justify-center">
-                    <Upload className="w-5 h-5 text-primary" />
+                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
+                    <Upload className="w-5 h-5 text-white" />
                   </div>
                   <div className="text-left">
                     <p className="text-white font-medium text-sm">
@@ -185,7 +185,7 @@ export function Profile() {
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-5 h-5 text-emerald-600 group-hover:text-primary" />
+                <ChevronRight className="w-5 h-5 text-white group-hover:text-primary/80" />
               </button>
             </Card>
           )}
@@ -199,7 +199,7 @@ export function Profile() {
             <div className="space-y-4">
               <button className="flex items-center justify-between w-full group">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-zinc-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
                     <Shield className="w-5 h-5 text-zinc-400" />
                   </div>
                   <p className="text-white font-medium text-sm">
@@ -213,7 +213,7 @@ export function Profile() {
 
               <button className="flex items-center justify-between w-full group">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-zinc-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
                     <HelpCircle className="w-5 h-5 text-zinc-400" />
                   </div>
                   <p className="text-white font-medium text-sm">

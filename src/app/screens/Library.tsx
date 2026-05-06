@@ -166,7 +166,7 @@ export function Library() {
         ) : (
           recommendedCourses.length > 0 && (
             <div className="px-6 mb-6">
-              <h2 className="text-sm font-semibold text-emerald-400 mb-3 uppercase tracking-wide">
+              <h2 className="text-sm font-semibold text-primary mb-3 uppercase tracking-wide">
                 Recommended for You
               </h2>
               <div className="space-y-3">
@@ -291,7 +291,7 @@ function CourseCard({
           variant={isDownloaded ? "default" : "outline"}
           className={`shrink-0 ${
             isDownloaded
-              ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/30"
+              ? "bg-primary/20 text-primary border-primary/30 hover:bg-primary/30"
               : "bg-transparent border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-white"
           } rounded-sm`}
           onClick={(e) => {

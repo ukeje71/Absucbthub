@@ -519,7 +519,7 @@ export function AdminProfile() {
           </Card>
 
           {/* Navigation Tabs */}
-          <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-xl p-1 backdrop-blur-sm">
+          <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-sm p-1 backdrop-blur-sm">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-1">
               {[
                 {
@@ -553,7 +553,7 @@ export function AdminProfile() {
                   <button
                     key={tab.value}
                     onClick={() => setActiveAdminTab(tab.value as any)}
-                    className={`group relative p-4 rounded-lg transition-all duration-200 text-left ${
+                    className={`group relative p-4 rounded-sm transition-all duration-200 text-left ${
                       isActive
                         ? "bg-primary/10 border border-primary/20 shadow-lg shadow-primary/10"
                         : "hover:bg-zinc-800/50 border border-transparent hover:border-zinc-700/50"
@@ -581,7 +581,7 @@ export function AdminProfile() {
                       {tab.description}
                     </p>
                     {isActive && (
-                      <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
+                      <div className="absolute inset-0 rounded-sm bg-gradient-to-br from-primary/5 to-transparent pointer-events-none" />
                     )}
                   </button>
                 );
@@ -598,7 +598,7 @@ export function AdminProfile() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                         <BookOpen className="w-6 h-6 text-primary" />
                       </div>
                       <div>
@@ -612,7 +612,7 @@ export function AdminProfile() {
 
                   <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-zinc-700 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-sm bg-zinc-700 flex items-center justify-center">
                         <Users className="w-6 h-6 text-zinc-400" />
                       </div>
                       <div>
@@ -626,7 +626,7 @@ export function AdminProfile() {
 
                   <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-zinc-700 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-sm bg-zinc-700 flex items-center justify-center">
                         <Building2 className="w-6 h-6 text-zinc-400" />
                       </div>
                       <div>
@@ -642,7 +642,7 @@ export function AdminProfile() {
                 {/* Add New Course */}
                 <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                       <Plus className="w-6 h-6 text-primary" />
                     </div>
                     <div>
@@ -802,7 +802,7 @@ export function AdminProfile() {
                           className="bg-zinc-800/50 border-zinc-700/50 p-4 hover:bg-zinc-800/70 transition-colors"
                         >
                           <div className="flex items-start gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
+                            <div className="w-10 h-10 rounded-sm bg-primary/20 flex items-center justify-center flex-shrink-0">
                               <BookOpen className="w-5 h-5 text-primary" />
                             </div>
                             <div className="flex-1 min-w-0">
@@ -830,7 +830,7 @@ export function AdminProfile() {
               {/* Course & Metadata Selection */}
               <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Settings className="w-6 h-6 text-primary" />
                   </div>
                   <div>
@@ -970,7 +970,7 @@ export function AdminProfile() {
 
                 {questions.length === 0 && (
                   <div className="text-center py-16">
-                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
                       <BookOpen className="w-10 h-10 text-zinc-600" />
                     </div>
                     <h4 className="text-lg font-medium text-zinc-400 mb-2">
@@ -986,11 +986,11 @@ export function AdminProfile() {
                   {questions.map((q) => (
                     <div
                       key={q.id}
-                      className="bg-gradient-to-br from-zinc-800/50 to-zinc-900/50 border border-zinc-700/50 rounded-xl p-6 shadow-lg"
+                      className="bg-gradient-to-br from-zinc-800/50 to-zinc-900/50 border border-zinc-700/50 rounded-sm p-6 shadow-lg"
                     >
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                          <div className="w-8 h-8 rounded-sm bg-primary/20 flex items-center justify-center">
                             <GripVertical className="w-4 h-4 text-primary" />
                           </div>
                           <span className="font-semibold text-primary text-sm">
@@ -1006,7 +1006,7 @@ export function AdminProfile() {
                                 parseInt(e.target.value) || 1,
                               )
                             }
-                            className="w-16 bg-zinc-800/50 border border-zinc-600 rounded-lg px-3 py-1.5 text-center text-white text-sm"
+                            className="w-16 bg-zinc-800/50 border border-zinc-600 rounded-sm px-3 py-1.5 text-center text-white text-sm"
                           />
                         </div>
                         <Button
@@ -1055,7 +1055,7 @@ export function AdminProfile() {
                             onChange={(e) =>
                               updateQuestion(q.id, "category", e.target.value)
                             }
-                            className="w-full bg-zinc-800/50 border border-zinc-600 rounded-lg px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600 h-10"
+                            className="w-full bg-zinc-800/50 border border-zinc-600 rounded-sm px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600 h-10"
                             placeholder="e.g., Chapter 1"
                           />
                         </div>
@@ -1071,7 +1071,7 @@ export function AdminProfile() {
                             updateQuestion(q.id, "text", e.target.value)
                           }
                           rows={4}
-                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-lg p-4 text-zinc-200 text-sm resize-y min-h-[100px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-sm p-4 text-zinc-200 text-sm resize-y min-h-[100px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                           placeholder="Enter question text here..."
                         />
                       </div>
@@ -1097,7 +1097,7 @@ export function AdminProfile() {
                                         optIdx,
                                       )
                                     }
-                                    className={`flex items-center justify-center w-10 h-10 rounded-lg text-sm font-semibold transition-all duration-200 flex-shrink-0 ${
+                                    className={`flex items-center justify-center w-10 h-10 rounded-sm text-sm font-semibold transition-all duration-200 flex-shrink-0 ${
                                       isCorrect
                                         ? "bg-primary text-primary-foreground shadow-lg"
                                         : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
@@ -1116,7 +1116,7 @@ export function AdminProfile() {
                                         optIdx,
                                       )
                                     }
-                                    className="flex-1 bg-zinc-900/50 border border-zinc-700 rounded-lg px-4 py-2 text-zinc-200 text-sm placeholder-zinc-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                                    className="flex-1 bg-zinc-900/50 border border-zinc-700 rounded-sm px-4 py-2 text-zinc-200 text-sm placeholder-zinc-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                                     placeholder={`Option ${optionLetters[optIdx]}`}
                                   />
                                 </div>
@@ -1142,7 +1142,7 @@ export function AdminProfile() {
                             updateQuestion(q.id, "explanation", e.target.value)
                           }
                           rows={3}
-                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-lg p-4 text-zinc-200 text-sm resize-y min-h-[90px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-sm p-4 text-zinc-200 text-sm resize-y min-h-[90px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                           placeholder="Explain the answer or provide context"
                         />
                       </div>
@@ -1210,7 +1210,7 @@ export function AdminProfile() {
                             }
                           >
                             <div className="flex items-start gap-3">
-                              <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
+                              <div className="w-10 h-10 rounded-sm bg-primary/20 flex items-center justify-center flex-shrink-0">
                                 <BookOpen className="w-5 h-5 text-primary" />
                               </div>
                               <div className="flex-1 min-w-0">
@@ -1263,7 +1263,7 @@ export function AdminProfile() {
                         </div>
                         {selectedUploadSummary ? (
                           <div className="space-y-4">
-                            <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-4">
+                            <div className="rounded-sm bg-zinc-950/80 border border-zinc-800 p-4">
                               <p className="text-sm text-zinc-400">
                                 Total questions uploaded
                               </p>
@@ -1271,7 +1271,7 @@ export function AdminProfile() {
                                 {selectedUploadSummary.totalQuestions}
                               </p>
                             </div>
-                            <div className="rounded-xl bg-zinc-950/80 border border-zinc-800 p-4">
+                            <div className="rounded-sm bg-zinc-950/80 border border-zinc-800 p-4">
                               <p className="text-sm text-zinc-400 mb-3">
                                 Academic sessions
                               </p>
@@ -1280,7 +1280,7 @@ export function AdminProfile() {
                                   (session) => (
                                     <div
                                       key={session.id}
-                                      className="p-4 rounded-xl bg-zinc-900 border border-zinc-800"
+                                      className="p-4 rounded-sm bg-zinc-900 border border-zinc-800"
                                     >
                                       <div className="flex items-center justify-between gap-3 mb-3">
                                         <div>
@@ -1323,7 +1323,7 @@ export function AdminProfile() {
                             </div>
                           </div>
                         ) : (
-                          <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-6 text-zinc-400">
+                          <div className="rounded-sm bg-zinc-900 border border-zinc-800 p-6 text-zinc-400">
                             Select a course above to view upload sessions and
                             manage them.
                           </div>
@@ -1341,7 +1341,7 @@ export function AdminProfile() {
             <div className="space-y-8">
               <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Users className="w-6 h-6 text-primary" />
                   </div>
                   <div>
@@ -1377,7 +1377,7 @@ export function AdminProfile() {
               <div className="space-y-4">
                 {faculties.length === 0 ? (
                   <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
                       <Users className="w-10 h-10 text-zinc-600" />
                     </div>
                     <h4 className="text-lg font-medium text-zinc-400 mb-2">
@@ -1396,7 +1396,7 @@ export function AdminProfile() {
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                             <Users className="w-6 h-6 text-primary" />
                           </div>
                           <div>
@@ -1430,7 +1430,7 @@ export function AdminProfile() {
             <div className="space-y-8">
               <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Building2 className="w-6 h-6 text-primary" />
                   </div>
                   <div>
@@ -1492,7 +1492,7 @@ export function AdminProfile() {
               <div className="space-y-4">
                 {departments.length === 0 ? (
                   <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
                       <Building2 className="w-10 h-10 text-zinc-600" />
                     </div>
                     <h4 className="text-lg font-medium text-zinc-400 mb-2">
@@ -1515,7 +1515,7 @@ export function AdminProfile() {
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                            <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                               <Building2 className="w-6 h-6 text-primary" />
                             </div>
                             <div>
@@ -1553,7 +1553,7 @@ export function AdminProfile() {
             <div className="space-y-8">
               <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Award className="w-6 h-6 text-primary" />
                   </div>
                   <div>
@@ -1589,7 +1589,7 @@ export function AdminProfile() {
               <div className="space-y-4">
                 {academicYears.length === 0 ? (
                   <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-2xl bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
+                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
                       <Award className="w-10 h-10 text-zinc-600" />
                     </div>
                     <h4 className="text-lg font-medium text-zinc-400 mb-2">
@@ -1608,7 +1608,7 @@ export function AdminProfile() {
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                             <Award className="w-6 h-6 text-primary" />
                           </div>
                           <div>

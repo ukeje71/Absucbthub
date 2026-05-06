@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import {
+  collection,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from "firebase/firestore";
 import { useApp } from "../context/AppContext";
 import { db } from "../../lib/firebase";
 import { StoredQuestion } from "../../lib/questionStorage";
@@ -33,19 +39,17 @@ const formatMinutes = (ms: number) => {
 
 const getTopic = (question: StoredQuestion) => {
   return (
-    question.category?.trim() || question.department?.trim() || question.examFormat || "General"
+    question.category?.trim() ||
+    question.department?.trim() ||
+    question.examFormat ||
+    "General"
   );
 };
 
 export function Result() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const {
-    sessions,
-    courses,
-    isAuthenticated,
-    user,
-    createCBTSession,
-  } = useApp();
+  const { sessions, courses, isAuthenticated, user, createCBTSession } =
+    useApp();
   const navigate = useNavigate();
 
   const session = sessions.find((s) => s.id === sessionId);
@@ -104,18 +108,20 @@ export function Result() {
 
   const questionSummary = useMemo(() => {
     const rows = questions.map((question, index) => {
-      const selectedIndex = typeof answers[index] === "number" ? answers[index] : undefined;
+      const selectedIndex =
+        typeof answers[index] === "number" ? answers[index] : undefined;
       const selectedLabel =
         selectedIndex === undefined
           ? "Unanswered"
-          : question.options?.[selectedIndex] ?? "Unknown";
-      const correctLabel = question.options?.[question.correctAnswer] ?? "Unknown";
+          : (question.options?.[selectedIndex] ?? "Unknown");
+      const correctLabel =
+        question.options?.[question.correctAnswer] ?? "Unknown";
       const status =
         selectedIndex === undefined
           ? "unanswered"
           : selectedIndex === question.correctAnswer
-          ? "correct"
-          : "incorrect";
+            ? "correct"
+            : "incorrect";
       return {
         question,
         index,
@@ -153,21 +159,28 @@ export function Result() {
         correct: 0,
         incorrect: 0,
         unanswered: 0,
-        topics: {} as Record<string, {
-          topic: string;
-          total: number;
-          correct: number;
-          incorrect: number;
-          unanswered: number;
-        }>,
+        topics: {} as Record<
+          string,
+          {
+            topic: string;
+            total: number;
+            correct: number;
+            incorrect: number;
+            unanswered: number;
+          }
+        >,
         rows,
       },
     );
 
     const topics = Object.values(totals.topics).map((topic) => ({
       ...topic,
-      accuracy: topic.total ? Math.round((topic.correct / topic.total) * 100) : 0,
-      loss: topic.total ? Math.round(((topic.incorrect + topic.unanswered) / topic.total) * 100) : 0,
+      accuracy: topic.total
+        ? Math.round((topic.correct / topic.total) * 100)
+        : 0,
+      loss: topic.total
+        ? Math.round(((topic.incorrect + topic.unanswered) / topic.total) * 100)
+        : 0,
     }));
 
     const sortedTopics = topics.sort((a, b) => {
@@ -194,7 +207,9 @@ export function Result() {
   }, [filterMode, questionSummary.rows, selectedTopic]);
 
   const topicOptions = useMemo(() => {
-    const topics = Array.from(new Set(questionSummary.rows.map((row) => row.topic)));
+    const topics = Array.from(
+      new Set(questionSummary.rows.map((row) => row.topic)),
+    );
     return ["all", ...topics];
   }, [questionSummary.rows]);
 
@@ -211,13 +226,21 @@ export function Result() {
   }, [session, sessions]);
 
   const score = questionSummary.scorePercent;
-  const timeTaken = session?.startTime && session?.endTime
-    ? formatMinutes(session.endTime - session.startTime)
-    : "N/A";
+  const timeTaken =
+    session?.startTime && session?.endTime
+      ? formatMinutes(session.endTime - session.startTime)
+      : "N/A";
 
   const handleExportReport = useCallback(() => {
     const rows = [
-      ["Question #", "Topic", "Question", "Selected Answer", "Correct Answer", "Status"],
+      [
+        "Question #",
+        "Topic",
+        "Question",
+        "Selected Answer",
+        "Correct Answer",
+        "Status",
+      ],
       ...questionSummary.rows.map((row) => [
         String(row.index + 1),
         row.topic,
@@ -227,7 +250,11 @@ export function Result() {
         row.status,
       ]),
     ];
-    const csv = rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = rows
+      .map((row) =>
+        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -279,7 +306,13 @@ export function Result() {
                 <Download className="w-4 h-4" />
                 Export Report
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setActiveTab("review")}>Review Answers</Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setActiveTab("review")}
+              >
+                Review Answers
+              </Button>
             </div>
           </div>
         </div>
@@ -295,7 +328,10 @@ export function Result() {
                   <div className="flex items-center gap-3">
                     <div className="rounded-3xl bg-zinc-950/70 p-4">
                       <div className="relative flex h-32 w-32 items-center justify-center">
-                        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 120 120">
+                        <svg
+                          className="absolute inset-0 h-full w-full"
+                          viewBox="0 0 120 120"
+                        >
                           <circle
                             cx="60"
                             cy="60"
@@ -321,7 +357,9 @@ export function Result() {
                           />
                         </svg>
                         <div className="relative text-center">
-                          <p className="text-3xl font-semibold text-white">{score}%</p>
+                          <p className="text-3xl font-semibold text-white">
+                            {score}%
+                          </p>
                           <p className="text-xs text-zinc-400">Overall score</p>
                         </div>
                       </div>
@@ -329,17 +367,24 @@ export function Result() {
                     <div className="space-y-3">
                       <div>
                         <p className="text-sm text-zinc-400">Correct answers</p>
-                        <p className="text-2xl font-semibold text-white">{questionSummary.totals.correct}</p>
+                        <p className="text-2xl font-semibold text-white">
+                          {questionSummary.totals.correct}
+                        </p>
                       </div>
                       <div>
-                        <p className="text-sm text-zinc-400">Incorrect / Unanswered</p>
+                        <p className="text-sm text-zinc-400">
+                          Incorrect / Unanswered
+                        </p>
                         <p className="text-2xl font-semibold text-white">
-                          {questionSummary.totals.incorrect} / {questionSummary.totals.unanswered}
+                          {questionSummary.totals.incorrect} /{" "}
+                          {questionSummary.totals.unanswered}
                         </p>
                       </div>
                       <div>
                         <p className="text-sm text-zinc-400">Time taken</p>
-                        <p className="text-2xl font-semibold text-white">{timeTaken}</p>
+                        <p className="text-2xl font-semibold text-white">
+                          {timeTaken}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -349,8 +394,13 @@ export function Result() {
                     <p className="text-xs uppercase tracking-[0.24em] text-zinc-500 mb-2">
                       Attempted
                     </p>
-                    <p className="text-3xl font-semibold text-white">{questionSummary.totals.total - questionSummary.totals.unanswered}</p>
-                    <p className="text-sm text-zinc-400">of {questionSummary.totals.total}</p>
+                    <p className="text-3xl font-semibold text-white">
+                      {questionSummary.totals.total -
+                        questionSummary.totals.unanswered}
+                    </p>
+                    <p className="text-sm text-zinc-400">
+                      of {questionSummary.totals.total}
+                    </p>
                   </Card>
                   <Card className="bg-zinc-950/60 border-zinc-800 p-4">
                     <p className="text-xs uppercase tracking-[0.24em] text-zinc-500 mb-2">
@@ -371,7 +421,9 @@ export function Result() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {(["overview", "breakdown", "review", "weak"] as ResultTab[]).map((tab) => (
+                  {(
+                    ["overview", "breakdown", "review", "weak"] as ResultTab[]
+                  ).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab(tab)}
@@ -396,21 +448,37 @@ export function Result() {
                 <Card className="bg-zinc-900 border-zinc-800 p-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <h2 className="text-lg font-semibold text-white">Latest performance</h2>
-                      <p className="text-zinc-400 mt-1">Dynamic insight based on your latest submitted answers.</p>
+                      <h2 className="text-lg font-semibold text-white">
+                        Latest performance
+                      </h2>
+                      <p className="text-zinc-400 mt-1">
+                        Dynamic insight based on your latest submitted answers.
+                      </p>
                     </div>
                     <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
-                      <div className="rounded-2xl bg-zinc-950/70 p-4 text-center">
-                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Correct</p>
-                        <p className="text-2xl font-semibold text-emerald-400">{questionSummary.totals.correct}</p>
+                      <div className="rounded-sm bg-zinc-950/70 p-4 text-center">
+                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                          Correct
+                        </p>
+                        <p className="text-2xl font-semibold text-primary">
+                          {questionSummary.totals.correct}
+                        </p>
                       </div>
-                      <div className="rounded-2xl bg-zinc-950/70 p-4 text-center">
-                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Incorrect</p>
-                        <p className="text-2xl font-semibold text-red-400">{questionSummary.totals.incorrect}</p>
+                      <div className="rounded-sm bg-zinc-950/70 p-4 text-center">
+                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                          Incorrect
+                        </p>
+                        <p className="text-2xl font-semibold text-secondary">
+                          {questionSummary.totals.incorrect}
+                        </p>
                       </div>
-                      <div className="rounded-2xl bg-zinc-950/70 p-4 text-center">
-                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Unanswered</p>
-                        <p className="text-2xl font-semibold text-zinc-400">{questionSummary.totals.unanswered}</p>
+                      <div className="rounded-sm bg-zinc-950/70 p-4 text-center">
+                        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">
+                          Unanswered
+                        </p>
+                        <p className="text-2xl font-semibold text-zinc-400">
+                          {questionSummary.totals.unanswered}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -419,12 +487,20 @@ export function Result() {
                 <Card className="bg-zinc-900 border-zinc-800 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">Topic accuracy</p>
-                      <p className="text-2xl font-semibold text-white">{questionSummary.totals.total ? score : 0}%</p>
+                      <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">
+                        Topic accuracy
+                      </p>
+                      <p className="text-2xl font-semibold text-white">
+                        {questionSummary.totals.total ? score : 0}%
+                      </p>
                     </div>
                     <div className="space-y-2 text-right">
-                      <p className="text-sm text-zinc-400">High impact areas are listed below.</p>
-                      <Badge className="bg-primary/10 text-primary border-transparent">Real-time from Firestore</Badge>
+                      <p className="text-sm text-zinc-400">
+                        High impact areas are listed below.
+                      </p>
+                      <Badge className="bg-primary/10 text-primary border-transparent">
+                        Real-time from Firestore
+                      </Badge>
                     </div>
                   </div>
 
@@ -433,14 +509,20 @@ export function Result() {
                       <div key={topic.topic} className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <p className="text-sm font-semibold text-white">{topic.topic}</p>
-                            <p className="text-xs text-zinc-500">{topic.correct}/{topic.total} correct</p>
+                            <p className="text-sm font-semibold text-white">
+                              {topic.topic}
+                            </p>
+                            <p className="text-xs text-zinc-500">
+                              {topic.correct}/{topic.total} correct
+                            </p>
                           </div>
-                          <span className="text-sm text-zinc-400">{topic.accuracy}%</span>
+                          <span className="text-sm text-zinc-400">
+                            {topic.accuracy}%
+                          </span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-950">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                            className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
                             style={{ width: `${topic.accuracy}%` }}
                           />
                         </div>
@@ -456,39 +538,60 @@ export function Result() {
                 <Card className="bg-zinc-900 border-zinc-800 p-5">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <h2 className="text-lg font-semibold text-white">Score breakdown</h2>
-                      <p className="text-zinc-400 mt-1">Performance by topic helps you prioritize study time.</p>
+                      <h2 className="text-lg font-semibold text-white">
+                        Score breakdown
+                      </h2>
+                      <p className="text-zinc-400 mt-1">
+                        Performance by topic helps you prioritize study time.
+                      </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Badge className="bg-emerald-500/10 text-emerald-400 border-transparent">{questionSummary.topics.length} topics</Badge>
-                      <Badge className="bg-blue-500/10 text-blue-300 border-transparent">{score}% accuracy</Badge>
+                      <Badge className="bg-primary/10 text-primary border-transparent">
+                        {questionSummary.topics.length} topics
+                      </Badge>
+                      <Badge className="bg-secondary/10 text-secondary border-transparent">
+                        {score}% accuracy
+                      </Badge>
                     </div>
                   </div>
 
                   <div className="mt-6 grid gap-4 sm:grid-cols-2">
                     {questionSummary.topics.map((topic) => (
-                      <div key={topic.topic} className="space-y-3 rounded-3xl bg-zinc-950/70 p-4">
+                      <div
+                        key={topic.topic}
+                        className="space-y-3 rounded-3xl bg-zinc-950/70 p-4"
+                      >
                         <div className="flex items-center justify-between gap-3">
-                          <p className="font-medium text-white">{topic.topic}</p>
-                          <span className="text-xs uppercase tracking-[0.24em] text-zinc-500">{topic.accuracy}%</span>
+                          <p className="font-medium text-white">
+                            {topic.topic}
+                          </p>
+                          <span className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                            {topic.accuracy}%
+                          </span>
                         </div>
                         <div className="h-2 w-full rounded-full bg-zinc-900">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-emerald-400"
+                            className="h-full rounded-full bg-gradient-to-r from-secondary/80 via-primary/70 to-secondary/40"
                             style={{ width: `${topic.accuracy}%` }}
                           />
                         </div>
                         <div className="grid grid-cols-3 gap-3 text-sm text-zinc-400">
                           <div>
-                            <p className="text-white font-semibold">{topic.correct}</p>
+                            <p className="text-white font-semibold">
+                              {topic.correct}
+                            </p>
                             <p>correct</p>
                           </div>
                           <div>
-                            <p className="text-white font-semibold">{topic.incorrect}</p>
+                            <p className="text-white font-semibold">
+                              {topic.incorrect}
+                            </p>
                             <p>wrong</p>
                           </div>
                           <div>
-                            <p className="text-white font-semibold">{topic.unanswered}</p>
+                            <p className="text-white font-semibold">
+                              {topic.unanswered}
+                            </p>
                             <p>blank</p>
                           </div>
                         </div>
@@ -504,13 +607,19 @@ export function Result() {
                 <Card className="bg-zinc-900 border-zinc-800 p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-sm font-semibold text-white">Review answers</p>
-                      <p className="text-zinc-400">Filter by topic or status to focus on what matters.</p>
+                      <p className="text-sm font-semibold text-white">
+                        Review answers
+                      </p>
+                      <p className="text-zinc-400">
+                        Filter by topic or status to focus on what matters.
+                      </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <select
                         value={filterMode}
-                        onChange={(event) => setFilterMode(event.target.value as FilterMode)}
+                        onChange={(event) =>
+                          setFilterMode(event.target.value as FilterMode)
+                        }
                         className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
                       >
                         <option value="all">All questions</option>
@@ -520,7 +629,9 @@ export function Result() {
                       </select>
                       <select
                         value={selectedTopic}
-                        onChange={(event) => setSelectedTopic(event.target.value)}
+                        onChange={(event) =>
+                          setSelectedTopic(event.target.value)
+                        }
                         className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
                       >
                         {topicOptions.map((topic) => (
@@ -538,7 +649,10 @@ export function Result() {
                     {loadingQuestions ? (
                       <div className="space-y-3">
                         {[...Array(4)].map((_, index) => (
-                          <div key={index} className="h-24 animate-pulse rounded-3xl bg-zinc-950" />
+                          <div
+                            key={index}
+                            className="h-24 animate-pulse rounded-3xl bg-zinc-950"
+                          />
                         ))}
                       </div>
                     ) : filteredQuestions.length === 0 ? (
@@ -548,7 +662,10 @@ export function Result() {
                     ) : (
                       <div className="space-y-4">
                         {filteredQuestions.map((row) => (
-                          <div key={row.index} className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+                          <div
+                            key={row.index}
+                            className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4"
+                          >
                             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                               <div className="min-w-0">
                                 <div className="flex flex-wrap gap-2 items-center">
@@ -559,22 +676,34 @@ export function Result() {
                                     {row.topic}
                                   </Badge>
                                 </div>
-                                <p className="mt-3 text-sm leading-6 text-zinc-200">{row.question.question}</p>
+                                <p className="mt-3 text-sm leading-6 text-zinc-200">
+                                  {row.question.question}
+                                </p>
                               </div>
                               <div className="flex flex-wrap gap-2 text-sm">
-                                <span className={`rounded-full px-3 py-1 ${row.status === "correct" ? "bg-emerald-500/15 text-emerald-300" : row.status === "incorrect" ? "bg-red-500/15 text-red-300" : "bg-zinc-800 text-zinc-300"}`}>
+                                <span
+                                  className={`rounded-full px-3 py-1 ${row.status === "correct" ? "bg-primary/15 text-primary" : row.status === "incorrect" ? "bg-zinc-800 text-zinc-300" : "bg-zinc-800 text-zinc-300"}`}
+                                >
                                   {row.status.toUpperCase()}
                                 </span>
                               </div>
                             </div>
                             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                              <div className="rounded-2xl bg-zinc-950/80 p-3">
-                                <p className="text-xs text-zinc-400">Your answer</p>
-                                <p className="mt-1 text-sm text-white">{row.selectedLabel}</p>
+                              <div className="rounded-sm bg-zinc-950/80 p-3">
+                                <p className="text-xs text-zinc-400">
+                                  Your answer
+                                </p>
+                                <p className="mt-1 text-sm text-white">
+                                  {row.selectedLabel}
+                                </p>
                               </div>
-                              <div className="rounded-2xl bg-zinc-950/80 p-3">
-                                <p className="text-xs text-zinc-400">Correct answer</p>
-                                <p className="mt-1 text-sm text-white">{row.correctLabel}</p>
+                              <div className="rounded-sm bg-zinc-950/80 p-3">
+                                <p className="text-xs text-zinc-400">
+                                  Correct answer
+                                </p>
+                                <p className="mt-1 text-sm text-white">
+                                  {row.correctLabel}
+                                </p>
                               </div>
                             </div>
                           </div>
@@ -591,28 +720,46 @@ export function Result() {
                 <Card className="bg-zinc-900 border-zinc-800 p-5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <h2 className="text-lg font-semibold text-white">Weak topics</h2>
-                      <p className="text-zinc-400 mt-1">Ranked by most missed questions.</p>
+                      <h2 className="text-lg font-semibold text-white">
+                        Weak topics
+                      </h2>
+                      <p className="text-zinc-400 mt-1">
+                        Ranked by most missed questions.
+                      </p>
                     </div>
-                    <Badge className="bg-orange-500/10 text-orange-300 border-transparent">Review first</Badge>
+                    <Badge className="bg-secondary/10 text-secondary border-transparent">
+                      Review first
+                    </Badge>
                   </div>
 
                   <div className="mt-6 space-y-4">
                     {questionSummary.topics.slice(0, 5).map((topic, index) => (
-                      <div key={topic.topic} className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4">
+                      <div
+                        key={topic.topic}
+                        className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4"
+                      >
                         <div className="flex items-start justify-between gap-4">
                           <div>
-                            <p className="text-sm font-semibold text-white">{index + 1}. {topic.topic}</p>
-                            <p className="text-sm text-zinc-400 mt-1">{topic.incorrect} incorrect, {topic.unanswered} unanswered</p>
+                            <p className="text-sm font-semibold text-white">
+                              {index + 1}. {topic.topic}
+                            </p>
+                            <p className="text-sm text-zinc-400 mt-1">
+                              {topic.incorrect} incorrect, {topic.unanswered}{" "}
+                              unanswered
+                            </p>
                           </div>
                           <div className="text-right">
-                            <p className="text-2xl font-semibold text-orange-400">{topic.loss}%</p>
-                            <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">impact</p>
+                            <p className="text-2xl font-semibold text-secondary">
+                              {topic.loss}%
+                            </p>
+                            <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                              impact
+                            </p>
                           </div>
                         </div>
                         <div className="mt-4 h-2 rounded-full bg-zinc-950">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400"
+                            className="h-full rounded-full bg-gradient-to-r from-secondary to-primary"
                             style={{ width: `${topic.loss}%` }}
                           />
                         </div>
@@ -622,12 +769,21 @@ export function Result() {
                 </Card>
 
                 <Card className="bg-zinc-900 border-zinc-800 p-5">
-                  <h3 className="text-sm font-semibold text-white">Suggested focus areas</h3>
+                  <h3 className="text-sm font-semibold text-white">
+                    Suggested focus areas
+                  </h3>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     {questionSummary.topics.slice(0, 4).map((topic) => (
-                      <div key={topic.topic} className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4">
-                        <p className="text-sm font-semibold text-white">{topic.topic}</p>
-                        <p className="mt-2 text-xs text-zinc-400">Focus on this topic until accuracy is above 85%.</p>
+                      <div
+                        key={topic.topic}
+                        className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4"
+                      >
+                        <p className="text-sm font-semibold text-white">
+                          {topic.topic}
+                        </p>
+                        <p className="mt-2 text-xs text-zinc-400">
+                          Focus on this topic until accuracy is above 85%.
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -640,28 +796,48 @@ export function Result() {
             <Card className="bg-zinc-900 border-zinc-800 p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">Summary</p>
-                  <h2 className="text-xl font-semibold text-white">Fast facts</h2>
+                  <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">
+                    Summary
+                  </p>
+                  <h2 className="text-xl font-semibold text-white">
+                    Fast facts
+                  </h2>
                 </div>
-                <Badge className="bg-primary/10 text-primary border-transparent">Live Firestore data</Badge>
+                <Badge className="bg-primary/10 text-primary border-transparent">
+                  Live Firestore data
+                </Badge>
               </div>
 
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-3xl bg-zinc-950/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">Session score</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                    Session score
+                  </p>
                   <p className="text-3xl font-semibold text-white">{score}%</p>
                 </div>
                 <div className="rounded-3xl bg-zinc-950/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">Question set</p>
-                  <p className="text-3xl font-semibold text-white">{questions.length}</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                    Question set
+                  </p>
+                  <p className="text-3xl font-semibold text-white">
+                    {questions.length}
+                  </p>
                 </div>
                 <div className="rounded-3xl bg-zinc-950/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">Submitted answers</p>
-                  <p className="text-3xl font-semibold text-white">{Object.keys(answers).length}</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                    Submitted answers
+                  </p>
+                  <p className="text-3xl font-semibold text-white">
+                    {Object.keys(answers).length}
+                  </p>
                 </div>
                 <div className="rounded-3xl bg-zinc-950/80 p-4">
-                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">Previous attempts</p>
-                  <p className="text-3xl font-semibold text-white">{previousAttempts.length}</p>
+                  <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
+                    Previous attempts
+                  </p>
+                  <p className="text-3xl font-semibold text-white">
+                    {previousAttempts.length}
+                  </p>
                 </div>
               </div>
             </Card>
@@ -669,25 +845,48 @@ export function Result() {
             <Card className="bg-zinc-900 border-zinc-800 p-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">Activity</p>
-                  <h2 className="text-xl font-semibold text-white">Latest attempts</h2>
+                  <p className="text-sm uppercase tracking-[0.24em] text-zinc-500">
+                    Activity
+                  </p>
+                  <h2 className="text-xl font-semibold text-white">
+                    Latest attempts
+                  </h2>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setActiveTab("breakdown")}>View breakdown</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setActiveTab("breakdown")}
+                >
+                  View breakdown
+                </Button>
               </div>
               <div className="mt-5 space-y-3">
                 {previousAttempts.length === 0 ? (
-                  <p className="text-sm text-zinc-400">You have no earlier finished attempts for this course yet.</p>
+                  <p className="text-sm text-zinc-400">
+                    You have no earlier finished attempts for this course yet.
+                  </p>
                 ) : (
                   previousAttempts.map((attempt) => (
-                    <div key={attempt.id} className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4">
+                    <div
+                      key={attempt.id}
+                      className="rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4"
+                    >
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <p className="font-semibold text-white">{new Date(attempt.endTime || attempt.startTime).toLocaleDateString()}</p>
-                          <p className="text-sm text-zinc-400">Score: {attempt.score ?? 0}%</p>
+                          <p className="font-semibold text-white">
+                            {new Date(
+                              attempt.endTime || attempt.startTime,
+                            ).toLocaleDateString()}
+                          </p>
+                          <p className="text-sm text-zinc-400">
+                            Score: {attempt.score ?? 0}%
+                          </p>
                         </div>
                         <div className="text-right">
                           <p className="text-sm text-zinc-500">Answered</p>
-                          <p className="font-semibold text-white">{Object.keys(attempt.answers).length}</p>
+                          <p className="font-semibold text-white">
+                            {Object.keys(attempt.answers).length}
+                          </p>
                         </div>
                       </div>
                     </div>
@@ -699,7 +898,7 @@ export function Result() {
         </div>
 
         {questionsError && (
-          <div className="mx-auto max-w-screen-sm rounded-3xl border border-red-500/30 bg-red-500/10 p-4 text-red-100">
+          <div className="mx-auto max-w-screen-sm rounded-3xl border border-zinc-800 bg-zinc-950/80 p-4 text-zinc-300">
             {questionsError}
           </div>
         )}

@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { GraduationCap, User as UserIcon, Mail, Lock } from "lucide-react";
+import {
+  GraduationCap,
+  User as UserIcon,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -28,6 +35,7 @@ export function Signup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [department, setDepartment] = useState("");
   const [level, setLevel] = useState("");
   const [role, setRole] = useState<"student" | "admin">("student");
@@ -68,7 +76,7 @@ export function Signup() {
     <div className="min-h-screen bg-background flex flex-col p-6 overflow-y-auto pb-24">
       <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
             <GraduationCap className="w-9 h-9 text-white" />
           </div>
           <div>
@@ -82,7 +90,7 @@ export function Signup() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 bg-red-950 border border-red-800 text-red-400 rounded text-sm">
+          <div className="mb-4 p-3 bg-zinc-950 border border-zinc-800 text-secondary rounded text-sm">
             {error}
           </div>
         )}
@@ -134,14 +142,26 @@ export function Signup() {
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
               <Input
                 id="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 placeholder="Create a password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="pl-11 h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-sm"
+                className="pl-11 pr-11 h-12 bg-input border-border text-foreground placeholder:text-muted-foreground rounded-sm"
                 required
                 minLength={6}
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-foreground"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <EyeOff className="w-5 h-5" />
+                ) : (
+                  <Eye className="w-5 h-5" />
+                )}
+              </button>
             </div>
           </div>
 
