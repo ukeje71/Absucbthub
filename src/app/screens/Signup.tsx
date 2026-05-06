@@ -7,6 +7,7 @@ import {
   Lock,
   Eye,
   EyeOff,
+  Chrome,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -18,8 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
+import { toast } from "sonner";
 
-import { signupWithEmail } from "../../lib/firebase";
+import { signupWithEmail, signupWithGoogle } from "../../lib/firebase";
 
 const DEPARTMENTS = [
   "Banking & Finance",
@@ -57,15 +59,42 @@ export function Signup() {
 
     try {
       await signupWithEmail(name, email, password, department, level, role);
+      toast.success("Account created successfully!");
       navigate("/home");
     } catch (err: any) {
       console.error(err);
       if (err.code === "auth/email-already-in-use") {
         setError("An account with this email already exists. Please sign in.");
+        toast.error("Email already in use. Please try signing in.");
       } else if (err.code === "auth/weak-password") {
         setError("Password should be at least 6 characters.");
+        toast.error("Password is too weak. Use at least 6 characters.");
       } else {
         setError(err.message || "Failed to create account. Please try again.");
+        toast.error("Failed to create account. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    setIsLoading(true);
+    setError("");
+    
+    try {
+      await signupWithGoogle();
+      toast.success("Successfully signed up with Google!");
+      navigate("/home");
+    } catch (error: any) {
+      if (error.code === "auth/popup-closed-by-user") {
+        setError("Sign-up cancelled.");
+      } else if (error.code === "auth/network-request-failed") {
+        setError("Network error. Please check your connection.");
+        toast.error("Network error. Please check your connection.");
+      } else {
+        setError("Failed to sign up with Google. Please try again.");
+        toast.error("Failed to sign up with Google. Please try again.");
       }
     } finally {
       setIsLoading(false);
@@ -246,6 +275,16 @@ export function Signup() {
           >
             {isLoading ? "Creating account..." : "Create Account"}
           </Button>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignup}
+            disabled={isLoading}
+            className="w-full h-12 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-sm font-medium text-white transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Chrome className="w-5 h-5" />
+            {isLoading ? "Creating account..." : "Sign up with Google"}
+          </button>
         </form>
 
         <div className="mt-6 text-center">

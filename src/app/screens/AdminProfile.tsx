@@ -479,17 +479,17 @@ export function AdminProfile() {
     <div className="min-h-screen bg-background pb-24">
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/50">
+        <div className="sticky top-0 z-10 bg-primary/10 backdrop-blur-xl border-b border-primary/20 dark:bg-zinc-950/80 dark:border-zinc-800/50">
           <div className="flex items-center gap-3 p-4">
             <button
               onClick={() => navigate("/profile")}
-              className="w-10 h-10 rounded-sm bg-zinc-900 flex items-center justify-center hover:bg-zinc-800 transition-colors"
+              className="w-10 h-10 rounded-sm bg-primary/20 flex items-center justify-center hover:bg-primary/30 transition-colors dark:bg-zinc-900 dark:hover:bg-zinc-800"
             >
               <ChevronLeft className="w-5 h-5 text-white" />
             </button>
             <div className="flex-1">
               <h1 className="text-xl font-bold text-white">Admin Dashboard</h1>
-              <p className="text-sm text-zinc-400">Administrator</p>
+              <p className="text-sm text-primary/70 dark:text-zinc-400">Administrator</p>
             </div>
             <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
               <Shield className="w-5 h-5 text-primary-foreground" />
@@ -519,7 +519,7 @@ export function AdminProfile() {
           </Card>
 
           {/* Navigation Tabs */}
-          <div className="bg-zinc-900/50 border border-zinc-800/50 rounded-sm p-1 backdrop-blur-sm">
+          <div className="bg-primary/10 border border-primary/20 rounded-sm p-1 backdrop-blur-sm dark:bg-zinc-900/50 dark:border-zinc-800/50">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-1">
               {[
                 {
@@ -556,7 +556,7 @@ export function AdminProfile() {
                     className={`group relative p-4 rounded-sm transition-all duration-200 text-left ${
                       isActive
                         ? "bg-primary/10 border border-primary/20 shadow-lg shadow-primary/10"
-                        : "hover:bg-zinc-800/50 border border-transparent hover:border-zinc-700/50"
+                        : "hover:bg-primary/10 border border-transparent hover:border-primary/20 dark:hover:bg-zinc-800/50 dark:hover:border-zinc-700/50"
                     }`}
                   >
                     <div
@@ -610,37 +610,37 @@ export function AdminProfile() {
                     </div>
                   </Card>
 
-                  <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6 dark:bg-gradient-to-br dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-700">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-sm bg-zinc-700 flex items-center justify-center">
-                        <Users className="w-6 h-6 text-zinc-400" />
+                      <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
+                        <Users className="w-6 h-6 text-primary" />
                       </div>
                       <div>
                         <p className="text-2xl font-bold text-white">
                           {faculties.length}
                         </p>
-                        <p className="text-sm text-zinc-400">Faculties</p>
+                        <p className="text-sm text-primary/70 dark:text-zinc-400">Faculties</p>
                       </div>
                     </div>
                   </Card>
 
-                  <Card className="bg-gradient-to-br from-zinc-800 to-zinc-900 border-zinc-700 p-6">
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6 dark:bg-gradient-to-br dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-700">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-sm bg-zinc-700 flex items-center justify-center">
-                        <Building2 className="w-6 h-6 text-zinc-400" />
+                      <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
+                        <Building2 className="w-6 h-6 text-primary" />
                       </div>
                       <div>
                         <p className="text-2xl font-bold text-white">
                           {departments.length}
                         </p>
-                        <p className="text-sm text-zinc-400">Departments</p>
+                        <p className="text-sm text-primary/70 dark:text-zinc-400">Departments</p>
                       </div>
                     </div>
                   </Card>
                 </div>
 
                 {/* Add New Course */}
-                <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+                <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                       <Plus className="w-6 h-6 text-primary" />
@@ -649,46 +649,46 @@ export function AdminProfile() {
                       <h3 className="text-xl font-semibold text-white">
                         Add New Course
                       </h3>
-                      <p className="text-sm text-zinc-400">
+                      <p className="text-sm text-primary/70 dark:text-zinc-400">
                         Create courses for your academic catalog
                       </p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-zinc-300">
+                      <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                         Course Code
                       </Label>
                       <Input
                         value={newCourseCode}
                         onChange={(e) => setNewCourseCode(e.target.value)}
                         placeholder="e.g., CSC 101"
-                        className="bg-zinc-800/50 border-zinc-600 text-white h-12"
+                        className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-zinc-300">
+                      <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                         Course Title
                       </Label>
                       <Input
                         value={newCourseTitle}
                         onChange={(e) => setNewCourseTitle(e.target.value)}
                         placeholder="e.g., Introduction to Computer Science"
-                        className="bg-zinc-800/50 border-zinc-600 text-white h-12"
+                        className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white"
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-zinc-300">
+                      <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                         Semester
                       </Label>
                       <Select
                         value={newCourseSemester}
                         onValueChange={setNewCourseSemester}
                       >
-                        <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                           <SelectValue placeholder="Select semester" />
                         </SelectTrigger>
-                        <SelectContent className="bg-zinc-800 border-zinc-600">
+                        <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                           <SelectItem value="First Semester">
                             First Semester
                           </SelectItem>
@@ -699,17 +699,17 @@ export function AdminProfile() {
                       </Select>
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium text-zinc-300">
+                      <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                         Level
                       </Label>
                       <Select
                         value={newCourseLevel}
                         onValueChange={setNewCourseLevel}
                       >
-                        <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                        <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                           <SelectValue placeholder="Select level" />
                         </SelectTrigger>
-                        <SelectContent className="bg-zinc-800 border-zinc-600">
+                        <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                           <SelectItem value="100">100 Level</SelectItem>
                           <SelectItem value="200">200 Level</SelectItem>
                           <SelectItem value="300">300 Level</SelectItem>
@@ -720,17 +720,17 @@ export function AdminProfile() {
                     </div>
                   </div>
                   <div className="space-y-2 mb-6">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Department (Optional)
                     </Label>
                     <Select
                       value={selectedDepartmentForCourse}
                       onValueChange={setSelectedDepartmentForCourse}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Select department" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {departments.map((dept) => (
                           <SelectItem key={dept.id} value={dept.id}>
                             {dept.name}
@@ -765,13 +765,13 @@ export function AdminProfile() {
                 </Card>
 
                 {/* Course List */}
-                <Card className="bg-zinc-900/50 border-zinc-800/50 p-6">
+                <Card className="bg-primary/10 border-primary/20 p-6 dark:bg-zinc-900/50 dark:border-zinc-800/50">
                   <div className="flex items-center justify-between mb-6">
                     <div>
                       <h3 className="text-xl font-semibold text-white mb-2">
                         Course Catalog
                       </h3>
-                      <p className="text-sm text-zinc-400">
+                      <p className="text-sm text-primary/70 dark:text-zinc-400">
                         All available courses in the system
                       </p>
                     </div>
@@ -779,17 +779,17 @@ export function AdminProfile() {
                       <p className="text-2xl font-bold text-primary">
                         {courses.length}
                       </p>
-                      <p className="text-xs text-zinc-500">courses</p>
+                      <p className="text-xs text-primary/70 dark:text-zinc-500">courses</p>
                     </div>
                   </div>
 
                   {courses.length === 0 ? (
                     <div className="text-center py-12">
-                      <BookOpen className="w-16 h-16 text-zinc-600 mx-auto mb-4" />
-                      <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                      <BookOpen className="w-16 h-16 text-primary/50 mx-auto mb-4" />
+                      <h4 className="text-lg font-medium text-primary/70 mb-2">
                         No Courses Yet
                       </h4>
-                      <p className="text-sm text-zinc-500">
+                      <p className="text-sm text-primary/60">
                         Courses will appear here once they are added to the
                         system
                       </p>
@@ -799,20 +799,20 @@ export function AdminProfile() {
                       {courses.map((course) => (
                         <Card
                           key={course.id}
-                          className="bg-zinc-800/50 border-zinc-700/50 p-4 hover:bg-zinc-800/70 transition-colors"
+                          className="bg-primary/5 border-primary/20 p-4 hover:bg-primary/10 transition-colors dark:bg-zinc-800/50 dark:border-zinc-700/50 dark:hover:bg-zinc-800/70"
                         >
                           <div className="flex items-start gap-3">
                             <div className="w-10 h-10 rounded-sm bg-primary/20 flex items-center justify-center flex-shrink-0">
                               <BookOpen className="w-5 h-5 text-primary" />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <h4 className="font-medium text-white mb-1 truncate">
+                              <h4 className="font-medium text-zinc-950 mb-1 truncate dark:text-white">
                                 {course.title}
                               </h4>
                               <p className="text-sm text-primary font-medium mb-2">
                                 {course.code}
                               </p>
-                              <div className="flex items-center gap-2 text-xs text-zinc-500">
+                              <div className="flex items-center gap-2 text-xs text-primary/70 dark:text-zinc-500">
                                 <span>{course.semester}</span>
                                 <span>•</span>
                                 <span>{course.level}</span>
@@ -828,7 +828,7 @@ export function AdminProfile() {
 
               {/* Question Upload Section */}
               {/* Course & Metadata Selection */}
-              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+              <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Settings className="w-6 h-6 text-primary" />
@@ -837,24 +837,24 @@ export function AdminProfile() {
                     <h3 className="text-xl font-semibold text-white">
                       Question Metadata
                     </h3>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-primary/70 dark:text-zinc-400">
                       Configure question settings and associations
                     </p>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Faculty
                     </Label>
                     <Select
                       value={selectedFaculty}
                       onValueChange={setSelectedFaculty}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Choose faculty" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {faculties.map((faculty) => (
                           <SelectItem key={faculty.id} value={faculty.id}>
                             {faculty.name}
@@ -865,17 +865,17 @@ export function AdminProfile() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Department
                     </Label>
                     <Select
                       value={selectedDepartment}
                       onValueChange={setSelectedDepartment}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Choose department" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {departments.map((dept) => (
                           <SelectItem key={dept.id} value={dept.id}>
                             {dept.name}
@@ -886,17 +886,17 @@ export function AdminProfile() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Select Course
                     </Label>
                     <Select
                       value={selectedCourse}
                       onValueChange={setSelectedCourse}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Choose a course" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {courses.map((course) => (
                           <SelectItem key={course.id} value={course.id}>
                             {course.code} - {course.title}
@@ -907,17 +907,17 @@ export function AdminProfile() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Academic Year
                     </Label>
                     <Select
                       value={selectedYear}
                       onValueChange={setSelectedYear}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Select year" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {academicYears.map((year) => (
                           <SelectItem key={year.id} value={year.year}>
                             {year.year}
@@ -930,13 +930,13 @@ export function AdminProfile() {
               </Card>
 
               {/* Editable Questions Section */}
-              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+              <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
                   <div className="mb-4 sm:mb-0">
                     <h3 className="text-xl font-semibold text-white mb-2">
                       Questions to Upload ({questions.length})
                     </h3>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-primary/70 dark:text-zinc-400">
                       Manually add questions with exam format selection.
                     </p>
                   </div>
@@ -946,7 +946,7 @@ export function AdminProfile() {
                       variant="outline"
                       size="sm"
                       disabled={isGeneratingAnswers || questions.length === 0}
-                      className="border-zinc-600 hover:bg-zinc-800"
+                      className="border-primary/20 hover:bg-primary/10 text-primary dark:border-zinc-600 dark:hover:bg-zinc-800"
                     >
                       {isGeneratingAnswers ? (
                         <>
@@ -970,13 +970,13 @@ export function AdminProfile() {
 
                 {questions.length === 0 && (
                   <div className="text-center py-16">
-                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
-                      <BookOpen className="w-10 h-10 text-zinc-600" />
+                    <div className="w-20 h-20 rounded-sm bg-primary/5 flex items-center justify-center mx-auto mb-6 dark:bg-zinc-800/50">
+                      <BookOpen className="w-10 h-10 text-primary" />
                     </div>
-                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                    <h4 className="text-lg font-medium text-primary/70 mb-2">
                       No Questions Yet
                     </h4>
-                    <p className="text-sm text-zinc-500 mb-6">
+                    <p className="text-sm text-primary/60 mb-6">
                       Click "Add Question" to start building your quiz.
                     </p>
                   </div>
@@ -986,7 +986,7 @@ export function AdminProfile() {
                   {questions.map((q) => (
                     <div
                       key={q.id}
-                      className="bg-gradient-to-br from-zinc-800/50 to-zinc-900/50 border border-zinc-700/50 rounded-sm p-6 shadow-lg"
+                      className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20 rounded-sm p-6 shadow-lg dark:from-zinc-800/50 dark:to-zinc-900/50 dark:border-zinc-700/50"
                     >
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-3">
@@ -1006,7 +1006,7 @@ export function AdminProfile() {
                                 parseInt(e.target.value) || 1,
                               )
                             }
-                            className="w-16 bg-zinc-800/50 border border-zinc-600 rounded-sm px-3 py-1.5 text-center text-white text-sm"
+                            className="w-16 bg-primary/5 border border-primary/20 rounded-sm px-3 py-1.5 text-center text-zinc-950 text-sm dark:bg-zinc-800/50 dark:text-white dark:border-zinc-600"
                           />
                         </div>
                         <Button
@@ -1021,7 +1021,7 @@ export function AdminProfile() {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                         <div className="space-y-2">
-                          <Label className="text-xs font-medium text-zinc-400">
+                          <Label className="text-xs font-medium text-primary/70 dark:text-zinc-400">
                             Exam Format
                           </Label>
                           <Select
@@ -1034,10 +1034,10 @@ export function AdminProfile() {
                               )
                             }
                           >
-                            <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-10">
+                            <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-10 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                               <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="bg-zinc-800 border-zinc-600">
+                            <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                               <SelectItem value="objective">
                                 Objective
                               </SelectItem>
@@ -1046,7 +1046,7 @@ export function AdminProfile() {
                           </Select>
                         </div>
                         <div className="space-y-2">
-                          <Label className="text-xs font-medium text-zinc-400">
+                          <Label className="text-xs font-medium text-primary/70 dark:text-zinc-400">
                             Category (Optional)
                           </Label>
                           <input
@@ -1055,14 +1055,14 @@ export function AdminProfile() {
                             onChange={(e) =>
                               updateQuestion(q.id, "category", e.target.value)
                             }
-                            className="w-full bg-zinc-800/50 border border-zinc-600 rounded-sm px-3 py-2 text-zinc-200 text-sm placeholder-zinc-600 h-10"
+                            className="w-full bg-primary/5 border border-primary/20 rounded-sm px-3 py-2 text-zinc-950 text-sm placeholder-primary/60 h-10 dark:bg-zinc-800/50 dark:text-white dark:border-zinc-600"
                             placeholder="e.g., Chapter 1"
                           />
                         </div>
                       </div>
 
                       <div className="mb-6">
-                        <Label className="text-sm font-medium text-zinc-300 mb-3 block">
+                        <Label className="text-sm font-medium text-primary/70 mb-3 block dark:text-zinc-300">
                           Question Text
                         </Label>
                         <textarea
@@ -1071,7 +1071,7 @@ export function AdminProfile() {
                             updateQuestion(q.id, "text", e.target.value)
                           }
                           rows={4}
-                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-sm p-4 text-zinc-200 text-sm resize-y min-h-[100px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          className="w-full bg-primary/5 border border-primary/20 rounded-sm p-4 text-zinc-950 text-sm resize-y min-h-[100px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20 dark:bg-zinc-900/50 dark:border-zinc-700 dark:text-white"
                           placeholder="Enter question text here..."
                         />
                       </div>
@@ -1100,7 +1100,7 @@ export function AdminProfile() {
                                     className={`flex items-center justify-center w-10 h-10 rounded-sm text-sm font-semibold transition-all duration-200 flex-shrink-0 ${
                                       isCorrect
                                         ? "bg-primary text-primary-foreground shadow-lg"
-                                        : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
+                                        : "bg-primary/10 text-primary/70 hover:bg-primary/20 hover:text-primary dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-200"
                                     }`}
                                   >
                                     {optionLetters[optIdx]}
@@ -1116,14 +1116,14 @@ export function AdminProfile() {
                                         optIdx,
                                       )
                                     }
-                                    className="flex-1 bg-zinc-900/50 border border-zinc-700 rounded-sm px-4 py-2 text-zinc-200 text-sm placeholder-zinc-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                                    className="flex-1 bg-primary/5 border border-primary/20 rounded-sm px-4 py-2 text-zinc-950 text-sm placeholder-primary/60 focus:border-primary/50 focus:ring-1 focus:ring-primary/20 dark:bg-zinc-900/50 dark:border-zinc-700 dark:text-white"
                                     placeholder={`Option ${optionLetters[optIdx]}`}
                                   />
                                 </div>
                               );
                             })}
                           </div>
-                          <p className="text-xs text-zinc-500 mt-3 flex items-center gap-2">
+                          <p className="text-xs text-primary/70 mt-3 flex items-center gap-2 dark:text-zinc-500">
                             <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                             Click on an option letter to mark it as the correct
                             answer
@@ -1132,7 +1132,7 @@ export function AdminProfile() {
                       )}
 
                       <div>
-                        <Label className="text-sm font-medium text-zinc-300 mb-3 flex items-center gap-2">
+                        <Label className="text-sm font-medium text-primary/70 mb-3 flex items-center gap-2 dark:text-zinc-300">
                           <FileText className="w-4 h-4 text-primary" />
                           Explanation
                         </Label>
@@ -1142,7 +1142,7 @@ export function AdminProfile() {
                             updateQuestion(q.id, "explanation", e.target.value)
                           }
                           rows={3}
-                          className="w-full bg-zinc-900/50 border border-zinc-700 rounded-sm p-4 text-zinc-200 text-sm resize-y min-h-[90px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                          className="w-full bg-primary/5 border border-primary/20 rounded-sm p-4 text-zinc-950 text-sm resize-y min-h-[90px] focus:border-primary/50 focus:ring-1 focus:ring-primary/20 dark:bg-zinc-900/50 dark:border-zinc-700 dark:text-white"
                           placeholder="Explain the answer or provide context"
                         />
                       </div>
@@ -1151,7 +1151,7 @@ export function AdminProfile() {
                 </div>
 
                 {questions.length > 0 && (
-                  <div className="mt-8 pt-6 border-t border-zinc-700/50">
+                  <div className="mt-8 pt-6 border-t border-primary/20 dark:border-zinc-700/50">
                     <Button
                       onClick={handleFinalUpload}
                       disabled={
@@ -1178,15 +1178,15 @@ export function AdminProfile() {
 
               {/* Course Upload Library */}
               <div>
-                <h3 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
+                <h3 className="text-sm font-semibold text-primary/70 mb-3 uppercase tracking-wide dark:text-zinc-400">
                   Course Upload Library
                 </h3>
                 {courseUploadSummaries.length === 0 ? (
-                  <Card className="bg-zinc-900 border-zinc-800 p-8 text-center">
-                    <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-3">
-                      <Upload className="w-8 h-8 text-zinc-600" />
+                  <Card className="bg-primary/10 border-primary/20 p-8 text-center dark:bg-zinc-900 dark:border-zinc-800">
+                    <div className="w-16 h-16 bg-primary/5 rounded-full flex items-center justify-center mx-auto mb-3 dark:bg-zinc-800">
+                      <Upload className="w-8 h-8 text-primary" />
                     </div>
-                    <p className="text-zinc-400 text-sm">
+                    <p className="text-primary/70 text-sm">
                       No courses have been uploaded yet.
                     </p>
                   </Card>
@@ -1200,10 +1200,10 @@ export function AdminProfile() {
                         return (
                           <Card
                             key={summary.courseId}
-                            className={`cursor-pointer bg-zinc-900 border p-4 transition-colors ${
+                            className={`cursor-pointer bg-primary/5 border-primary/20 p-4 transition-colors dark:bg-zinc-900 dark:border-zinc-800 ${
                               selectedUploadCourseId === summary.courseId
-                                ? "border-primary/70 bg-zinc-800"
-                                : "border-zinc-800 hover:border-zinc-700"
+                                ? "border-primary/70 bg-primary/10 dark:bg-zinc-800"
+                                : "dark:hover:border-zinc-700"
                             }`}
                             onClick={() =>
                               setSelectedUploadCourseId(summary.courseId)
@@ -1214,10 +1214,10 @@ export function AdminProfile() {
                                 <BookOpen className="w-5 h-5 text-primary" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <h4 className="font-medium text-white mb-1 truncate">
+                                <h4 className="font-medium text-zinc-950 mb-1 truncate dark:text-white">
                                   {course?.code || "?"} {summary.courseTitle}
                                 </h4>
-                                <div className="flex flex-wrap gap-2 text-xs text-zinc-500">
+                                <div className="flex flex-wrap gap-2 text-xs text-primary/70 dark:text-zinc-500">
                                   <span>
                                     {summary.totalQuestions} questions
                                   </span>
@@ -1236,15 +1236,15 @@ export function AdminProfile() {
                     </div>
 
                     <div className="space-y-3">
-                      <Card className="bg-zinc-900 border-zinc-800 p-6">
+                      <Card className="bg-primary/10 border-primary/20 p-6 dark:bg-zinc-900 dark:border-zinc-800">
                         <div className="flex items-center justify-between mb-4">
                           <div>
-                            <p className="text-sm text-zinc-400 uppercase tracking-wide">
+                            <p className="text-sm text-primary/70 uppercase tracking-wide dark:text-zinc-400">
                               {selectedUploadSummary
                                 ? "Details"
                                 : "Select a course"}
                             </p>
-                            <h3 className="text-xl font-semibold text-white">
+                            <h3 className="text-xl font-semibold text-zinc-950 dark:text-white">
                               {selectedUploadSummary
                                 ? selectedUploadSummary.courseTitle
                                 : "Course Upload Details"}
@@ -1255,7 +1255,7 @@ export function AdminProfile() {
                               variant="outline"
                               size="sm"
                               onClick={() => setSelectedUploadCourseId("")}
-                              className="border-zinc-700 text-zinc-200"
+                              className="border-primary/20 text-primary dark:border-zinc-700 dark:text-zinc-200"
                             >
                               Clear
                             </Button>
@@ -1263,16 +1263,16 @@ export function AdminProfile() {
                         </div>
                         {selectedUploadSummary ? (
                           <div className="space-y-4">
-                            <div className="rounded-sm bg-zinc-950/80 border border-zinc-800 p-4">
-                              <p className="text-sm text-zinc-400">
+                            <div className="rounded-sm bg-primary/5 border border-primary/20 p-4 dark:bg-zinc-950/80 dark:border-zinc-800">
+                              <p className="text-sm text-primary/70">
                                 Total questions uploaded
                               </p>
-                              <p className="text-3xl font-semibold text-white">
+                              <p className="text-3xl font-semibold text-zinc-950 dark:text-white">
                                 {selectedUploadSummary.totalQuestions}
                               </p>
                             </div>
-                            <div className="rounded-sm bg-zinc-950/80 border border-zinc-800 p-4">
-                              <p className="text-sm text-zinc-400 mb-3">
+                            <div className="rounded-sm bg-primary/5 border border-primary/20 p-4 dark:bg-zinc-950/80 dark:border-zinc-800">
+                              <p className="text-sm text-primary/70 mb-3">
                                 Academic sessions
                               </p>
                               <div className="space-y-3">
@@ -1280,18 +1280,18 @@ export function AdminProfile() {
                                   (session) => (
                                     <div
                                       key={session.id}
-                                      className="p-4 rounded-sm bg-zinc-900 border border-zinc-800"
+                                      className="p-4 rounded-sm bg-primary/10 border border-primary/20 dark:bg-zinc-900 dark:border-zinc-800"
                                     >
                                       <div className="flex items-center justify-between gap-3 mb-3">
                                         <div>
-                                          <p className="text-sm text-zinc-400">
+                                          <p className="text-sm text-primary/70 dark:text-zinc-400">
                                             {session.year}
                                           </p>
-                                          <h4 className="text-white font-medium">
+                                          <h4 className="text-zinc-950 font-medium dark:text-white">
                                             {session.questionCount} questions
                                           </h4>
                                         </div>
-                                        <div className="text-right text-zinc-500 text-xs">
+                                        <div className="text-right text-xs text-primary/70 dark:text-zinc-500">
                                           <p>
                                             {new Date(
                                               session.uploadedAt,
@@ -1299,8 +1299,8 @@ export function AdminProfile() {
                                           </p>
                                         </div>
                                       </div>
-                                      <div className="flex flex-wrap gap-2 items-center text-xs text-zinc-500">
-                                        <Badge className="bg-zinc-800 border-0 text-zinc-300">
+                                      <div className="flex flex-wrap gap-2 items-center text-xs text-primary/70 dark:text-zinc-500">
+                                        <Badge className="bg-primary/10 border-0 text-primary/90 dark:bg-zinc-800 dark:text-zinc-300">
                                           {session.fileName}
                                         </Badge>
                                         <Button
@@ -1311,7 +1311,7 @@ export function AdminProfile() {
                                               "View questions coming soon",
                                             )
                                           }
-                                          className="border-zinc-700 text-zinc-200"
+                                          className="border-primary/20 text-primary dark:border-zinc-700 dark:text-zinc-200"
                                         >
                                           View / Manage
                                         </Button>
@@ -1323,7 +1323,7 @@ export function AdminProfile() {
                             </div>
                           </div>
                         ) : (
-                          <div className="rounded-sm bg-zinc-900 border border-zinc-800 p-6 text-zinc-400">
+                          <div className="rounded-sm bg-primary/10 border border-primary/20 p-6 text-primary/70 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400">
                             Select a course above to view upload sessions and
                             manage them.
                           </div>
@@ -1339,7 +1339,7 @@ export function AdminProfile() {
           {/* Faculties Tab */}
           {activeAdminTab === "faculties" && (
             <div className="space-y-8">
-              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+              <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Users className="w-6 h-6 text-primary" />
@@ -1348,7 +1348,7 @@ export function AdminProfile() {
                     <h3 className="text-xl font-semibold text-white">
                       Add New Faculty
                     </h3>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-primary/70 dark:text-zinc-400">
                       Create academic faculties for your institution
                     </p>
                   </div>
@@ -1358,7 +1358,7 @@ export function AdminProfile() {
                     value={newFacultyName}
                     onChange={(e) => setNewFacultyName(e.target.value)}
                     placeholder="Enter faculty name (e.g., Faculty of Science)"
-                    className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                    className="flex-1 bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white"
                   />
                   <Button
                     onClick={handleAddFaculty}
@@ -1376,14 +1376,14 @@ export function AdminProfile() {
 
               <div className="space-y-4">
                 {faculties.length === 0 ? (
-                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
-                      <Users className="w-10 h-10 text-zinc-600" />
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-12 text-center shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
+                    <div className="w-20 h-20 rounded-sm bg-primary/5 flex items-center justify-center mx-auto mb-6 dark:bg-zinc-800/50">
+                      <Users className="w-10 h-10 text-primary" />
                     </div>
-                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                    <h4 className="text-lg font-medium text-primary/70 mb-2 dark:text-zinc-400">
                       No Faculties Yet
                     </h4>
-                    <p className="text-sm text-zinc-500">
+                    <p className="text-sm text-primary/60 dark:text-zinc-500">
                       Create your first faculty to get started with organizing
                       your institution.
                     </p>
@@ -1392,7 +1392,7 @@ export function AdminProfile() {
                   faculties.map((faculty) => (
                     <Card
                       key={faculty.id}
-                      className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
+                      className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6 shadow-lg hover:shadow-xl transition-shadow dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
@@ -1400,10 +1400,10 @@ export function AdminProfile() {
                             <Users className="w-6 h-6 text-primary" />
                           </div>
                           <div>
-                            <h4 className="font-semibold text-white text-lg">
+                            <h4 className="font-semibold text-zinc-950 text-lg dark:text-white">
                               {faculty.name}
                             </h4>
-                            <p className="text-sm text-zinc-500">
+                            <p className="text-sm text-primary/70 dark:text-zinc-500">
                               Created{" "}
                               {new Date(faculty.createdAt).toLocaleDateString()}
                             </p>
@@ -1428,7 +1428,7 @@ export function AdminProfile() {
           {/* Departments Tab */}
           {activeAdminTab === "departments" && (
             <div className="space-y-8">
-              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+              <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Building2 className="w-6 h-6 text-primary" />
@@ -1437,24 +1437,24 @@ export function AdminProfile() {
                     <h3 className="text-xl font-semibold text-white">
                       Add New Department
                     </h3>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-primary/70 dark:text-zinc-400">
                       Create departments within faculties
                     </p>
                   </div>
                 </div>
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-zinc-300">
+                    <Label className="text-sm font-medium text-primary/70 dark:text-zinc-300">
                       Select Faculty
                     </Label>
                     <Select
                       value={selectedFacultyForDept}
                       onValueChange={setSelectedFacultyForDept}
                     >
-                      <SelectTrigger className="bg-zinc-800/50 border-zinc-600 text-white h-12">
+                      <SelectTrigger className="bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white">
                         <SelectValue placeholder="Choose faculty" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-800 border-zinc-600">
+                      <SelectContent className="bg-primary/10 border-primary/20 dark:bg-zinc-800 dark:border-zinc-600">
                         {faculties.map((faculty) => (
                           <SelectItem key={faculty.id} value={faculty.id}>
                             {faculty.name}
@@ -1468,7 +1468,7 @@ export function AdminProfile() {
                       value={newDepartmentName}
                       onChange={(e) => setNewDepartmentName(e.target.value)}
                       placeholder="Enter department name (e.g., Computer Science)"
-                      className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                      className="flex-1 bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white"
                     />
                     <Button
                       onClick={handleAddDepartment}
@@ -1491,14 +1491,14 @@ export function AdminProfile() {
 
               <div className="space-y-4">
                 {departments.length === 0 ? (
-                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
-                      <Building2 className="w-10 h-10 text-zinc-600" />
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-12 text-center shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
+                    <div className="w-20 h-20 rounded-sm bg-primary/5 flex items-center justify-center mx-auto mb-6 dark:bg-zinc-800/50">
+                      <Building2 className="w-10 h-10 text-primary" />
                     </div>
-                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                    <h4 className="text-lg font-medium text-primary/70 mb-2 dark:text-zinc-400">
                       No Departments Yet
                     </h4>
-                    <p className="text-sm text-zinc-500">
+                    <p className="text-sm text-primary/60 dark:text-zinc-500">
                       Create departments under faculties to organize your
                       courses.
                     </p>
@@ -1511,7 +1511,7 @@ export function AdminProfile() {
                     return (
                       <Card
                         key={dept.id}
-                        className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
+                        className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6 shadow-lg hover:shadow-xl transition-shadow dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-4">
@@ -1519,13 +1519,13 @@ export function AdminProfile() {
                               <Building2 className="w-6 h-6 text-primary" />
                             </div>
                             <div>
-                              <h4 className="font-semibold text-white text-lg">
+                              <h4 className="font-semibold text-zinc-950 text-lg dark:text-white">
                                 {dept.name}
                               </h4>
-                              <p className="text-sm text-zinc-400">
+                              <p className="text-sm text-primary/70 dark:text-zinc-500">
                                 {faculty?.name || "Unknown Faculty"}
                               </p>
-                              <p className="text-xs text-zinc-500 mt-1">
+                              <p className="text-xs text-primary/70 mt-1 dark:text-zinc-500">
                                 Created{" "}
                                 {new Date(dept.createdAt).toLocaleDateString()}
                               </p>
@@ -1551,7 +1551,7 @@ export function AdminProfile() {
           {/* Academic Years Tab */}
           {activeAdminTab === "years" && (
             <div className="space-y-8">
-              <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-8 shadow-xl">
+              <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-8 shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-12 h-12 rounded-sm bg-primary/20 flex items-center justify-center">
                     <Award className="w-6 h-6 text-primary" />
@@ -1560,7 +1560,7 @@ export function AdminProfile() {
                     <h3 className="text-xl font-semibold text-white">
                       Add New Academic Year
                     </h3>
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-primary/70 dark:text-zinc-400">
                       Create academic years for question organization
                     </p>
                   </div>
@@ -1570,7 +1570,7 @@ export function AdminProfile() {
                     value={newAcademicYear}
                     onChange={(e) => setNewAcademicYear(e.target.value)}
                     placeholder="e.g., 2024/2025"
-                    className="flex-1 bg-zinc-800/50 border-zinc-600 text-white h-12"
+                    className="flex-1 bg-primary/5 border-primary/20 text-zinc-950 h-12 dark:bg-zinc-800/50 dark:border-zinc-600 dark:text-white"
                   />
                   <Button
                     onClick={handleAddAcademicYear}
@@ -1588,14 +1588,14 @@ export function AdminProfile() {
 
               <div className="space-y-4">
                 {academicYears.length === 0 ? (
-                  <Card className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-12 text-center shadow-xl">
-                    <div className="w-20 h-20 rounded-sm bg-zinc-800/50 flex items-center justify-center mx-auto mb-6">
-                      <Award className="w-10 h-10 text-zinc-600" />
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-12 text-center shadow-xl dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50">
+                    <div className="w-20 h-20 rounded-sm bg-primary/5 flex items-center justify-center mx-auto mb-6 dark:bg-zinc-800/50">
+                      <Award className="w-10 h-10 text-primary" />
                     </div>
-                    <h4 className="text-lg font-medium text-zinc-400 mb-2">
+                    <h4 className="text-lg font-medium text-primary/70 mb-2 dark:text-zinc-400">
                       No Academic Years Yet
                     </h4>
-                    <p className="text-sm text-zinc-500">
+                    <p className="text-sm text-primary/60 dark:text-zinc-500">
                       Create academic years to organize questions by time
                       period.
                     </p>
@@ -1604,7 +1604,7 @@ export function AdminProfile() {
                   academicYears.map((year) => (
                     <Card
                       key={year.id}
-                      className="bg-gradient-to-br from-zinc-900/50 to-zinc-800/50 border-zinc-700/50 p-6 shadow-lg hover:shadow-xl transition-shadow"
+                      className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 p-6 shadow-lg hover:shadow-xl transition-shadow dark:from-zinc-900/50 dark:to-zinc-800/50 dark:border-zinc-700/50"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
@@ -1612,7 +1612,7 @@ export function AdminProfile() {
                             <Award className="w-6 h-6 text-primary" />
                           </div>
                           <div>
-                            <h4 className="font-semibold text-white text-lg">
+                            <h4 className="font-semibold text-zinc-950 text-lg dark:text-white">
                               {year.year}
                             </h4>
                             <div className="flex items-center gap-2 mt-1">
@@ -1620,13 +1620,13 @@ export function AdminProfile() {
                                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                                   year.isActive
                                     ? "bg-primary/20 text-primary border border-primary/30"
-                                    : "bg-zinc-700 text-zinc-400 border border-zinc-600"
+                                    : "bg-primary/10 text-primary/70 border border-primary/20"
                                 }`}
                               >
                                 {year.isActive ? "Active" : "Inactive"}
                               </span>
                             </div>
-                            <p className="text-xs text-zinc-500 mt-2">
+                            <p className="text-xs text-primary/70 mt-2 dark:text-zinc-500">
                               Created{" "}
                               {new Date(year.createdAt).toLocaleDateString()}
                             </p>
@@ -1644,7 +1644,7 @@ export function AdminProfile() {
                             className={
                               year.isActive
                                 ? "text-primary hover:bg-primary/10"
-                                : "text-zinc-500 hover:bg-zinc-800"
+                                : "text-primary/70 hover:bg-primary/10"
                             }
                           >
                             {year.isActive ? "Active" : "Inactive"}

@@ -66,36 +66,56 @@ export function Profile() {
         <div className="p-6 pb-4">
           <h1 className="text-2xl font-bold text-white mb-6">Profile</h1>
 
-          {/* User Info Card */}
-          <Card className="bg-primary border-primary/20 p-6 mb-6">
-            <div className="flex items-start gap-4">
-              <div className="w-16 h-16 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
-                <User className="w-8 h-8 text-white" />
+          {/* ==================== REDESIGNED USER CARD ==================== */}
+          <Card className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/90 border-none p-6 mb-6 shadow-xl shadow-primary/20">
+            {/* Subtle background pattern */}
+            <div className="absolute inset-0 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:20px_20px] opacity-40" />
+
+            <div className="flex items-start gap-5 relative">
+              {/* Avatar */}
+              <div className="relative flex-shrink-0">
+                <div className="w-20 h-20 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-inner">
+                  <User className="w-10 h-10 text-white" />
+                </div>
+                {/* Status ring */}
+                <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-emerald-500 border-[2.5px] border-primary flex items-center justify-center">
+                  <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse" />
+                </div>
               </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <h2 className="text-xl font-bold text-white">{user?.name}</h2>
+
+              {/* User Details */}
+              <div className="flex-1 pt-1">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-2xl font-bold text-white tracking-tight">
+                    {user?.name}
+                  </h2>
                   {isAdmin && (
-                    <Badge className="bg-primary/20 text-primary border-primary/30 text-xs">
-                      {user?.role ? "admin" : "Admin"}
+                    <Badge className="bg-white/20 text-white border-white/30 text-xs font-medium px-3 py-0.5">
+                      ADMIN
                     </Badge>
                   )}
                 </div>
-                <p className="text-primary text-sm mb-2">{user?.email}</p>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-primary/20 px-2 py-1 rounded-sm p-4">
-                    <GraduationCap className="w-3.5 h-3.5 text-primary" />
-                    <span className="text-xs text-primary font-medium">
+
+                <p className="text-white/80 text-sm mt-1 mb-3">
+                  {user?.email}
+                </p>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-xl">
+                    <GraduationCap className="w-4 h-4 text-white" />
+                    <span className="text-sm font-medium text-white">
                       {user?.level} Level
                     </span>
                   </div>
-                  <span className="text-zinc-400 text-xs">
+
+                  <div className="text-white/70 text-sm font-medium">
                     {user?.department}
-                  </span>
+                  </div>
                 </div>
               </div>
             </div>
           </Card>
+          {/* ==================== END OF REDESIGNED CARD ==================== */}
 
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3 mb-6">
@@ -116,7 +136,7 @@ export function Profile() {
             </Card>
           </div>
 
-          {/* Settings */}
+          {/* Settings - Rest of your code remains unchanged */}
           <Card className="bg-zinc-900 border-zinc-800 p-5 mb-6">
             <h3 className="text-sm font-semibold text-zinc-400 mb-4 uppercase tracking-wide">
               Settings

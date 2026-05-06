@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
-import { GraduationCap, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { GraduationCap, Mail, Lock, Eye, EyeOff, Chrome } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+import { signInWithGoogle } from "../../lib/firebase";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -50,6 +51,27 @@ export function Login() {
       } else {
         setError("An unexpected error occurred. Please try again later.");
       }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    setError("");
+    
+    try {
+      await signInWithGoogle();
+      toast.success("Successfully signed in with Google!");
+    } catch (error: any) {
+      if (error.code === "auth/popup-closed-by-user") {
+        setError("Sign-in cancelled.");
+      } else if (error.code === "auth/network-request-failed") {
+        setError("Network error. Please check your connection.");
+      } else {
+        setError("Failed to sign in with Google. Please try again.");
+      }
+      toast.error("Google sign-in failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -137,6 +159,16 @@ export function Login() {
           >
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isLoading}
+            className="w-full h-12 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-sm font-medium text-white transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Chrome className="w-5 h-5" />
+            {isLoading ? "Signing in..." : "Sign in with Google"}
+          </button>
         </form>
 
         <div className="mt-6 text-center">

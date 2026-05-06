@@ -7,8 +7,10 @@ import {
   signOut,
   updateProfile,
   sendPasswordResetEmail,
+  signInWithPopup,
+  getAdditionalUserInfo,
 } from "firebase/auth";
-import { getFirestore, doc, setDoc } from "firebase/firestore";
+import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
 
 // Your config
 const firebaseConfig = {
@@ -82,6 +84,36 @@ export const signInWithEmail = async (email: string, password: string) => {
 
 export const sendPasswordReset = async (email: string) => {
   return await sendPasswordResetEmail(auth, email);
+};
+
+/**
+ * Sign in with Google
+ */
+export const signInWithGoogle = async () => {
+  const result = await signInWithPopup(auth, googleProvider);
+  const user = result.user;
+  const isNewUser = getAdditionalUserInfo(result)?.isNewUser;
+
+  // If it's a new user, save their profile to Firestore
+  if (isNewUser) {
+    await setDoc(doc(db, "users", user.uid), {
+      uid: user.uid,
+      name: user.displayName || "Student",
+      email: user.email?.toLowerCase(),
+      photoURL: user.photoURL,
+      role: "student",
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  return user;
+};
+
+/**
+ * Sign up with Google (same as sign in, but you can customize later)
+ */
+export const signupWithGoogle = async () => {
+  return signInWithGoogle();
 };
 
 // Re-export the ones you already had (for consistency)
