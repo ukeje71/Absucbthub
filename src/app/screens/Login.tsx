@@ -5,6 +5,7 @@ import { GraduationCap, Mail, Lock, Eye, EyeOff, Chrome } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import { PWAInstallPrompt } from "../components/PWAInstallPrompt";
 import { toast } from "sonner";
 import { signInWithGoogle } from "../../lib/firebase";
 
@@ -59,7 +60,7 @@ export function Login() {
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setError("");
-    
+
     try {
       await signInWithGoogle();
       toast.success("Successfully signed in with Google!");
@@ -183,6 +184,7 @@ export function Login() {
           </p>
         </div>
       </div>
+      <PWAInstallPrompt storageKey="pwa_install_prompt_seen_login" />
     </div>
   );
 }

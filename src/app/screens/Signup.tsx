@@ -81,7 +81,7 @@ export function Signup() {
   const handleGoogleSignup = async () => {
     setIsLoading(true);
     setError("");
-    
+
     try {
       await signupWithGoogle();
       toast.success("Successfully signed up with Google!");

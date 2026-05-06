@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
-import { PWAInstallPrompt } from "../components/PWAInstallPrompt";
 import {
   Play,
   Bookmark,
@@ -234,7 +233,6 @@ export function Home() {
       </div>
 
       <BottomNav />
-      <PWAInstallPrompt />
     </div>
   );
 }
