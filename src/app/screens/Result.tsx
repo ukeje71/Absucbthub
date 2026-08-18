@@ -427,7 +427,7 @@ export function Result() {
                     <button
                       key={tab}
                       onClick={() => setActiveTab(tab)}
-                      className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      className={`rounded-sm px-4 py-2 text-sm font-medium transition ${
                         activeTab === tab
                           ? "bg-primary text-primary-foreground"
                           : "bg-zinc-950/50 text-zinc-400 hover:bg-zinc-950"
@@ -520,9 +520,9 @@ export function Result() {
                             {topic.accuracy}%
                           </span>
                         </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-950">
+                        <div className="h-2 w-full overflow-hidden rounded-sm bg-zinc-950">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
+                            className="h-full rounded-sm bg-gradient-to-r from-primary to-secondary"
                             style={{ width: `${topic.accuracy}%` }}
                           />
                         </div>
@@ -569,9 +569,9 @@ export function Result() {
                             {topic.accuracy}%
                           </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-zinc-900">
+                        <div className="h-2 w-full rounded-sm bg-zinc-900">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-secondary/80 via-primary/70 to-secondary/40"
+                            className="h-full rounded-sm bg-gradient-to-r from-secondary/80 via-primary/70 to-secondary/40"
                             style={{ width: `${topic.accuracy}%` }}
                           />
                         </div>
@@ -620,7 +620,7 @@ export function Result() {
                         onChange={(event) =>
                           setFilterMode(event.target.value as FilterMode)
                         }
-                        className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
+                        className="rounded-sm border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
                       >
                         <option value="all">All questions</option>
                         <option value="correct">Correct</option>
@@ -632,7 +632,7 @@ export function Result() {
                         onChange={(event) =>
                           setSelectedTopic(event.target.value)
                         }
-                        className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
+                        className="rounded-sm border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-primary"
                       >
                         {topicOptions.map((topic) => (
                           <option key={topic} value={topic}>
@@ -682,7 +682,7 @@ export function Result() {
                               </div>
                               <div className="flex flex-wrap gap-2 text-sm">
                                 <span
-                                  className={`rounded-full px-3 py-1 ${row.status === "correct" ? "bg-primary/15 text-primary" : row.status === "incorrect" ? "bg-zinc-800 text-zinc-300" : "bg-zinc-800 text-zinc-300"}`}
+                                  className={`rounded-sm px-3 py-1 ${row.status === "correct" ? "bg-primary/15 text-primary" : row.status === "incorrect" ? "bg-zinc-800 text-zinc-300" : "bg-zinc-800 text-zinc-300"}`}
                                 >
                                   {row.status.toUpperCase()}
                                 </span>
@@ -757,9 +757,9 @@ export function Result() {
                             </p>
                           </div>
                         </div>
-                        <div className="mt-4 h-2 rounded-full bg-zinc-950">
+                        <div className="mt-4 h-2 rounded-sm bg-zinc-950">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-secondary to-primary"
+                            className="h-full rounded-sm bg-gradient-to-r from-secondary to-primary"
                             style={{ width: `${topic.loss}%` }}
                           />
                         </div>

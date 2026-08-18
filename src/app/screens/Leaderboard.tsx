@@ -127,7 +127,7 @@ export function Leaderboard() {
                 {/* 2nd Place */}
                 {topThree[1] && (
                   <Card className="flex-1 bg-gradient-to-br from-gray-500/10 to-gray-600/5 border-gray-500/20 p-4 text-center">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
+                    <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
                       <span className="text-white font-bold text-lg">2</span>
                     </div>
                     <p className="font-semibold text-white text-sm mb-1 truncate">
@@ -146,7 +146,7 @@ export function Leaderboard() {
                 {topThree[0] && (
                   <Card className="flex-1 bg-gradient-to-br from-primary/15 to-primary/5 border-primary/20 p-4 text-center -mb-4">
                     <Crown className="w-6 h-6 text-primary mx-auto mb-2" />
-                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-primary flex items-center justify-center mx-auto mb-2">
+                    <div className="w-14 h-14 rounded-sm bg-gradient-to-br from-primary to-primary flex items-center justify-center mx-auto mb-2">
                       <span className="text-white font-bold text-xl">1</span>
                     </div>
                     <p className="font-bold text-white mb-1 truncate">
@@ -164,7 +164,7 @@ export function Leaderboard() {
                 {/* 3rd Place */}
                 {topThree[2] && (
                   <Card className="flex-1 bg-gradient-to-br from-gray-500/10 to-gray-600/5 border-gray-500/20 p-4 text-center">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
+                    <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
                       <span className="text-white font-bold text-lg">3</span>
                     </div>
                     <p className="font-semibold text-white text-sm mb-1 truncate">
@@ -246,7 +246,7 @@ export function Leaderboard() {
           {/* Empty State */}
           {leaderboard.length === 0 && (
             <Card className="bg-zinc-900 border-zinc-800 p-12 text-center">
-              <div className="w-20 h-20 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
+              <div className="w-20 h-20 bg-zinc-800 rounded-sm flex items-center justify-center mx-auto mb-4">
                 <Trophy className="w-10 h-10 text-zinc-600" />
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">

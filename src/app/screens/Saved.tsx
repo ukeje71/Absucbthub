@@ -78,7 +78,7 @@ export function Saved() {
             <TabsContent value="bookmarks" className="mt-6">
               {savedQuestions.length === 0 ? (
                 <div className="text-center py-16">
-                  <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <div className="w-20 h-20 bg-zinc-900 rounded-sm flex items-center justify-center mx-auto mb-4">
                     <Bookmark className="w-10 h-10 text-zinc-700" />
                   </div>
                   <h3 className="text-lg font-semibold text-white mb-2">
@@ -131,7 +131,7 @@ export function Saved() {
             <TabsContent value="downloads" className="mt-6">
               {downloadedCoursesList.length === 0 ? (
                 <div className="text-center py-16">
-                  <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <div className="w-20 h-20 bg-zinc-900 rounded-sm flex items-center justify-center mx-auto mb-4">
                     <CloudOff className="w-10 h-10 text-zinc-700" />
                   </div>
                   <h3 className="text-lg font-semibold text-white mb-2">
@@ -154,7 +154,7 @@ export function Saved() {
                       {downloadedCoursesList.length} downloaded courses
                     </p>
                     <div className="flex items-center gap-1.5 text-primary text-xs">
-                      <div className="w-2 h-2 rounded-full bg-primary" />
+                      <div className="w-2 h-2 rounded-sm bg-primary" />
                       Available Offline
                     </div>
                   </div>

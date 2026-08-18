@@ -489,7 +489,9 @@ export function AdminProfile() {
             </button>
             <div className="flex-1">
               <h1 className="text-xl font-bold text-white">Admin Dashboard</h1>
-              <p className="text-sm text-primary/70 dark:text-zinc-400">Administrator</p>
+              <p className="text-sm text-primary/70 dark:text-zinc-400">
+                Administrator
+              </p>
             </div>
             <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center">
               <Shield className="w-5 h-5 text-primary-foreground" />
@@ -619,7 +621,9 @@ export function AdminProfile() {
                         <p className="text-2xl font-bold text-white">
                           {faculties.length}
                         </p>
-                        <p className="text-sm text-primary/70 dark:text-zinc-400">Faculties</p>
+                        <p className="text-sm text-primary/70 dark:text-zinc-400">
+                          Faculties
+                        </p>
                       </div>
                     </div>
                   </Card>
@@ -633,7 +637,9 @@ export function AdminProfile() {
                         <p className="text-2xl font-bold text-white">
                           {departments.length}
                         </p>
-                        <p className="text-sm text-primary/70 dark:text-zinc-400">Departments</p>
+                        <p className="text-sm text-primary/70 dark:text-zinc-400">
+                          Departments
+                        </p>
                       </div>
                     </div>
                   </Card>
@@ -779,7 +785,9 @@ export function AdminProfile() {
                       <p className="text-2xl font-bold text-primary">
                         {courses.length}
                       </p>
-                      <p className="text-xs text-primary/70 dark:text-zinc-500">courses</p>
+                      <p className="text-xs text-primary/70 dark:text-zinc-500">
+                        courses
+                      </p>
                     </div>
                   </div>
 
@@ -1124,7 +1132,7 @@ export function AdminProfile() {
                             })}
                           </div>
                           <p className="text-xs text-primary/70 mt-3 flex items-center gap-2 dark:text-zinc-500">
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                            <span className="w-1.5 h-1.5 rounded-sm bg-primary"></span>
                             Click on an option letter to mark it as the correct
                             answer
                           </p>
@@ -1183,7 +1191,7 @@ export function AdminProfile() {
                 </h3>
                 {courseUploadSummaries.length === 0 ? (
                   <Card className="bg-primary/10 border-primary/20 p-8 text-center dark:bg-zinc-900 dark:border-zinc-800">
-                    <div className="w-16 h-16 bg-primary/5 rounded-full flex items-center justify-center mx-auto mb-3 dark:bg-zinc-800">
+                    <div className="w-16 h-16 bg-primary/5 rounded-sm flex items-center justify-center mx-auto mb-3 dark:bg-zinc-800">
                       <Upload className="w-8 h-8 text-primary" />
                     </div>
                     <p className="text-primary/70 text-sm">
@@ -1617,7 +1625,7 @@ export function AdminProfile() {
                             </h4>
                             <div className="flex items-center gap-2 mt-1">
                               <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-sm text-xs font-medium ${
                                   year.isActive
                                     ? "bg-primary/20 text-primary border border-primary/30"
                                     : "bg-primary/10 text-primary/70 border border-primary/20"

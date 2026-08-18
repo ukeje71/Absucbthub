@@ -149,8 +149,6 @@ interface AppContextType {
   progress: Record<string, StudyProgress>;
   savedQuestions: string[];
   downloadedCourses: string[];
-  isDarkMode: boolean;
-  toggleDarkMode: () => void;
 
   createCBTSession: (courseId: string, year: string) => string;
   updateCBTSession: (sessionId: string, updates: Partial<CBTSession>) => void;
@@ -317,7 +315,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   const [progress, setProgress] = useState<Record<string, StudyProgress>>({});
   const [savedQuestions, setSavedQuestions] = useState<string[]>([]);
   const [downloadedCourses, setDownloadedCourses] = useState<string[]>([]);
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const [uploadedMaterials, setUploadedMaterials] = useState<
     UploadedMaterial[]
   >([]);
@@ -339,7 +336,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     const storedProgress = localStorage.getItem("absu_progress");
     const storedSaved = localStorage.getItem("absu_saved");
     const storedDownloaded = localStorage.getItem("absu_downloaded");
-    const storedDarkMode = localStorage.getItem("absu_darkMode");
     const storedMaterials = localStorage.getItem("absu_materials");
 
     if (storedOnboarding) setHasSeenOnboarding(JSON.parse(storedOnboarding));
@@ -348,17 +344,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     if (storedSaved) setSavedQuestions(JSON.parse(storedSaved));
     if (storedDownloaded) setDownloadedCourses(JSON.parse(storedDownloaded));
     if (storedMaterials) setUploadedMaterials(JSON.parse(storedMaterials));
-
-    // Handle theme preference
-    if (storedDarkMode !== null) {
-      setIsDarkMode(JSON.parse(storedDarkMode));
-    } else {
-      // Check system preference on first load
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-      setIsDarkMode(prefersDark);
-    }
   }, []);
 
   // Firebase Auth Listener
@@ -451,17 +436,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     loadAdminEntities();
   }, []);
 
-  // Theme management
   useEffect(() => {
     const root = document.documentElement;
-    if (isDarkMode) {
-      root.setAttribute("data-theme", "dark");
-      root.classList.add("dark");
-    } else {
-      root.setAttribute("data-theme", "light");
-      root.classList.remove("dark");
-    }
-  }, [isDarkMode]);
+    root.setAttribute("data-theme", "light");
+    root.classList.remove("dark");
+  }, []);
 
   // ====================== AUTH FUNCTIONS ======================
   const signup = async (
@@ -586,11 +565,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     localStorage.setItem("absu_downloaded", JSON.stringify(updated));
   };
 
-  const toggleDarkMode = () => {
-    const newMode = !isDarkMode;
-    setIsDarkMode(newMode);
-    localStorage.setItem("absu_darkMode", JSON.stringify(newMode));
-  };
   const saveQuestionSet = async (
     courseId: string,
     year: string,
@@ -918,8 +892,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     progress,
     savedQuestions,
     downloadedCourses,
-    isDarkMode,
-    toggleDarkMode,
     createCBTSession,
     updateCBTSession,
     completeCBTSession,

@@ -26,7 +26,7 @@ export function BottomNav() {
   const tabs = isAdmin ? adminTabs : studentTabs;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 safe-bottom">
+    <nav className="bg-white fixed bottom-0 h-13 left-0 right-0 z-50 safe-bottom">
       <div className="max-w-screen-sm mx-auto flex items-center justify-around px-2 py-2 pb-safe">
         {tabs.map(({ icon: Icon, label, path }) => {
           const isActive = location.pathname === path;

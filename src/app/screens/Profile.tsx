@@ -16,21 +16,12 @@ import {
   Upload,
 } from "lucide-react";
 import { Card } from "../components/ui/card";
-import { Switch } from "../components/ui/switch";
 import { Button } from "../components/ui/button";
 import { Separator } from "../components/ui/separator";
 import { Badge } from "../components/ui/badge";
 
 export function Profile() {
-  const {
-    user,
-    logout,
-    isDarkMode,
-    toggleDarkMode,
-    progress,
-    sessions,
-    isAuthenticated,
-  } = useApp();
+  const { user, logout, progress, sessions, isAuthenticated } = useApp();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -78,8 +69,8 @@ export function Profile() {
                   <User className="w-10 h-10 text-white" />
                 </div>
                 {/* Status ring */}
-                <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-emerald-500 border-[2.5px] border-primary flex items-center justify-center">
-                  <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse" />
+                <div className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-sm bg-emerald-500 border-[2.5px] border-primary flex items-center justify-center">
+                  <div className="w-2.5 h-2.5 bg-white rounded-sm animate-pulse" />
                 </div>
               </div>
 
@@ -96,12 +87,10 @@ export function Profile() {
                   )}
                 </div>
 
-                <p className="text-white/80 text-sm mt-1 mb-3">
-                  {user?.email}
-                </p>
+                <p className="text-white/80 text-sm mt-1 mb-3">{user?.email}</p>
 
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-xl">
+                  <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-sm">
                     <GraduationCap className="w-4 h-4 text-white" />
                     <span className="text-sm font-medium text-white">
                       {user?.level} Level
@@ -145,19 +134,21 @@ export function Profile() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-sm bg-muted flex items-center justify-center">
-                    <Moon className="w-5 h-5 text-muted-foreground" />
+                  <div className="w-10 h-10 rounded-sm bg-[#E9F9F1] flex items-center justify-center">
+                    <Moon className="w-5 h-5 text-[#3ecf62]" />
                   </div>
                   <div>
-                    <p className="text-foreground font-medium text-sm">
-                      Dark Mode
+                    <p className="text-[#1B4D5C] font-medium text-sm">
+                      Study Theme
                     </p>
-                    <p className="text-muted-foreground text-xs">
-                      Optimized for night study
+                    <p className="text-[#6A7A80] text-xs">
+                      Day mode is active for the whole app
                     </p>
                   </div>
                 </div>
-                <Switch checked={isDarkMode} onCheckedChange={toggleDarkMode} />
+                <span className="rounded-full bg-[#E9F9F1] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#1B4D5C]">
+                  Light
+                </span>
               </div>
 
               <Separator className="bg-border" />

@@ -13,6 +13,8 @@ import { Saved } from './screens/Saved';
 import { Profile } from './screens/Profile';
 import { AdminProfile } from './screens/AdminProfile';
 import { Leaderboard } from './screens/Leaderboard';
+import {CompleteProfile} from './screens/CompleteProfile'
+import { DepartmentCourses } from './screens/DepartmentCourses';
 
 export const router = createBrowserRouter([
   {
@@ -31,6 +33,10 @@ export const router = createBrowserRouter([
     path: '/signup',
     Component: Signup,
   },
+    {
+    path: '/complete-profile',
+    Component: CompleteProfile,
+  },
   {
     path: '/forgot-password',
     Component: ForgotPassword,
@@ -43,6 +49,10 @@ export const router = createBrowserRouter([
     path: '/library',
     Component: Library,
   },
+  {
+  path: '/library/:departmentId',
+  Component: DepartmentCourses,
+},
   {
     path: '/course/:courseId',
     Component: CourseDetail,

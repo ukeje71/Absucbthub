@@ -1,35 +1,27 @@
-import React, { useEffect } from "react";
-import { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
-import { Search, Filter, BookOpen, Download, Check } from "lucide-react";
-import { Card } from "../components/ui/card";
+import { Search, ArrowLeft, Building2, ChevronDown, ChevronRight, Download, Check, FileText, User } from "lucide-react";
 import { Input } from "../components/ui/input";
-import { Button } from "../components/ui/button";
-import { Badge } from "../components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
 
 export function Library() {
   const {
     user,
+    faculties,
+    departments,
     courses,
-    downloadedCourses,
-    toggleDownload,
     isAuthenticated,
     loadingCourses,
-    departments,
+    loadingAdminEntities,
+    downloadedCourses,
+    toggleDownload,
   } = useApp();
+
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
-  const [levelFilter, setLevelFilter] = useState<string>("all");
-  const [departmentFilter, setDepartmentFilter] = useState<string>("all");
+  const [expandedFacultyId, setExpandedFacultyId] = useState<string | null>(null);
+  const [expandedDepartmentId, setExpandedDepartmentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -39,273 +31,297 @@ export function Library() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const departmentNamesById = Object.fromEntries(
-    departments.map((dept) => [dept.id, dept.name]),
-  );
+  const facultyGroups = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const departmentIds = Array.from(new Set(courses.map((c) => c.department)));
-  const levels = Array.from(new Set(courses.map((c) => c.level)));
+    return faculties
+      .map((faculty) => {
+        const facultyDepartments = departments.filter(
+          (department) => department.facultyId === faculty.id,
+        );
 
-  const departmentOptions = departmentIds.map((departmentId) => ({
-    id: departmentId,
-    name: departmentNamesById[departmentId] ?? departmentId,
-  }));
+        const filteredDepartments = facultyDepartments.filter((department) => {
+          const relatedCourses = courses.filter(
+            (course) => course.department === department.id,
+          );
 
-  const filteredCourses = courses.filter((course) => {
-    const matchesSearch =
-      course.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.title.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesLevel = levelFilter === "all" || course.level === levelFilter;
-    const matchesDepartment =
-      departmentFilter === "all" || course.department === departmentFilter;
-    return matchesSearch && matchesLevel && matchesDepartment;
-  });
+          const matchesDepartment = department.name
+            .toLowerCase()
+            .includes(normalizedQuery);
+          const matchesCourse = relatedCourses.some((course) =>
+            course.title.toLowerCase().includes(normalizedQuery) ||
+            course.code.toLowerCase().includes(normalizedQuery),
+          );
 
-  // Recommend courses from user's department
-  const recommendedCourses = filteredCourses.filter(
-    (c) => c.department === user?.department && c.level === user?.level,
-  );
-  const otherCourses = filteredCourses.filter(
-    (c) => !(c.department === user?.department && c.level === user?.level),
-  );
+          return !normalizedQuery || matchesDepartment || matchesCourse;
+        });
+
+        return {
+          ...faculty,
+          departments: filteredDepartments,
+          totalCourses: facultyDepartments.reduce((count, department) => {
+            return (
+              count +
+              courses.filter((course) => course.department === department.id)
+                .length
+            );
+          }, 0),
+        };
+      })
+      .filter(
+        (faculty) =>
+          !normalizedQuery ||
+          faculty.name.toLowerCase().includes(normalizedQuery) ||
+          faculty.departments.length > 0,
+      );
+  }, [faculties, departments, courses, searchQuery]);
+
+  useEffect(() => {
+    if (!facultyGroups.length) {
+      setExpandedFacultyId(null);
+      setExpandedDepartmentId(null);
+      return;
+    }
+
+    if (!expandedFacultyId) {
+      setExpandedFacultyId(facultyGroups[0].id);
+    }
+  }, [facultyGroups, expandedFacultyId]);
+
+  const handleCourseSelect = (courseId: string) => {
+    const isAlreadyDownloaded = downloadedCourses.includes(courseId);
+    if (!isAlreadyDownloaded) {
+      toggleDownload(courseId);
+    }
+    navigate(`/course/${courseId}`);
+  };
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24">
+    <div className="min-h-screen bg-[#F3F6F4] pb-24">
       <div className="max-w-screen-sm mx-auto">
-        {/* Header */}
-        <div className="p-6 pb-4">
-          <h1 className="text-2xl font-bold text-white mb-6">
-            Past Questions Library
-          </h1>
+        <header className="flex items-center justify-between px-4 py-4">
+          <button
+            onClick={() => navigate(-1)}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DDF7E9] text-[#1B4D5C] shadow-sm"
+            aria-label="Go back"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
 
-          {/* Search */}
-          <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
-            <Input
-              placeholder="Search courses..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-600 rounded-sm"
-            />
+          <div className="flex items-center gap-2 text-[#1B4D5C]">
+            <span className="text-sm font-medium text-[#1B4D5C]">All Exams</span>
           </div>
 
-          {/* Filters */}
-          <div className="flex gap-3">
-            <Select value={levelFilter} onValueChange={setLevelFilter}>
-              <SelectTrigger className="flex-1 h-10 bg-zinc-900 border-zinc-800 text-white rounded-sm">
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  <SelectValue placeholder="Level" />
-                </div>
-              </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem
-                  value="all"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  All Levels
-                </SelectItem>
-                {levels.map((level) => (
-                  <SelectItem
-                    key={level}
-                    value={level}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                  >
-                    {level} Level
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DDF7E9] text-[#1B4D5C] shadow-sm">
+            <User className="h-5 w-5" />
+          </div>
+        </header>
 
-            <Select
-              value={departmentFilter}
-              onValueChange={setDepartmentFilter}
-            >
-              <SelectTrigger className="flex-1 h-10 bg-zinc-900 border-zinc-800 text-white rounded-sm">
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4" />
-                  <SelectValue placeholder="Department" />
-                </div>
-              </SelectTrigger>
-              <SelectContent className="bg-zinc-900 border-zinc-800">
-                <SelectItem
-                  value="all"
-                  className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                >
-                  All Departments
-                </SelectItem>
-                {departmentOptions.map((dept) => (
-                  <SelectItem
-                    key={dept.id}
-                    value={dept.id}
-                    className="text-white focus:bg-zinc-800 focus:text-white h-10"
-                  >
-                    {dept.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <div className="px-5 pb-4">
+          <h1 className="text-[2.2rem] font-black tracking-[-0.06em] text-[#1B4D5C]">
+            All Exams
+          </h1>
+          <p className="mt-2 text-base text-[#53656B]">
+            Select any of the exams below to continue
+          </p>
+        </div>
+
+        <div className="px-5 pb-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
+            <Input
+              placeholder="Search faculty, department or course"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="h-12 rounded-xl border-[#E5E7EB] bg-white pl-11 text-[#1B4D5C] placeholder:text-zinc-400"
+            />
           </div>
         </div>
 
-        {/* Recommended Courses */}
-        {loadingCourses ? (
-          <div className="px-6 mb-6">
+        <div className="px-5 space-y-3">
+          {loadingCourses || loadingAdminEntities ? (
             <div className="space-y-3">
-              {[...Array(3)].map((_, i) => (
+              {[...Array(4)].map((_, index) => (
                 <div
-                  key={i}
-                  className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
-                >
-                  <div className="h-4 bg-zinc-800 rounded mb-2"></div>
-                  <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
-                </div>
+                  key={index}
+                  className="h-16 animate-pulse rounded-2xl bg-[#E7ECEA]"
+                />
               ))}
             </div>
-          </div>
-        ) : (
-          recommendedCourses.length > 0 && (
-            <div className="px-6 mb-6">
-              <h2 className="text-sm font-semibold text-primary mb-3 uppercase tracking-wide">
-                Recommended for You
-              </h2>
-              <div className="space-y-3">
-                {recommendedCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    isDownloaded={downloadedCourses.includes(course.id)}
-                    onDownload={() => toggleDownload(course.id)}
-                    onClick={() => navigate(`/course/${course.id}`)}
-                  />
-                ))}
+          ) : facultyGroups.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#D3D9D7] bg-white py-12 text-center">
+              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#F5F6F7]">
+                <Building2 className="h-9 w-9 text-zinc-300" />
               </div>
+              <h3 className="text-lg font-bold text-[#1B4D5C]">No exams found</h3>
+              <p className="mt-2 text-sm text-zinc-400">Try a different search term</p>
             </div>
-          )
-        )}
+          ) : (
+            facultyGroups.map((faculty) => {
+              const isFacultyExpanded = expandedFacultyId === faculty.id;
 
-        {/* All Courses */}
-        {loadingCourses ? (
-          <div className="px-6 mb-6">
-            <div className="space-y-3">
-              {[...Array(5)].map((_, i) => (
+              return (
                 <div
-                  key={i}
-                  className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
+                  key={faculty.id}
+                  className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white"
                 >
-                  <div className="h-4 bg-zinc-800 rounded mb-2"></div>
-                  <div className="h-3 bg-zinc-800 rounded w-3/4"></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          otherCourses.length > 0 && (
-            <div className="px-6 mb-6">
-              <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
-                All Courses
-              </h2>
-              <div className="space-y-3">
-                {otherCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    isDownloaded={downloadedCourses.includes(course.id)}
-                    onDownload={() => toggleDownload(course.id)}
-                    onClick={() => navigate(`/course/${course.id}`)}
-                  />
-                ))}
-              </div>
-            </div>
-          )
-        )}
+                  <button
+                    onClick={() =>
+                      setExpandedFacultyId((current) =>
+                        current === faculty.id ? null : faculty.id,
+                      )
+                    }
+                    className="flex w-full items-center justify-between gap-3 p-4 text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E9F9F1]">
+                        <Building2 className="h-6 w-6 text-[#3ecf62]" />
+                      </div>
 
-        {/* Empty State */}
-        {!loadingCourses && filteredCourses.length === 0 && (
-          <div className="px-6 text-center py-12">
-            <div className="w-20 h-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4">
-              <BookOpen className="w-10 h-10 text-zinc-700" />
-            </div>
-            <h3 className="text-lg font-semibold text-white mb-2">
-              No courses found
-            </h3>
-            <p className="text-zinc-400 text-sm">
-              Try adjusting your filters or search query
-            </p>
-          </div>
-        )}
+                      <div>
+                        <p className="text-xl font-bold text-[#1B4D5C]">
+                          {faculty.name}
+                        </p>
+                        <p className="text-sm text-zinc-400">
+                          {faculty.totalCourses} courses
+                        </p>
+                      </div>
+                    </div>
+
+                    <ChevronDown
+                      className={`h-5 w-5 text-zinc-400 transition-transform ${
+                        isFacultyExpanded ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isFacultyExpanded && (
+                    <div className="border-t border-[#EEF0F2] bg-[#F9FBFA] p-3">
+                      {faculty.departments.length === 0 ? (
+                        <p className="px-2 py-4 text-sm text-zinc-400">
+                          No departments available for this faculty.
+                        </p>
+                      ) : (
+                        faculty.departments.map((department) => {
+                          const departmentCourses = courses.filter(
+                            (course) => course.department === department.id,
+                          );
+                          const isDepartmentExpanded =
+                            expandedDepartmentId === department.id;
+
+                          return (
+                            <div
+                              key={department.id}
+                              className="mb-3 overflow-hidden rounded-xl border border-[#EEF0F2] bg-white"
+                            >
+                              <button
+                                onClick={() =>
+                                  setExpandedDepartmentId((current) =>
+                                    current === department.id ? null : department.id,
+                                  )
+                                }
+                                className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#E9F9F1]">
+                                    <FileText className="h-4 w-4 text-[#3ecf62]" />
+                                  </div>
+                                  <div>
+                                    <p className="font-bold text-[#1B4D5C]">
+                                      {department.name}
+                                    </p>
+                                    <p className="text-xs text-zinc-400">
+                                      {departmentCourses.length} courses
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <ChevronRight
+                                  className={`h-4 w-4 text-zinc-400 transition-transform ${
+                                    isDepartmentExpanded ? "rotate-90" : ""
+                                  }`}
+                                />
+                              </button>
+
+                              {isDepartmentExpanded && (
+                                <div className="border-t border-[#EEF0F2] bg-[#F9FBFA] p-2">
+                                  <div className="space-y-2">
+                                    {departmentCourses.map((course) => {
+                                      const isDownloaded = downloadedCourses.includes(
+                                        course.id,
+                                      );
+
+                                      return (
+                                        <div
+                                          key={course.id}
+                                          className="flex items-center gap-3 rounded-xl border border-[#EEF0F2] bg-white p-2"
+                                        >
+                                          <button
+                                            onClick={() => handleCourseSelect(course.id)}
+                                            className="flex flex-1 items-center gap-3 text-left"
+                                          >
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E9F9F1] text-[#3ecf62]">
+                                              <FileText className="h-5 w-5" />
+                                            </div>
+
+                                            <div className="min-w-0 flex-1">
+                                              <p className="truncate font-bold text-[#1B4D5C]">
+                                                {course.title}
+                                              </p>
+                                              <p className="text-xs text-zinc-400">
+                                                {course.code}
+                                              </p>
+                                            </div>
+                                          </button>
+
+                                          <button
+                                            onClick={(event) => {
+                                              event.stopPropagation();
+                                              toggleDownload(course.id);
+                                            }}
+                                            className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${
+                                              isDownloaded
+                                                ? "border-[#DDF7E9] bg-[#E9F9F1] text-[#3ecf62]"
+                                                : "border-[#E5E7EB] bg-white text-zinc-400"
+                                            }`}
+                                            aria-label={
+                                              isDownloaded
+                                                ? "Course already downloaded"
+                                                : "Download course"
+                                            }
+                                          >
+                                            {isDownloaded ? (
+                                              <Check className="h-4 w-4" />
+                                            ) : (
+                                              <Download className="h-4 w-4" />
+                                            )}
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+
+                                    {departmentCourses.length === 0 && (
+                                      <p className="px-2 py-4 text-sm text-zinc-400">
+                                        No courses available in this department yet.
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
 
       <BottomNav />
     </div>
-  );
-}
-
-interface CourseCardProps {
-  course: {
-    id: string;
-    code: string;
-    title: string;
-    department: string;
-    level: string;
-    years: string[];
-  };
-  isDownloaded: boolean;
-  onDownload: () => void;
-  onClick: () => void;
-}
-
-function CourseCard({
-  course,
-  isDownloaded,
-  onDownload,
-  onClick,
-}: CourseCardProps) {
-  return (
-    <Card className="bg-zinc-900 border-zinc-800 p-4 hover:border-zinc-700 transition-colors">
-      <div className="flex items-start gap-3">
-        <div className="flex-1 cursor-pointer" onClick={onClick}>
-          <div className="flex items-start justify-between mb-2">
-            <div>
-              <h3 className="font-semibold text-white mb-1">{course.code}</h3>
-              <p className="text-zinc-400 text-sm">{course.title}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 mb-3">
-            <Badge
-              variant="secondary"
-              className="bg-zinc-800 text-zinc-300 border-0 text-xs"
-            >
-              {course.level} Level
-            </Badge>
-            <Badge
-              variant="secondary"
-              className="bg-zinc-800 text-zinc-300 border-0 text-xs"
-            >
-              {course.years.length} years
-            </Badge>
-          </div>
-        </div>
-        <Button
-          size="sm"
-          variant={isDownloaded ? "default" : "outline"}
-          className={`shrink-0 ${
-            isDownloaded
-              ? "bg-primary/20 text-primary border-primary/30 hover:bg-primary/30"
-              : "bg-transparent border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-          } rounded-sm`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDownload();
-          }}
-        >
-          {isDownloaded ? (
-            <Check className="w-4 h-4" />
-          ) : (
-            <Download className="w-4 h-4" />
-          )}
-        </Button>
-      </div>
-    </Card>
   );
 }

@@ -86,7 +86,7 @@ export function ForgotPassword() {
           {/* Header */}
           <div className="flex flex-col items-center text-center gap-4 mb-8">
             <div
-              className={`w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 ${
+              className={`w-20 h-20 rounded-sm flex items-center justify-center transition-all duration-300 ${
                 isSuccess
                   ? "bg-primary/20 shadow-lg shadow-primary/20"
                   : "bg-primary/10 shadow-lg shadow-primary/5"
@@ -207,7 +207,7 @@ export function ForgotPassword() {
               >
                 {isLoading ? (
                   <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-sm animate-spin" />
                     Sending reset link...
                   </span>
                 ) : (
