@@ -17,13 +17,13 @@ export function Leaderboard() {
   const { leaderboard, user, isAuthenticated } = useApp();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    } else if (user?.role === "admin") {
-      navigate("/admin");
-    }
-  }, [isAuthenticated, user, navigate]);
+  // useEffect(() => {
+  //   if (!isAuthenticated) {
+  //     navigate("/login");
+  //   } else if (user?.role === "admin") {
+  //     navigate("/admin");
+  //   }
+  // }, [isAuthenticated, user, navigate]);
 
   useEffect(() => {
     if (!isAuthenticated) {

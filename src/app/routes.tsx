@@ -13,8 +13,12 @@ import { Saved } from './screens/Saved';
 import { Profile } from './screens/Profile';
 import { AdminProfile } from './screens/AdminProfile';
 import { Leaderboard } from './screens/Leaderboard';
-import {CompleteProfile} from './screens/CompleteProfile'
+import { CompleteProfile } from './screens/CompleteProfile';
 import { DepartmentCourses } from './screens/DepartmentCourses';
+import { Faculties } from './screens/Faculties';
+import { FacultyDepartments } from './screens/FacultyDepartments';
+import { ExamConfig } from './screens/ExamConfig';
+import { ExamInstructions } from './screens/ExamInstructions';
 
 export const router = createBrowserRouter([
   {
@@ -33,7 +37,7 @@ export const router = createBrowserRouter([
     path: '/signup',
     Component: Signup,
   },
-    {
+  {
     path: '/complete-profile',
     Component: CompleteProfile,
   },
@@ -47,15 +51,27 @@ export const router = createBrowserRouter([
   },
   {
     path: '/library',
-    Component: Library,
+    Component: Faculties,
   },
   {
-  path: '/library/:departmentId',
-  Component: DepartmentCourses,
-},
+    path: '/library/faculty/:facultyId',
+    Component: FacultyDepartments,
+  },
+  {
+    path: '/library/:departmentId',
+    Component: DepartmentCourses,
+  },
   {
     path: '/course/:courseId',
     Component: CourseDetail,
+  },
+  {
+    path: '/course/:courseId/configure',
+    Component: ExamConfig,
+  },
+  {
+    path: '/course/:courseId/instructions',
+    Component: ExamInstructions,
   },
   {
     path: '/cbt/:sessionId',

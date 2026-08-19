@@ -38,13 +38,13 @@ export function Home() {
     useApp();
   const navigate = useNavigate();
 
-    useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    } else if (user?.role === "admin") {
-      navigate("/admin");
-    }
-  }, [isAuthenticated, user, navigate]);
+  //   useEffect(() => {
+  //   if (!isAuthenticated) {
+  //     navigate("/login");
+  //   } else if (user?.role === "admin") {
+  //     navigate("/admin");
+  //   }
+  // }, [isAuthenticated, user, navigate]);
 
   const activeSessions = sessions.filter((s) => !s.endTime);
   const recentCourses = Object.keys(progress)
@@ -89,10 +89,10 @@ export function Home() {
         {/* Stats Cards — horizontal scroll contained to this section only */}
         <div className="mb-6 p-4">
           <div
-            className="flex gap-3 overflow-x-auto px-5 pb-1 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+            className="flex gap-3 overflow-x-auto px-5 pb-1  snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
             style={{ scrollbarWidth: "none" }}
           >
-            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm text-white">
+            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm  border-0 text-white">
               <svg
                 className="absolute -right-5 -top-6 opacity-15"
                 width="90"
@@ -109,7 +109,7 @@ export function Home() {
               <p className="relative text-xl font-bold">{totalAttempts}</p>
             </Card>
 
-            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm text-white">
+            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm border-0 text-white">
               <svg
                 className="absolute -right-5 -top-6 opacity-15"
                 width="90"
@@ -126,7 +126,7 @@ export function Home() {
               <p className="relative text-xl font-bold">{avgScore}%</p>
             </Card>
 
-            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm text-white">
+            <Card className="relative overflow-hidden shrink-0 snap-start min-w-[200px] bg-[#3ecf62] p-4 rounded-sm border-0 text-white">
               <svg
                 className="absolute -right-5 -top-6 opacity-15"
                 width="90"

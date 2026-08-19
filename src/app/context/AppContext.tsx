@@ -154,7 +154,8 @@ interface AppContextType {
   updateCBTSession: (sessionId: string, updates: Partial<CBTSession>) => void;
   completeCBTSession: (sessionId: string, score: number) => void;
   toggleBookmark: (questionId: string) => void;
-  toggleDownload: (courseId: string) => void;
+  toggleDownload: (courseId: string) => Promise<void>;
+  getOfflineQuestions: (courseId: string) => StoredQuestion[];
 
   uploadedMaterials: UploadedMaterial[];
   uploadMaterial: (courseId: string, year: string, file: File) => Promise<void>;
@@ -557,12 +558,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     localStorage.setItem("absu_saved", JSON.stringify(updated));
   };
 
-  const toggleDownload = (courseId: string) => {
-    const updated = downloadedCourses.includes(courseId)
+  const toggleDownload = async (courseId: string) => {
+    const isDownloaded = downloadedCourses.includes(courseId);
+    const updated = isDownloaded
       ? downloadedCourses.filter((id) => id !== courseId)
       : [...downloadedCourses, courseId];
     setDownloadedCourses(updated);
     localStorage.setItem("absu_downloaded", JSON.stringify(updated));
+
+    if (isDownloaded) {
+      // Removing from offline storage
+      localStorage.removeItem(`absu_offline_questions_${courseId}`);
+      return;
+    }
+
+    // Downloading: pull every year's questions for this course and cache them
+    try {
+      const questions = await fetchQuestionsForCourseFromFirestore(courseId);
+      localStorage.setItem(
+        `absu_offline_questions_${courseId}`,
+        JSON.stringify(questions),
+      );
+    } catch (error) {
+      console.error(`Failed to cache questions for course ${courseId}:`, error);
+      // Roll back the "downloaded" flag since the cache actually failed
+      setDownloadedCourses((prev) => prev.filter((id) => id !== courseId));
+      localStorage.setItem(
+        "absu_downloaded",
+        JSON.stringify(downloadedCourses.filter((id) => id !== courseId)),
+      );
+      throw error;
+    }
+  };
+
+  const getOfflineQuestions = (courseId: string): StoredQuestion[] => {
+    const raw = localStorage.getItem(`absu_offline_questions_${courseId}`);
+    return raw ? JSON.parse(raw) : [];
   };
 
   const saveQuestionSet = async (
@@ -921,6 +952,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     addCourse,
     updateCourse,
     deleteCourse,
+    getOfflineQuestions,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

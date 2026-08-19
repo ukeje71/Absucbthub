@@ -14,7 +14,6 @@ export function CourseDetail() {
     progress,
     downloadedCourses,
     toggleDownload,
-    createCBTSession,
     isAuthenticated,
     user,
     departments,
@@ -37,12 +36,6 @@ export function CourseDetail() {
       navigate("/admin");
     }
   }, [isAuthenticated, user, navigate]);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    }
-  }, [isAuthenticated, navigate]);
 
   const course = courses.find((c) => c.id === courseId);
   const courseProgress = courseId ? progress[courseId] : undefined;
@@ -89,25 +82,29 @@ export function CourseDetail() {
 
   if (!course) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <p className="text-zinc-400">Course not found</p>
       </div>
     );
   }
 
+  // Instead of creating the session right away, route through the
+  // config + instructions steps first; those pass year/duration/etc.
+  // forward and create the session on "Start Exam".
   const handleStartCBT = (year: string) => {
-    const sessionId = createCBTSession(course.id, year);
-    navigate(`/cbt/${sessionId}`);
+    navigate(`/course/${course.id}/configure`, {
+      state: { year, sessionYears },
+    });
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-12">
+    <div className="min-h-screen bg-white pb-12">
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
-        <div className="sticky top-0 bg-zinc-950 border-b border-zinc-800 p-4 z-10">
+        <div className="sticky top-0 bg-white border-b border-[#EEF0F2] p-4 z-10">
           <button
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 text-zinc-400 hover:text-white mb-4"
+            className="flex items-center gap-2 text-[#3ecf62] font-semibold mb-4"
           >
             <ArrowLeft className="w-5 h-5" />
             Back
@@ -118,15 +115,15 @@ export function CourseDetail() {
         <div className="p-6">
           <div className="flex items-start justify-between mb-4">
             <div className="flex-1">
-              <h1 className="text-2xl font-bold text-white mb-2">
+              <h1 className="text-2xl font-bold text-[#1B4D5C] mb-2">
                 {course.code}
               </h1>
-              <p className="text-zinc-400 mb-3">{course.title}</p>
+              <p className="text-zinc-500 mb-3">{course.title}</p>
               <div className="flex items-center gap-2">
-                <Badge className="bg-primary/20 text-primary border-0">
+                <Badge className="bg-[#E9F9F1] text-[#3ecf62] border-0">
                   {course.level} Level
                 </Badge>
-                <Badge className="bg-secondary/20 text-secondary border-0">
+                <Badge className="bg-[#F5F6F7] text-[#1B4D5C] border-0">
                   {departmentName}
                 </Badge>
               </div>
@@ -134,10 +131,10 @@ export function CourseDetail() {
             <Button
               size="sm"
               variant={isDownloaded ? "default" : "outline"}
-              className={`shrink-0 ${
+              className={`shrink-0 rounded-full ${
                 isDownloaded
-                  ? "bg-primary text-white hover:bg-primary/90"
-                  : "border-zinc-700 text-zinc-400 hover:bg-zinc-800"
+                  ? "bg-[#3ecf62] text-white hover:bg-[#33bb7d]"
+                  : "border-[#E5E7EB] text-zinc-500 hover:bg-[#F5F6F7]"
               }`}
               onClick={() => toggleDownload(course.id)}
             >
@@ -157,22 +154,22 @@ export function CourseDetail() {
 
           {/* Stats */}
           {courseProgress && (
-            <Card className="bg-gradient-to-r from-primary/15 to-primary/5 border-primary/20 p-4 mb-6">
+            <Card className="bg-[#F5FBF8] border-[#DDF7E9] p-4 mb-6 rounded-2xl">
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div>
-                  <p className="text-2xl font-bold text-white">
+                  <p className="text-2xl font-bold text-[#1B4D5C]">
                     {courseProgress.attemptCount}
                   </p>
                   <p className="text-xs text-zinc-400">Attempts</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-primary">
+                  <p className="text-2xl font-bold text-[#3ecf62]">
                     {courseProgress.bestScore}%
                   </p>
                   <p className="text-xs text-zinc-400">Best Score</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-white">
+                  <p className="text-2xl font-bold text-[#1B4D5C]">
                     {courseProgress.lastAttempt
                       ? new Date(courseProgress.lastAttempt).toLocaleDateString(
                           "en-US",
@@ -187,7 +184,7 @@ export function CourseDetail() {
           )}
 
           {/* Available Years */}
-          <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
+          <h2 className="text-sm font-bold text-[#1B4D5C] mb-3 uppercase tracking-wide">
             Available Sessions
           </h2>
           <div className="space-y-3">
@@ -196,10 +193,10 @@ export function CourseDetail() {
                 {[...Array(3)].map((_, index) => (
                   <div
                     key={index}
-                    className="bg-zinc-900 border-zinc-800 p-4 rounded-sm animate-pulse"
+                    className="bg-[#F5F6F7] p-4 rounded-2xl animate-pulse"
                   >
-                    <div className="h-4 bg-zinc-800 rounded mb-2" />
-                    <div className="h-3 bg-zinc-800 rounded w-3/4" />
+                    <div className="h-4 bg-[#EEF0F2] rounded mb-2" />
+                    <div className="h-3 bg-[#EEF0F2] rounded w-3/4" />
                   </div>
                 ))}
               </div>
@@ -207,25 +204,25 @@ export function CourseDetail() {
               sessionYears.map((session) => (
                 <Card
                   key={session.year}
-                  className="bg-zinc-900 border-zinc-800 p-4 hover:border-zinc-700 transition-colors"
+                  className="border border-[#EEF0F2] p-4 rounded-2xl hover:border-[#3ecf62] transition-colors"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-sm bg-primary/10 flex items-center justify-center">
-                        <FileText className="w-6 h-6 text-primary" />
+                      <div className="w-12 h-12 rounded-sm bg-[#E9F9F1] flex items-center justify-center">
+                        <FileText className="w-6 h-6 text-[#3ecf62]" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-white">
+                        <h3 className="font-bold text-[#1B4D5C]">
                           {session.year} Session
                         </h3>
                         <p className="text-zinc-400 text-sm">
-                          {session.questionCount} Questions • 30 Minutes
+                          {session.questionCount} Questions
                         </p>
                       </div>
                     </div>
                     <Button
                       onClick={() => handleStartCBT(session.year)}
-                      className="bg-primary hover:bg-primary/90 text-white rounded-sm"
+                      className="bg-[#3ecf62] hover:bg-[#33bb7d] text-white rounded-full"
                     >
                       <Play className="w-4 h-4 mr-2" />
                       Start
@@ -242,31 +239,31 @@ export function CourseDetail() {
 
           {/* PDF Preview Cards */}
           <div className="mt-6">
-            <h2 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
+            <h2 className="text-sm font-bold text-[#1B4D5C] mb-3 uppercase tracking-wide">
               PDF Documents
             </h2>
             <div className="space-y-3">
               {course.years.slice(0, 2).map((year) => (
                 <Card
                   key={`pdf-${year}`}
-                  className="bg-zinc-900 border-zinc-800 p-4"
+                  className="border border-[#EEF0F2] p-4 rounded-2xl"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-sm bg-primary/10 flex items-center justify-center">
-                        <FileText className="w-5 h-5 text-primary" />
+                      <div className="w-10 h-10 rounded-sm bg-[#E9F9F1] flex items-center justify-center">
+                        <FileText className="w-5 h-5 text-[#3ecf62]" />
                       </div>
                       <div>
-                        <h3 className="font-medium text-white text-sm">
+                        <h3 className="font-medium text-[#1B4D5C] text-sm">
                           {course.code} {year}.pdf
                         </h3>
-                        <p className="text-zinc-500 text-xs">2.4 MB</p>
+                        <p className="text-zinc-400 text-xs">2.4 MB</p>
                       </div>
                     </div>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-secondary hover:text-secondary/80 hover:bg-secondary/10"
+                      className="text-[#3ecf62] hover:bg-[#E9F9F1]"
                     >
                       <Download className="w-4 h-4" />
                     </Button>

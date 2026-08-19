@@ -24,11 +24,11 @@ export function Profile() {
   const { user, logout, progress, sessions, isAuthenticated } = useApp();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    }
-  }, [isAuthenticated, navigate]);
+  // useEffect(() => {
+  //   if (!isAuthenticated) {
+  //     navigate("/login");
+  //   }
+  // }, [isAuthenticated, navigate]);
 
   const totalTests = sessions.filter((s) => s.endTime).length;
   const avgScore =
