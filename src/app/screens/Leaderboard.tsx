@@ -1,263 +1,190 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
-import {
-  Trophy,
-  Medal,
-  Crown,
-  TrendingUp,
-  Target,
-  ChevronLeft,
-} from "lucide-react";
-import { Card } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
+import { ArrowLeft, Crown, Medal, Trophy } from "lucide-react";
+
+type Period = "today" | "week" | "month";
+
+const TABS: { id: Period; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+];
+
+function ordinal(n: number) {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}
 
 export function Leaderboard() {
   const { leaderboard, user, isAuthenticated } = useApp();
   const navigate = useNavigate();
-
-  // useEffect(() => {
-  //   if (!isAuthenticated) {
-  //     navigate("/login");
-  //   } else if (user?.role === "admin") {
-  //     navigate("/admin");
-  //   }
-  // }, [isAuthenticated, user, navigate]);
+  const [period, setPeriod] = useState<Period>("today");
 
   useEffect(() => {
     if (!isAuthenticated) {
       navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, user, navigate]);
 
-  const getRankIcon = (rank: number) => {
-    if (rank === 1) return <Crown />;
-    if (rank === 2) return <Medal />;
-    if (rank === 3) return <Medal />;
-    return <span className="text-zinc-500 font-bold text-sm">#{rank}</span>;
-  };
+  // NOTE: LeaderboardEntry has no date field today, so "This week" / "This
+  // month" can't genuinely differ from "Today" yet — all three tabs read
+  // the same `leaderboard` array for now. Once entries carry period-scoped
+  // scores (e.g. computed server-side from session timestamps), swap this
+  // for real filtering per `period`.
+  const rows = useMemo(() => leaderboard, [leaderboard, period]);
 
-  const getRankBadgeColor = (rank: number) => {
-    if (rank === 1)
-      return "bg-gradient-to-r from-primary/80 to-primary text-white border-0";
-    if (rank === 2)
-      return "bg-gradient-to-r from-gray-400 to-gray-500 text-white border-0";
-    if (rank === 3)
-      return "bg-gradient-to-r from-secondary/70 to-secondary text-white border-0";
-    return "bg-zinc-800 border-zinc-700 text-zinc-300";
-  };
-
-  const topThree = leaderboard.slice(0, 3);
-  const others = leaderboard.slice(3);
-  const currentUserEntry = leaderboard.find(
-    (entry) => entry.userId === user?.id,
-  );
+  const activeIndex = TABS.findIndex((t) => t.id === period);
+  const currentUserEntry = leaderboard.find((e) => e.userId === user?.id);
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24">
+    <div className="min-h-screen bg-white pb-24">
+      <style>{`
+        @keyframes rowIn {
+          from { opacity: 0; transform: translateY(6px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes crownPulse {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.12); }
+        }
+        .row-in { animation: rowIn 0.35s ease-out both; }
+        .crown-pulse { animation: crownPulse 1.8s ease-in-out infinite; }
+      `}</style>
+
       <div className="max-w-screen-sm mx-auto">
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/50">
-          <div className="flex items-center gap-3 p-4">
-            <button
-              onClick={() => navigate("/home")}
-              className="w-10 h-10 rounded-sm bg-zinc-900 flex items-center justify-center hover:bg-zinc-800 transition-colors"
-            >
-              <ChevronLeft className="w-5 h-5 text-white" />
-            </button>
-            <div className="flex-1">
-              <h1 className="text-xl font-bold text-white">Leaderboard</h1>
-              <p className="text-sm text-zinc-400">Top performers this month</p>
-            </div>
-            <Trophy className="w-6 h-6 text-primary" />
-          </div>
+        <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+          <button
+            onClick={() => navigate("/home")}
+            className="w-10 h-10 rounded-full bg-[#E9F9F1] flex items-center justify-center"
+            aria-label="Go back"
+          >
+            <ArrowLeft className="w-5 h-5 text-[#3ecf62]" />
+          </button>
+          <h1 className="text-xl font-bold text-[#1B4D5C]">Leaderboard</h1>
         </div>
 
-        <div className="p-6">
-          {/* Current User Stats */}
-          {currentUserEntry && (
-            <Card className="bg-gradient-to-br from-primary/15 to-primary/5 border-primary/20 p-5 mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-primary to-primary flex items-center justify-center">
-                    <Trophy className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-primary font-medium uppercase tracking-wide">
-                      Your Rank
-                    </p>
-                    <p className="text-2xl font-bold text-white">
-                      #{currentUserEntry.rank}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-zinc-400 mb-1">Average Score</p>
-                  <p className="text-2xl font-bold text-primary">
-                    {currentUserEntry.averageScore}%
-                  </p>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-primary/20">
-                <div className="text-center">
-                  <p className="text-xs text-zinc-400 mb-1">Total Tests</p>
-                  <p className="text-lg font-bold text-white">
-                    {currentUserEntry.totalTests}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className="text-xs text-zinc-400 mb-1">Total Score</p>
-                  <p className="text-lg font-bold text-white">
-                    {currentUserEntry.totalScore}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          )}
+        {/* Tabs */}
+        <div className="relative bg-[#F5F6F7] px-5">
+          <div className="grid grid-cols-3">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setPeriod(tab.id)}
+                className={`py-3 text-sm font-semibold transition-colors ${
+                  period === tab.id ? "text-[#3ecf62]" : "text-zinc-400"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div
+            className="absolute bottom-0 h-[3px] bg-[#3ecf62] rounded-full transition-transform duration-300 ease-out"
+            style={{
+              width: `${100 / TABS.length}%`,
+              transform: `translateX(${activeIndex * 100}%)`,
+            }}
+          />
+        </div>
 
-          {/* Top 3 Podium */}
-          {topThree.length > 0 && (
-            <div className="mb-6">
-              <h3 className="text-sm font-semibold text-zinc-400 mb-4 uppercase tracking-wide flex items-center gap-2">
-                <Crown className="w-4 h-4 text-primary" />
-                Top Performers
-              </h3>
-              <div className="flex items-end justify-center gap-2 mb-4">
-                {/* 2nd Place */}
-                {topThree[1] && (
-                  <Card className="flex-1 bg-gradient-to-br from-gray-500/10 to-gray-600/5 border-gray-500/20 p-4 text-center">
-                    <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
-                      <span className="text-white font-bold text-lg">2</span>
-                    </div>
-                    <p className="font-semibold text-white text-sm mb-1 truncate">
-                      {topThree[1].userName}
-                    </p>
-                    <p className="text-xs text-zinc-400 mb-2 truncate">
-                      {topThree[1].department}
-                    </p>
-                    <Badge className="bg-gray-400 text-white border-0 text-xs">
-                      {topThree[1].averageScore}%
-                    </Badge>
-                  </Card>
-                )}
-
-                {/* 1st Place */}
-                {topThree[0] && (
-                  <Card className="flex-1 bg-gradient-to-br from-primary/15 to-primary/5 border-primary/20 p-4 text-center -mb-4">
-                    <Crown className="w-6 h-6 text-primary mx-auto mb-2" />
-                    <div className="w-14 h-14 rounded-sm bg-gradient-to-br from-primary to-primary flex items-center justify-center mx-auto mb-2">
-                      <span className="text-white font-bold text-xl">1</span>
-                    </div>
-                    <p className="font-bold text-white mb-1 truncate">
-                      {topThree[0].userName}
-                    </p>
-                    <p className="text-xs text-zinc-400 mb-2 truncate">
-                      {topThree[0].department}
-                    </p>
-                    <Badge className="bg-primary text-white border-0">
-                      {topThree[0].averageScore}%
-                    </Badge>
-                  </Card>
-                )}
-
-                {/* 3rd Place */}
-                {topThree[2] && (
-                  <Card className="flex-1 bg-gradient-to-br from-gray-500/10 to-gray-600/5 border-gray-500/20 p-4 text-center">
-                    <div className="w-12 h-12 rounded-sm bg-gradient-to-br from-gray-400 to-gray-500 flex items-center justify-center mx-auto mb-2">
-                      <span className="text-white font-bold text-lg">3</span>
-                    </div>
-                    <p className="font-semibold text-white text-sm mb-1 truncate">
-                      {topThree[2].userName}
-                    </p>
-                    <p className="text-xs text-zinc-400 mb-2 truncate">
-                      {topThree[2].department}
-                    </p>
-                    <Badge className="bg-gray-400 text-white border-0 text-xs">
-                      {topThree[2].averageScore}%
-                    </Badge>
-                  </Card>
-                )}
+        {/* Your rank, if present */}
+        {currentUserEntry && (
+          <div className="mx-5 mt-4 flex items-center justify-between bg-[#F5FBF8] border border-[#DDF7E9] rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-3">
+              <Trophy className="w-5 h-5 text-[#3ecf62]" />
+              <div>
+                <p className="text-xs text-zinc-400">Your position</p>
+                <p className="font-bold text-[#1B4D5C]">
+                  {ordinal(currentUserEntry.rank)}
+                </p>
               </div>
             </div>
-          )}
+            <p className="font-bold text-[#3ecf62] text-lg">
+              {currentUserEntry.totalScore}
+            </p>
+          </div>
+        )}
 
-          {/* Rest of Rankings */}
-          {others.length > 0 && (
-            <div>
-              <h3 className="text-sm font-semibold text-zinc-400 mb-3 uppercase tracking-wide">
-                All Rankings
-              </h3>
-              <div className="space-y-4">
-                {others.map((entry) => {
-                  const isCurrentUser = entry.userId === user?.id;
-                  return (
-                    <Card
-                      key={entry.id}
-                      className={`p-4 transition-colors ${
-                        isCurrentUser
-                          ? "bg-gradient-to-r from-primary/15 to-primary/5 border-primary/30"
-                          : "bg-zinc-900 border-zinc-800 hover:border-zinc-700"
+        {leaderboard.length === 0 ? (
+          <div className="text-center py-16 px-5">
+            <div className="w-20 h-20 bg-[#F5F6F7] rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trophy className="w-10 h-10 text-zinc-300" />
+            </div>
+            <h3 className="text-lg font-bold text-[#1B4D5C] mb-2">
+              No rankings yet
+            </h3>
+            <p className="text-zinc-400 text-sm">
+              Complete some tests to appear on the leaderboard!
+            </p>
+          </div>
+        ) : (
+          <div className="px-5 mt-4">
+            {/* Table header */}
+            <div className="grid grid-cols-[70px_1fr_100px] pb-3 border-b border-[#EEF0F2]">
+              <span className="font-bold text-[#1B4D5C] text-sm">Position</span>
+              <span className="font-bold text-[#1B4D5C] text-sm">Fullname</span>
+              <span className="font-bold text-[#1B4D5C] text-sm">
+                Cumulative Score
+              </span>
+            </div>
+
+            {/* Rows */}
+            {rows.map((entry, i) => {
+              const isCurrentUser = entry.userId === user?.id;
+              return (
+                <div
+                  key={`${period}-${entry.id}`}
+                  className={`row-in grid grid-cols-[70px_1fr_100px] items-center py-4 border-b border-[#F5F6F7] transition-colors ${
+                    isCurrentUser ? "bg-[#F5FBF8]" : ""
+                  }`}
+                  style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
+                >
+                  <div className="flex items-center gap-1.5">
+                    {entry.rank === 1 && (
+                      <Crown className="w-4 h-4 text-[#3ecf62] crown-pulse" />
+                    )}
+                    {entry.rank === 2 && (
+                      <Medal className="w-4 h-4 text-zinc-400" />
+                    )}
+                    {entry.rank === 3 && (
+                      <Medal className="w-4 h-4 text-amber-600" />
+                    )}
+                    <span
+                      className={`text-sm ${
+                        entry.rank <= 3
+                          ? "font-bold text-[#1B4D5C]"
+                          : "text-zinc-500"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-sm bg-zinc-800 flex items-center justify-center flex-shrink-0">
-                          {getRankIcon(entry.rank)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h4 className="font-medium text-white truncate">
-                              {entry.userName}
-                            </h4>
-                            {isCurrentUser && (
-                              <Badge className="bg-primary/20 text-primary border-0 text-xs">
-                                You
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-zinc-400">
-                            <span className="truncate">{entry.department}</span>
-                            <span>•</span>
-                            <span>{entry.level} Level</span>
-                          </div>
-                        </div>
-                        <div className="text-right flex-shrink-0">
-                          <div className="flex items-center gap-1 mb-1">
-                            <TrendingUp className="w-3 h-3 text-primary" />
-                            <p className="font-bold text-white">
-                              {entry.averageScore}%
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Target className="w-3 h-3 text-zinc-500" />
-                            <p className="text-xs text-zinc-500">
-                              {entry.totalTests} tests
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                      {ordinal(entry.rank)}
+                    </span>
+                  </div>
 
-          {/* Empty State */}
-          {leaderboard.length === 0 && (
-            <Card className="bg-zinc-900 border-zinc-800 p-12 text-center">
-              <div className="w-20 h-20 bg-zinc-800 rounded-sm flex items-center justify-center mx-auto mb-4">
-                <Trophy className="w-10 h-10 text-zinc-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-white mb-2">
-                No Rankings Yet
-              </h3>
-              <p className="text-zinc-400 text-sm">
-                Complete some tests to appear on the leaderboard!
-              </p>
-            </Card>
-          )}
-        </div>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[#1B4D5C] truncate">
+                      {entry.userName}
+                    </span>
+                    {isCurrentUser && (
+                      <span className="shrink-0 text-[10px] font-bold text-[#3ecf62] bg-[#E9F9F1] px-2 py-0.5 rounded-full">
+                        You
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="font-semibold text-[#1B4D5C]">
+                    {entry.totalScore}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <BottomNav />

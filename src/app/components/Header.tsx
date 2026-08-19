@@ -17,7 +17,7 @@ import { useApp } from "../context/AppContext";
 
 // Adjust these paths to match your actual routes
 const MENU_ITEMS = [
-  { label: "Home", icon: Home, path: "/" },
+  { label: "Home", icon: Home, path: "/home" },
   { label: "Recommended Novels", icon: BookOpen, path: "/novels" },
   { label: "Practice History", icon: RotateCcw, path: "/history" },
   { label: "Performance Analysis", icon: BarChart2, path: "/analysis" },
