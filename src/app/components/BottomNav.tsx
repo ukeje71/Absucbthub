@@ -1,5 +1,5 @@
 import React from "react";
-import { Home, Library, Bookmark, User, Trophy, Shield } from "lucide-react";
+import { Home, Library, Bookmark, User, Trophy, Shield, FileBox } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 
@@ -20,7 +20,7 @@ export function BottomNav() {
     { icon: Library, label: "Library", path: "/library" },
     { icon: Bookmark, label: "Saved", path: "/saved" },
     { icon: Trophy, label: "Ranks", path: "/leaderboard" },
-    { icon: User, label: "Subscription", path: "/Activation" },
+    { icon: FileBox, label: "Activation", path: "/Activation" },
     { icon: User, label: "Profile", path: "/profile" },
   ];
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import {
   ArrowLeft,
   Facebook,
-  Twitter,
+  XIcon,
   MessageCircle,
   Phone,
   Share2,
@@ -12,12 +12,12 @@ import {
 
 // Fill these in when ready — left empty on purpose.
 const CONTACT_LINKS = [
-  { icon: Facebook, label: "Facebook", url: "" },
-  { icon: Twitter, label: "Twitter", url: "" },
-  { icon: MessageCircle, label: "Chat with us on Whatsapp", url: "" },
-  { icon: Phone, label: "Call us on the Phone", url: "" },
-  { icon: Share2, label: "Share Absu CBT Hub with friends", url: "" },
-];
+  { icon: Facebook, label: "Facebook", url: "https://www.facebook.com/profile.php?id=100092532492898" },
+  { icon: XIcon, label: "X", url: "https://x.com/ukeje71" },
+  { icon: MessageCircle, label: "Chat with us on Whatsapp", url: "https://wa.me/2347076354937" },
+  { icon: Phone, label: "Call us on the Phone", url: "07076354937" },
+  { icon: Share2, label: "Share Absu CBT Hub with friends", url: "https://absucbthub.vercel.app" },
+]; 
 
 export function About() {
   const navigate = useNavigate();
