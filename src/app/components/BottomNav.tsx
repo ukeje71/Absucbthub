@@ -20,6 +20,7 @@ export function BottomNav() {
     { icon: Library, label: "Library", path: "/library" },
     { icon: Bookmark, label: "Saved", path: "/saved" },
     { icon: Trophy, label: "Ranks", path: "/leaderboard" },
+    { icon: User, label: "Subscription", path: "/Activation" },
     { icon: User, label: "Profile", path: "/profile" },
   ];
 
