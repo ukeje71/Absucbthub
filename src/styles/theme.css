@@ -3,11 +3,11 @@
 
   /* Global light-first palette matching the app home screen */
   --background: #f5f8f7;
-  --foreground: #1b4d5c;
+  --foreground: #fff;
   --card: #ffffff;
-  --card-foreground: #1b4d5c;
+  --card-foreground: #fff;
   --popover: #ffffff;
-  --popover-foreground: #1b4d5c;
+  --popover-foreground: #fff;
 
   --primary: #3ecf62;
   --primary-foreground: #ffffff;
@@ -17,7 +17,7 @@
   --muted: #edf1f3;
   --muted-foreground: #6a7a80;
   --accent: #dff9ec;
-  --accent-foreground: #1b4d5c;
+  --accent-foreground: #fff;
 
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
@@ -33,7 +33,7 @@
   --ring: #3ecf62;
 
   --chart-1: #3ecf62;
-  --chart-2: #1b4d5c;
+  --chart-2: #fff;
   --chart-3: #8adbb0;
   --chart-4: #7dd3fc;
   --chart-5: #0ea5a4;
@@ -41,11 +41,11 @@
   --radius: 0.625rem;
 
   --sidebar: #f8fafc;
-  --sidebar-foreground: #1b4d5c;
+  --sidebar-foreground: #fff;
   --sidebar-primary: #3ecf62;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #ebf8ef;
-  --sidebar-accent-foreground: #1b4d5c;
+  --sidebar-accent-foreground: #fff;
   --sidebar-border: #e5ecef;
   --sidebar-ring: #3ecf62;
 }

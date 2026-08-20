@@ -19,6 +19,11 @@ import { Faculties } from './screens/Faculties';
 import { FacultyDepartments } from './screens/FacultyDepartments';
 import { ExamConfig } from './screens/ExamConfig';
 import { ExamInstructions } from './screens/ExamInstructions';
+import { MyProfileDetails } from './screens/Myprofiledetails ';
+import { Notifications } from './screens/Notifications';
+import { ChangePassword } from './screens/ChangePassword';
+import { Activation } from './screens/Activation';
+import { About } from './screens/About';
 
 export const router = createBrowserRouter([
   {
@@ -88,6 +93,26 @@ export const router = createBrowserRouter([
   {
     path: '/profile',
     Component: Profile,
+  },
+  {
+    path: '/profile/details',
+    Component: MyProfileDetails,
+  },
+  {
+    path: '/notifications',
+    Component: Notifications,
+  },
+  {
+    path: '/profile/change-password',
+    Component: ChangePassword,
+  },
+  {
+    path: '/activation',
+    Component: Activation,
+  },
+  {
+    path: '/about',
+    Component: About,
   },
   {
     path: '/admin',

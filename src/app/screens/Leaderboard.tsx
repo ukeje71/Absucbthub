@@ -166,15 +166,20 @@ export function Leaderboard() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[#1B4D5C] truncate">
-                      {entry.userName}
-                    </span>
-                    {isCurrentUser && (
-                      <span className="shrink-0 text-[10px] font-bold text-[#3ecf62] bg-[#E9F9F1] px-2 py-0.5 rounded-full">
-                        You
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[#1B4D5C] truncate">
+                        {entry.userName}
                       </span>
-                    )}
+                      {isCurrentUser && (
+                        <span className="shrink-0 text-[10px] font-bold text-[#3ecf62] bg-[#E9F9F1] px-2 py-0.5 rounded-full">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-400 truncate">
+                      {entry.department} • {entry.level} Level
+                    </p>
                   </div>
 
                   <span className="font-semibold text-[#1B4D5C]">

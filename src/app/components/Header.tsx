@@ -62,10 +62,10 @@ export function Header() {
           />
         </button>
 
-        <button className="flex items-center gap-2 text-zinc-400 text-sm">
+        <button className="flex items-center gap-2 text-[#1B4D5C] text-sm font-bold">
           <span className="text-sm">Chat with us</span>
           <div className="bg-[#3ecf62] p-1 rounded-full">
-            <PhoneIcon className="w-4 h-4 text-white fill-white" />
+            <PhoneIcon className="w-4 h-4 text-white fill-white border-0" />
           </div>
         </button>
 

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { Button } from "../components/ui/button";
 
-// Drop your actual Class54 illustration files into assets/images
+// Drop your actual Absu CBT Hub illustration files into assets/images
 // and swap these imports in:
 import ExamIllustration from "../../assets/images/Quizbackgroundbg.png";
 import PracticeIllustration from "../../assets/images/favicon.jpg.png";

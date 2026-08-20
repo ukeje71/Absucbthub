@@ -21,13 +21,13 @@ export function Library() {
   const { facultyId } = useParams<{ facultyId: string }>();
   const [searchQuery, setSearchQuery] = useState("");
 
-  useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    } else if (user?.role === "admin") {
-      navigate("/admin");
-    }
-  }, [isAuthenticated, user, navigate]);
+  // useEffect(() => {
+  //   if (!isAuthenticated) {
+  //     navigate("/login");
+  //   } else if (user?.role === "admin") {
+  //     navigate("/admin");
+  //   }
+  // }, [isAuthenticated, user, navigate]);
 
   const faculty = faculties.find((f) => f.id === facultyId);
 
