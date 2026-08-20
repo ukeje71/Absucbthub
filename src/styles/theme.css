@@ -3,11 +3,11 @@
 
   /* Global light-first palette matching the app home screen */
   --background: #f5f8f7;
-  --foreground: #fff;
+  --foreground:black;
   --card: #ffffff;
-  --card-foreground: #fff;
+  --card-foreground:black;
   --popover: #ffffff;
-  --popover-foreground: #fff;
+  --popover-foreground:black;
 
   --primary: #3ecf62;
   --primary-foreground: #ffffff;
@@ -17,7 +17,7 @@
   --muted: #edf1f3;
   --muted-foreground: #6a7a80;
   --accent: #dff9ec;
-  --accent-foreground: #fff;
+  --accent-foreground:black;
 
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
