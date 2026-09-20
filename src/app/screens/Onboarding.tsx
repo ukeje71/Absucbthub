@@ -5,8 +5,8 @@ import { Button } from "../components/ui/button";
 
 // Drop your actual Absu CBT Hub illustration files into assets/images
 // and swap these imports in:
-import ExamIllustration from "../../assets/images/Quizbackgroundbg.png";
-import PracticeIllustration from "../../assets/images/favicon.jpg.png";
+import ExamIllustration from "../../assets/images/onboarding1.jpg";
+import PracticeIllustration from "../../assets/images/onboarding2.jpg";
 import NotesIllustration from "../../assets/images/favicon.jpg.png";
 
 const slides = [

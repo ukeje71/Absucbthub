@@ -1,4 +1,4 @@
-import React, { Dispatch, SetStateAction } from "react";
+import React, { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   BarChart3,
@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { subscribeToAdminRequests } from "../../lib/adminRequests";
 
 const MENU_ITEMS = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
@@ -22,6 +23,7 @@ const MENU_ITEMS = [
   { label: "Courses", icon: BookOpen, path: "/admin/courses" },
   { label: "Edit Questions", icon: PencilLine, path: "/admin/edit-questions" },
   { label: "Academic Years", icon: BarChart3, path: "/admin/academic-years" },
+  { label: "Admin Requests", icon: User, path: "/admin/requests" },
 ];
 
 export function AdminSidebar({
@@ -34,6 +36,16 @@ export function AdminSidebar({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useApp();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    if (user?.role !== "admin") return;
+    return subscribeToAdminRequests((requests) => {
+      setPendingCount(
+        requests.filter((request) => request.status === "pending").length,
+      );
+    });
+  }, [user?.role]);
 
   const go = (path: string) => {
     setMenuOpen(false);
@@ -45,7 +57,9 @@ export function AdminSidebar({
       <div
         onClick={() => setMenuOpen(false)}
         className={`fixed inset-0 z-40 transition-opacity duration-300 ${
-          menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          menuOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
         }`}
         style={{
           backdropFilter: "blur(10px)",
@@ -82,11 +96,20 @@ export function AdminSidebar({
                 key={path}
                 onClick={() => go(path)}
                 className={`w-full flex items-center gap-4 px-6 py-3.5 transition-colors ${
-                  active ? "bg-[#E9F9F1] text-[#1B4D5C]" : "text-[#1B4D5C] hover:bg-[#F5F6F7]"
+                  active
+                    ? "bg-[#E9F9F1] text-[#1B4D5C]"
+                    : "text-[#1B4D5C] hover:bg-[#F5F6F7]"
                 }`}
               >
                 <Icon className="w-5 h-5 text-[#3ecf62]" />
-                <span className="text-[15px] font-medium">{label}</span>
+                <span className="flex-1 text-left text-[15px] font-medium">
+                  {label}
+                </span>
+                {path === "/admin/requests" && pendingCount > 0 && (
+                  <span className="rounded-full bg-[#3ecf62] px-2 py-0.5 text-xs font-bold text-white">
+                    {pendingCount}
+                  </span>
+                )}
               </button>
             );
           })}

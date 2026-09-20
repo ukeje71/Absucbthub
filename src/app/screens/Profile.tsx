@@ -14,9 +14,17 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import {
+  createAdminRequest,
+  getCurrentUserRequest,
+  AdminRequest,
+} from "../../lib/adminRequests";
 
 export function Profile() {
-  const { user, logout, isAuthenticated } = useApp();
+  const { user, logout, isAuthenticated, departments } = useApp();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -27,6 +35,64 @@ export function Profile() {
 
   const [copied, setCopied] = useState(false);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [requests, setRequests] = useState<AdminRequest[]>([]);
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [reason, setReason] = useState("");
+  const [department, setDepartment] = useState(user?.department || "");
+  const [requestLoading, setRequestLoading] = useState(true);
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    getCurrentUserRequest(user.id)
+      .then(setRequests)
+      .catch(() => toast.error("Unable to check request status"))
+      .finally(() => setRequestLoading(false));
+  }, [user?.id]);
+
+  const pendingRequest = requests.find(
+    (request) => request.status === "pending",
+  );
+  const latestResolvedRequest = requests.find(
+    (request) => request.status !== "pending",
+  );
+
+  const submitRequest = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || reason.trim().length < 10) {
+      toast.error("Please enter at least 10 characters");
+      return;
+    }
+    setSubmittingRequest(true);
+    try {
+      const currentRequests = await getCurrentUserRequest(user.id);
+      if (currentRequests.some((request) => request.status === "pending")) {
+        setRequests(currentRequests);
+        setShowRequestForm(false);
+        toast.info("Your request is under review");
+        return;
+      }
+      const request = {
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        reason: reason.trim(),
+        department: department || null,
+        status: "pending" as const,
+        createdAt: Date.now(),
+        resolvedAt: null,
+      };
+      await createAdminRequest(request);
+      setRequests([{ id: "local", ...request }]);
+      setReason("");
+      setShowRequestForm(false);
+      toast.success("Request submitted");
+    } catch {
+      toast.error("Could not submit your request");
+    } finally {
+      setSubmittingRequest(false);
+    }
+  };
 
   const handleCopyId = async () => {
     if (!user?.id) return;
@@ -128,14 +194,89 @@ export function Profile() {
             delay={120}
             onClick={() => navigate("/profile/change-password")}
           />
+          {!requestLoading && !pendingRequest && !latestResolvedRequest && (
+            <AccountRow
+              icon={Settings}
+              label="Request Upload Access"
+              delay={160}
+              onClick={() => setShowRequestForm(true)}
+            />
+          )}
+
+          {!requestLoading &&
+            (pendingRequest || latestResolvedRequest || showRequestForm) && (
+              <div
+                className="row-in rounded-2xl border border-[#D7E4E8] p-4"
+                style={{ animationDelay: "160ms" }}
+              >
+                {pendingRequest ? (
+                  <p className="font-bold text-[#1B4D5C]">
+                    Your request is under review
+                  </p>
+                ) : latestResolvedRequest && !showRequestForm ? (
+                  <div className="space-y-3">
+                    <p className="font-bold text-[#1B4D5C]">
+                      {latestResolvedRequest.status === "approved"
+                        ? "Your request was approved"
+                        : "Your request was denied"}
+                    </p>
+                    {latestResolvedRequest.status === "denied" && (
+                      <Button
+                        onClick={() => setShowRequestForm(true)}
+                        variant="outline"
+                        className="border-[#3ecf62] text-[#1B4D5C]"
+                      >
+                        Request Upload Access
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <form onSubmit={submitRequest} className="space-y-4">
+                    <div>
+                      <h2 className="font-bold text-[#1B4D5C]">
+                        Request Upload Access
+                      </h2>
+                      <p className="mt-1 text-sm text-zinc-500">
+                        Tell us why you need access.
+                      </p>
+                    </div>
+                    <Input
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      minLength={10}
+                      required
+                      placeholder="Reason for your request"
+                    />
+                    <select
+                      value={department}
+                      onChange={(event) => setDepartment(event.target.value)}
+                      className="h-11 w-full rounded-sm border border-[#D7E4E8] bg-white px-3 text-sm text-[#1B4D5C]"
+                      aria-label="Department"
+                    >
+                      <option value="">Department (optional)</option>
+                      {departments.map((item) => (
+                        <option key={item.id} value={item.name}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="submit"
+                      disabled={submittingRequest || reason.trim().length < 10}
+                      className="bg-[#3ecf62] hover:bg-[#2bbd52]"
+                    >
+                      {submittingRequest ? "Submitting..." : "Submit request"}
+                    </Button>
+                  </form>
+                )}
+              </div>
+            )}
 
           <button
             onClick={handleLogout}
             style={{ animationDelay: "160ms" }}
             className={`row-in w-full flex items-center justify-between px-4 py-4 rounded-2xl border transition-colors ${
-              confirmingLogout
-                ? "border-red-300 bg-red-50"
-                : "border-[#EEF0F2]"
+              confirmingLogout ? "border-red-300 bg-red-50" : "border-[#EEF0F2]"
             }`}
           >
             <div className="flex items-center gap-3">

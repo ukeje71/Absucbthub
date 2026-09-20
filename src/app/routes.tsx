@@ -31,6 +31,7 @@ import { Notifications } from "./screens/Notifications";
 import { ChangePassword } from "./screens/ChangePassword";
 import { Activation } from "./screens/Activation";
 import { About } from "./screens/About";
+import { AdminRequestsPage } from "./screens/AdminRequestsPage";
 
 export const router = createBrowserRouter([
   {
@@ -148,6 +149,10 @@ export const router = createBrowserRouter([
   {
     path: "/admin/academic-years",
     Component: AdminAcademicYearsPage,
+  },
+  {
+    path: "/admin/requests",
+    Component: AdminRequestsPage,
   },
   {
     path: "/leaderboard",

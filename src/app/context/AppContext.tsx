@@ -13,8 +13,9 @@ import {
   User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { get, onValue, ref } from "firebase/database";
 
-import { auth, db } from "../../lib/firebase";
+import { auth, db, realtimeDb } from "../../lib/firebase";
 import {
   saveQuestionSetToFirestore,
   fetchQuestionsForCourse as fetchQuestionsForCourseFromFirestore,
@@ -364,17 +365,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
             if (userDoc.exists()) {
               const profile = userDoc.data();
-              const isAdmin = firebaseUser.email === "ukejeisaac71@gmail.com";
+              const roleSnapshot = await get(
+                ref(realtimeDb, `users/${firebaseUser.uid}/role`),
+              );
+              const role = roleSnapshot.val() === "admin" ? "admin" : "student";
               setUser({
                 id: firebaseUser.uid,
                 name: profile.name || firebaseUser.displayName || "",
                 email: firebaseUser.email || "",
                 department: profile.department || "Computer Science",
                 level: profile.level || "200",
-                role: isAdmin ? "admin" : "student",
+                role,
               });
             } else {
-              const isAdmin = firebaseUser.email === "ukejeisaac71@gmail.com";
+              const roleSnapshot = await get(
+                ref(realtimeDb, `users/${firebaseUser.uid}/role`),
+              );
+              const role = roleSnapshot.val() === "admin" ? "admin" : "student";
               setUser({
                 id: firebaseUser.uid,
                 name:
@@ -384,7 +391,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                 email: firebaseUser.email || "",
                 department: "Computer Science",
                 level: "200",
-                role: isAdmin ? "admin" : "student",
+                role,
               });
             }
           } catch (err) {
@@ -400,6 +407,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return onValue(ref(realtimeDb, `users/${user.id}/role`), (snapshot) => {
+      const role = snapshot.val() === "admin" ? "admin" : "student";
+      setUser((current) => (current ? { ...current, role } : current));
+    });
+  }, [user?.id]);
 
   // Load courses from Firestore
   useEffect(() => {
