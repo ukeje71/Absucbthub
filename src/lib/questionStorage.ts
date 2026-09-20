@@ -135,6 +135,19 @@ export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]
   })) as StoredQuestion[];
 }
 
+export async function updateQuestionInFirestore(
+  questionId: string,
+  updates: Partial<StoredQuestion>,
+): Promise<void> {
+  await updateDoc(doc(db, "questions", questionId), {
+    ...updates,
+    question: updates.question?.trim(),
+    explanation: updates.explanation?.trim(),
+    category: updates.category?.trim(),
+    options: updates.options?.map((opt) => opt.trim()),
+  });
+}
+
 export async function fetchAvailableCourseSessionYearsFromFirestore(
   courseId: string,
 ): Promise<{ year: string; questionCount: number }[]> {

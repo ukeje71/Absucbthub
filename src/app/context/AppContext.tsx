@@ -34,6 +34,7 @@ import {
   addCourseToFirestore,
   updateCourseInFirestore,
   deleteCourseFromFirestore,
+  updateQuestionInFirestore,
   StoredQuestion,
   StoredCourse,
   StoredFaculty,
@@ -185,6 +186,10 @@ interface AppContextType {
     year?: string,
   ) => Promise<StoredQuestion[]>;
   fetchAllQuestions: () => Promise<StoredQuestion[]>;
+  updateQuestion: (
+    questionId: string,
+    updates: Partial<StoredQuestion>,
+  ) => Promise<void>;
 
   // Admin entities
   faculties: Faculty[];
@@ -653,6 +658,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     return await fetchAllQuestionsFromFirestore();
   };
 
+  const updateQuestion = async (
+    questionId: string,
+    updates: Partial<StoredQuestion>,
+  ) => {
+    try {
+      await updateQuestionInFirestore(questionId, updates);
+    } catch (error) {
+      console.error("Error updating question:", error);
+      throw error;
+    }
+  };
+
   // ====================== ADMIN ENTITY FUNCTIONS ======================
 
   // Faculty management
@@ -934,6 +951,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     fetchQuestionSet,
     fetchQuestionsForCourse,
     fetchAllQuestions,
+    updateQuestion,
     leaderboard,
     // Admin entities
     faculties,

@@ -1,125 +1,156 @@
-import { createBrowserRouter } from 'react-router';
-import { Splash } from './screens/Splash';
-import { Onboarding } from './screens/Onboarding';
-import { Login } from './screens/Login';
-import { Signup } from './screens/Signup';
-import { ForgotPassword } from './screens/ForgotPassword';
-import { Home } from './screens/Home';
-import { Library } from './screens/Library';
-import { CourseDetail } from './screens/CourseDetail';
-import { CBTPractice } from './screens/CBTPractice';
-import { Result } from './screens/Result';
-import { Saved } from './screens/Saved';
-import { Profile } from './screens/Profile';
-import { AdminProfile } from './screens/AdminProfile';
-import { Leaderboard } from './screens/Leaderboard';
-import { CompleteProfile } from './screens/CompleteProfile';
-import { DepartmentCourses } from './screens/DepartmentCourses';
-import { Faculties } from './screens/Faculties';
-import { FacultyDepartments } from './screens/FacultyDepartments';
-import { ExamConfig } from './screens/ExamConfig';
-import { ExamInstructions } from './screens/ExamInstructions';
-import { MyProfileDetails } from './screens/Myprofiledetails ';
-import { Notifications } from './screens/Notifications';
-import { ChangePassword } from './screens/ChangePassword';
-import { Activation } from './screens/Activation';
-import { About } from './screens/About';
+import { createBrowserRouter } from "react-router";
+import { Splash } from "./screens/Splash";
+import { Onboarding } from "./screens/Onboarding";
+import { Login } from "./screens/Login";
+import { Signup } from "./screens/Signup";
+import { ForgotPassword } from "./screens/ForgotPassword";
+import { Home } from "./screens/Home";
+import { Library } from "./screens/Library";
+import { CourseDetail } from "./screens/CourseDetail";
+import { CBTPractice } from "./screens/CBTPractice";
+import { Result } from "./screens/Result";
+import { Saved } from "./screens/Saved";
+import { Profile } from "./screens/Profile";
+import { AdminProfile } from "./screens/AdminProfile";
+import { AdminDashboard } from "./screens/AdminDashboard";
+import { AdminUploadQuestionsPage } from "./screens/AdminUploadQuestionsPage";
+import { AdminFacultiesPage } from "./screens/AdminFacultiesPage";
+import { AdminDepartmentsPage } from "./screens/AdminDepartmentsPage";
+import { AdminCoursesPage } from "./screens/AdminCoursesPage";
+import { AdminEditQuestionsPage } from "./screens/AdminEditQuestionsPage";
+import { AdminAcademicYearsPage } from "./screens/AdminAcademicYearsPage";
+import { Leaderboard } from "./screens/Leaderboard";
+import { CompleteProfile } from "./screens/CompleteProfile";
+import { DepartmentCourses } from "./screens/DepartmentCourses";
+import { Faculties } from "./screens/Faculties";
+import { FacultyDepartments } from "./screens/FacultyDepartments";
+import { ExamConfig } from "./screens/ExamConfig";
+import { ExamInstructions } from "./screens/ExamInstructions";
+import { MyProfileDetails } from "./screens/Myprofiledetails ";
+import { Notifications } from "./screens/Notifications";
+import { ChangePassword } from "./screens/ChangePassword";
+import { Activation } from "./screens/Activation";
+import { About } from "./screens/About";
 
 export const router = createBrowserRouter([
   {
-    path: '/',
+    path: "/",
     Component: Splash,
   },
   {
-    path: '/onboarding',
+    path: "/onboarding",
     Component: Onboarding,
   },
   {
-    path: '/login',
+    path: "/login",
     Component: Login,
   },
   {
-    path: '/signup',
+    path: "/signup",
     Component: Signup,
   },
   {
-    path: '/complete-profile',
+    path: "/complete-profile",
     Component: CompleteProfile,
   },
   {
-    path: '/forgot-password',
+    path: "/forgot-password",
     Component: ForgotPassword,
   },
   {
-    path: '/home',
+    path: "/home",
     Component: Home,
   },
   {
-    path: '/library',
+    path: "/library",
     Component: Faculties,
   },
   {
-    path: '/library/faculty/:facultyId',
+    path: "/library/faculty/:facultyId",
     Component: FacultyDepartments,
   },
   {
-    path: '/library/:departmentId',
+    path: "/library/:departmentId",
     Component: DepartmentCourses,
   },
   {
-    path: '/course/:courseId',
+    path: "/course/:courseId",
     Component: CourseDetail,
   },
   {
-    path: '/course/:courseId/configure',
+    path: "/course/:courseId/configure",
     Component: ExamConfig,
   },
   {
-    path: '/course/:courseId/instructions',
+    path: "/course/:courseId/instructions",
     Component: ExamInstructions,
   },
   {
-    path: '/cbt/:sessionId',
+    path: "/cbt/:sessionId",
     Component: CBTPractice,
   },
   {
-    path: '/result/:sessionId',
+    path: "/result/:sessionId",
     Component: Result,
   },
   {
-    path: '/saved',
+    path: "/saved",
     Component: Saved,
   },
   {
-    path: '/profile',
+    path: "/profile",
     Component: Profile,
   },
   {
-    path: '/profile/details',
+    path: "/profile/details",
     Component: MyProfileDetails,
   },
   {
-    path: '/notifications',
+    path: "/notifications",
     Component: Notifications,
   },
   {
-    path: '/profile/change-password',
+    path: "/profile/change-password",
     Component: ChangePassword,
   },
   {
-    path: '/activation',
+    path: "/activation",
     Component: Activation,
   },
   {
-    path: '/about',
+    path: "/about",
     Component: About,
   },
   {
-    path: '/admin',
-    Component: AdminProfile,
+    path: "/admin",
+    Component: AdminDashboard,
   },
   {
-    path: '/leaderboard',
+    path: "/admin/upload-questions",
+    Component: AdminUploadQuestionsPage,
+  },
+  {
+    path: "/admin/faculties",
+    Component: AdminFacultiesPage,
+  },
+  {
+    path: "/admin/departments",
+    Component: AdminDepartmentsPage,
+  },
+  {
+    path: "/admin/courses",
+    Component: AdminCoursesPage,
+  },
+  {
+    path: "/admin/edit-questions",
+    Component: AdminEditQuestionsPage,
+  },
+  {
+    path: "/admin/academic-years",
+    Component: AdminAcademicYearsPage,
+  },
+  {
+    path: "/leaderboard",
     Component: Leaderboard,
   },
 ]);
