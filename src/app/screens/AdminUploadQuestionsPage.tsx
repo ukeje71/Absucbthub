@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  AlertTriangle,
   BookOpen,
   CheckCircle,
   FileText,
@@ -8,6 +9,8 @@ import {
   Plus,
   Settings,
   Trash2,
+  UploadCloud,
+  Wand2,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
@@ -22,8 +25,25 @@ import {
 } from "../components/ui/select";
 import { toast } from "sonner";
 import { useApp } from "../context/AppContext";
-import { generateAnswerForQuestion } from "../../lib/ai";
+import {
+  answerQuestionsFromExtraction,
+  extractQuestionsFromDocument,
+  generateAnswerForQuestion,
+  type ExtractedQuestion,
+  type QuestionOptionKey,
+} from "../../lib/ai";
 import { AdminPageShell } from "../components/AdminPageShell";
+
+type AiReviewQuestion = {
+  id: string;
+  questionNumber: number;
+  questionText: string;
+  options: Record<QuestionOptionKey, string | null>;
+  flagged?: "duplicate" | "possible missing questions" | "verify formatting";
+  correctAnswer?: QuestionOptionKey;
+  explanation?: string;
+  confidence?: "high" | "low";
+};
 
 export function AdminUploadQuestionsPage() {
   const { courses, faculties, departments, academicYears, saveQuestionSet } =
@@ -38,6 +58,11 @@ export function AdminUploadQuestionsPage() {
   );
   const [isGeneratingAnswers, setIsGeneratingAnswers] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isProcessingDocument, setIsProcessingDocument] = useState(false);
+  const [isProcessingAiAnswers, setIsProcessingAiAnswers] = useState(false);
+  const [aiReviewQuestions, setAiReviewQuestions] = useState<AiReviewQuestion[]>([]);
+  const [uploadedAiFileName, setUploadedAiFileName] = useState("");
+  const [processingStatus, setProcessingStatus] = useState("");
   const [questions, setQuestions] = useState<
     {
       id: string;
@@ -50,6 +75,185 @@ export function AdminUploadQuestionsPage() {
       examFormat: "objective" | "theory";
     }[]
   >([]);
+
+  const normalizeAiQuestion = (question: ExtractedQuestion): AiReviewQuestion => ({
+    id: crypto.randomUUID(),
+    questionNumber: question.questionNumber,
+    questionText: question.questionText,
+    options: {
+      A: question.options?.A ?? null,
+      B: question.options?.B ?? null,
+      C: question.options?.C ?? null,
+      D: question.options?.D ?? null,
+      E: question.options?.E ?? null,
+    },
+    flagged: question.flagged,
+  });
+
+  const mapAiQuestionToManual = (question: AiReviewQuestion) => ({
+    id: question.id,
+    number: question.questionNumber,
+    text: question.questionText,
+    options: ["A", "B", "C", "D", "E"].map(
+      (letter) => question.options[letter as QuestionOptionKey] ?? "",
+    ),
+    correctAnswer:
+      question.correctAnswer && question.correctAnswer in question.options
+        ? ["A", "B", "C", "D", "E"].indexOf(question.correctAnswer)
+        : 0,
+    explanation: question.explanation || "",
+    category: "AI reviewed",
+    examFormat: "objective" as const,
+  });
+
+  const handleAiFileUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadedAiFileName(file.name);
+    setProcessingStatus(`Processing ${file.name}...`);
+    setIsProcessingDocument(true);
+
+    try {
+      const extractedQuestions = await extractQuestionsFromDocument(file);
+      const mappedQuestions = extractedQuestions.map(normalizeAiQuestion);
+      setAiReviewQuestions(mappedQuestions);
+      toast.success(
+        `${mappedQuestions.length} questions extracted. Review and confirm before saving.`,
+      );
+    } catch (error) {
+      console.error("Document extraction error:", error);
+      toast.error(
+        "AI extraction failed. Make sure the backend proxy is running and reachable.",
+      );
+      setAiReviewQuestions([]);
+      setUploadedAiFileName("");
+    } finally {
+      setIsProcessingDocument(false);
+      setProcessingStatus("");
+      event.target.value = "";
+    }
+  };
+
+  const generateAnswersForReviewedQuestions = async () => {
+    if (aiReviewQuestions.length === 0) {
+      toast.error("No extracted questions to answer");
+      return;
+    }
+
+    setIsProcessingAiAnswers(true);
+    setProcessingStatus("Generating answers for the extracted batch...");
+
+    try {
+      const extractedPayload = aiReviewQuestions.map((question) => ({
+        questionNumber: question.questionNumber,
+        questionText: question.questionText,
+        options: question.options,
+      }));
+
+      const aiAnswers = await answerQuestionsFromExtraction(extractedPayload);
+
+      const updatedQuestions = aiReviewQuestions.map((question) => {
+        const match = aiAnswers.find(
+          (answer) => answer.questionNumber === question.questionNumber,
+        );
+
+        return {
+          ...question,
+          correctAnswer: match?.correctAnswer || question.correctAnswer,
+          explanation: match?.explanation || question.explanation || "",
+          confidence: match?.confidence || question.confidence || "low",
+        };
+      });
+
+      setAiReviewQuestions(updatedQuestions);
+      toast.success("AI answers generated. Review and edit before saving.");
+    } catch (error) {
+      console.error("Answer generation error:", error);
+      toast.error("AI answering failed. Check the backend proxy connection.");
+    } finally {
+      setIsProcessingAiAnswers(false);
+      setProcessingStatus("");
+    }
+  };
+
+  const saveReviewedAiQuestions = async () => {
+    if (aiReviewQuestions.length === 0) {
+      toast.error("No AI-reviewed questions to save");
+      return;
+    }
+
+    if (!selectedCourse || !selectedYear) {
+      toast.error("Please select a course and academic year");
+      return;
+    }
+
+    if (!selectedFacultyId || !selectedDepartmentId) {
+      toast.error("Please select faculty and department");
+      return;
+    }
+
+    const payload = aiReviewQuestions
+      .map((question) => {
+        const validOptions = ["A", "B", "C", "D", "E"]
+          .map((letter) => question.options[letter as QuestionOptionKey] ?? "")
+          .filter((option) => option.trim().length > 0);
+
+        if (!question.questionText.trim() || validOptions.length < 2) {
+          return null;
+        }
+
+        const answerIndex = question.correctAnswer
+          ? ["A", "B", "C", "D", "E"].indexOf(question.correctAnswer)
+          : 0;
+
+        return {
+          questionNumber: question.questionNumber,
+          question: question.questionText,
+          options: ["A", "B", "C", "D", "E"].map(
+            (letter) => question.options[letter as QuestionOptionKey] ?? "",
+          ),
+          correctAnswer: answerIndex,
+          explanation: question.explanation || "",
+          category: "AI reviewed",
+          examFormat: "objective" as const,
+          faculty: selectedFacultyId,
+          department: selectedDepartmentId,
+        };
+      })
+      .filter(
+        (
+          question,
+        ): question is {
+          questionNumber: number;
+          question: string;
+          options: string[];
+          correctAnswer: number;
+          explanation: string;
+          category: string;
+          examFormat: "objective";
+          faculty: string;
+          department: string;
+        } => question !== null,
+      );
+
+    if (payload.length === 0) {
+      toast.error("At least one valid question is required before saving.");
+      return;
+    }
+
+    try {
+      await saveQuestionSet(selectedCourse, selectedYear, payload);
+      toast.success(`${payload.length} AI-reviewed questions saved successfully!`);
+      setAiReviewQuestions([]);
+      setUploadedAiFileName("");
+    } catch (error) {
+      console.error("AI review save error:", error);
+      toast.error("Failed to save AI-reviewed questions");
+    }
+  };
 
   const updateQuestion = (
     id: string,
@@ -298,6 +502,237 @@ export function AdminUploadQuestionsPage() {
               </Select>
             </div>
           </div>
+        </Card>
+
+        <Card className="border border-[#E7E9EC] bg-white p-5 shadow-sm">
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-xl font-semibold text-[#1B4D5C]">
+                AI-assisted document upload
+              </h3>
+              <p className="text-sm text-zinc-500">
+                Upload a PDF or image for extraction, then review AI suggestions before saving.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex cursor-pointer items-center justify-center rounded-md border border-[#D7E4E8] bg-white px-4 py-2 text-sm font-medium text-[#1B4D5C] transition hover:bg-[#F4FBF6]">
+                <UploadCloud className="mr-2 h-4 w-4" />
+                {isProcessingDocument ? "Processing..." : "Upload File"}
+                <input
+                  type="file"
+                  accept="application/pdf,image/*"
+                  className="hidden"
+                  onChange={handleAiFileUpload}
+                />
+              </label>
+            </div>
+          </div>
+
+          {processingStatus && (
+            <div className="mb-4 flex items-center gap-2 rounded-sm border border-[#D7E4E8] bg-[#F7FBF8] px-3 py-2 text-sm text-[#1B4D5C]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#3ecf62]" />
+              {processingStatus}
+            </div>
+          )}
+
+          {uploadedAiFileName && (
+            <div className="mb-6 rounded-sm border border-[#D7E4E8] bg-[#F9FAFB] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#1B4D5C]">
+                    Source file
+                  </p>
+                  <p className="text-sm text-zinc-500">{uploadedAiFileName}</p>
+                </div>
+                <Button
+                  onClick={generateAnswersForReviewedQuestions}
+                  variant="outline"
+                  className="border-[#D7E4E8] text-[#1B4D5C] hover:bg-[#F4FBF6]"
+                  disabled={isProcessingAiAnswers || aiReviewQuestions.length === 0}
+                >
+                  {isProcessingAiAnswers ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Answering...
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="mr-2 h-4 w-4" />
+                      Generate Answers
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {aiReviewQuestions.length > 0 && (
+            <div className="mb-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h4 className="text-lg font-semibold text-[#1B4D5C]">
+                  AI review queue ({aiReviewQuestions.length})
+                </h4>
+                <Button
+                  onClick={saveReviewedAiQuestions}
+                  className="bg-[#3ecf62] hover:bg-[#2bbd52]"
+                  disabled={isProcessingAiAnswers || isProcessingDocument}
+                >
+                  Save reviewed questions
+                </Button>
+              </div>
+
+              {aiReviewQuestions.map((question) => (
+                <div
+                  key={question.id}
+                  className={`rounded-sm border p-4 ${
+                    question.flagged || question.confidence === "low"
+                      ? "border-amber-300 bg-amber-50"
+                      : "border-[#E7E9EC] bg-[#F9FAFB]"
+                  }`}
+                >
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-[#1B4D5C]">
+                      Q{question.questionNumber}
+                    </span>
+                    {question.flagged && (
+                      <span className="rounded-sm bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">
+                        {question.flagged}
+                      </span>
+                    )}
+                    {question.confidence === "low" && (
+                      <span className="rounded-sm bg-red-100 px-2 py-1 text-xs font-medium text-red-700">
+                        Low confidence
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
+                    <textarea
+                      value={question.questionText}
+                      onChange={(e) =>
+                        setAiReviewQuestions((prev) =>
+                          prev.map((item) =>
+                            item.id === question.id
+                              ? { ...item, questionText: e.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      rows={4}
+                      className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
+                    />
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {(["A", "B", "C", "D", "E"] as QuestionOptionKey[]).map(
+                        (letter) => (
+                          <div key={letter} className="flex gap-2">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#E9F9F1] text-sm font-semibold text-[#1B4D5C]">
+                              {letter}
+                            </span>
+                            <input
+                              value={question.options[letter] ?? ""}
+                              onChange={(e) =>
+                                setAiReviewQuestions((prev) =>
+                                  prev.map((item) =>
+                                    item.id === question.id
+                                      ? {
+                                          ...item,
+                                          options: {
+                                            ...item.options,
+                                            [letter]: e.target.value,
+                                          },
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className="flex-1 rounded-sm border border-[#D7E4E8] bg-white px-3 py-2 text-sm text-[#1B4D5C]"
+                            />
+                          </div>
+                        ),
+                      )}
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label className="text-[#1B4D5C]">AI suggested answer</Label>
+                        <Select
+                          value={question.correctAnswer || "A"}
+                          onValueChange={(value) =>
+                            setAiReviewQuestions((prev) =>
+                              prev.map((item) =>
+                                item.id === question.id
+                                  ? { ...item, correctAnswer: value as QuestionOptionKey }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-10 border-[#D7E4E8] bg-white text-[#1B4D5C]">
+                            <SelectValue placeholder="Choose answer" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(["A", "B", "C", "D", "E"] as QuestionOptionKey[]).map(
+                              (letter) => (
+                                <SelectItem key={letter} value={letter}>
+                                  {letter}
+                                </SelectItem>
+                              ),
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-[#1B4D5C]">Confidence</Label>
+                        <Select
+                          value={question.confidence || "low"}
+                          onValueChange={(value) =>
+                            setAiReviewQuestions((prev) =>
+                              prev.map((item) =>
+                                item.id === question.id
+                                  ? { ...item, confidence: value as "high" | "low" }
+                                  : item,
+                              ),
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-10 border-[#D7E4E8] bg-white text-[#1B4D5C]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="high">High</SelectItem>
+                            <SelectItem value="low">Low</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-2 text-[#1B4D5C]">
+                        <AlertTriangle className="h-4 w-4 text-amber-500" />
+                        Explanation
+                      </Label>
+                      <textarea
+                        value={question.explanation || ""}
+                        onChange={(e) =>
+                          setAiReviewQuestions((prev) =>
+                            prev.map((item) =>
+                              item.id === question.id
+                                ? { ...item, explanation: e.target.value }
+                                : item,
+                            ),
+                          )
+                        }
+                        rows={3}
+                        className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         <Card className="border border-[#E7E9EC] bg-white p-5 shadow-sm">

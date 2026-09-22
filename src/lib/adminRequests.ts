@@ -58,7 +58,11 @@ export function subscribeToAdminRequests(
 export async function createAdminRequest(input: Omit<AdminRequest, "id">) {
   const request = push(requestsRef);
   if (!request.key) throw new Error("Unable to create request id");
-  await update(request, input);
+  const requestData = { ...input };
+  if (requestData.resolvedAt === null) {
+    delete requestData.resolvedAt;
+  }
+  await update(request, requestData);
   return request.key;
 }
 

@@ -13,7 +13,7 @@ import {
   User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { get, onValue, ref } from "firebase/database";
+import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
 import {
@@ -368,7 +368,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               const roleSnapshot = await get(
                 ref(realtimeDb, `users/${firebaseUser.uid}/role`),
               );
-              const role = roleSnapshot.val() === "admin" ? "admin" : "student";
+              const role =
+                profile.role === "admin" || roleSnapshot.val() === "admin"
+                  ? "admin"
+                  : "student";
               setUser({
                 id: firebaseUser.uid,
                 name: profile.name || firebaseUser.displayName || "",
@@ -487,6 +490,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       role,
       createdAt: Date.now(),
     });
+    if (role === "student") {
+      await update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role });
+    }
   };
 
   const login = async (email: string, password: string) => {
