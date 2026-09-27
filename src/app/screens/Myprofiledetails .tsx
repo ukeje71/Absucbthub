@@ -32,12 +32,20 @@ export function MyProfileDetails() {
     { label: "Last name", value: lastName || "Not specified" },
     { label: "Gender", value: "Not specified" },
     { label: "Date of Birth", value: "Not specified" },
-    { label: "Phone number", value: "Not specified" },
+    { label: "Phone number", value: user?.phone || "Not specified" },
+    { label: "Department", value: user?.department || "Not specified" },
+    {
+      label: "Level",
+      value: user?.level ? `${user.level} Level` : "Not specified",
+    },
     { label: "Email Address", value: user?.email || "Not specified" },
     { label: "Parent/Guardian Phone number", value: "Not specified" },
     { label: "First Choice", value: "Not specified" },
     { label: "Second Choice", value: "Not specified" },
-    { label: "User ID", value: user?.id ? user.id.slice(0, 14).toUpperCase() : "—" },
+    {
+      label: "User ID",
+      value: user?.id ? user.id.slice(0, 14).toUpperCase() : "—",
+    },
   ];
 
   return (
@@ -93,9 +101,7 @@ export function MyProfileDetails() {
           <button
             onClick={handleDelete}
             className={`w-full flex items-center justify-between px-4 py-4 mt-6 rounded-2xl border transition-colors ${
-              confirmingDelete
-                ? "border-red-300 bg-red-50"
-                : "border-[#EEF0F2]"
+              confirmingDelete ? "border-red-300 bg-red-50" : "border-[#EEF0F2]"
             }`}
           >
             <div className="flex items-center gap-3">

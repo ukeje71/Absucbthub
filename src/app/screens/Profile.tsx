@@ -105,14 +105,17 @@ export function Profile() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (!confirmingLogout) {
       setConfirmingLogout(true);
       setTimeout(() => setConfirmingLogout(false), 2500);
       return;
     }
-    logout();
-    navigate("/login");
+    try {
+      await logout();
+    } finally {
+      navigate("/login", { replace: true });
+    }
   };
 
   return (

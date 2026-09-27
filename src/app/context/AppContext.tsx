@@ -12,7 +12,7 @@ import {
   onAuthStateChanged,
   User as FirebaseUser,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
@@ -50,6 +50,7 @@ export interface User {
   email: string;
   department: string;
   level: string;
+  phone?: string;
   role: "student" | "admin";
 }
 
@@ -124,6 +125,7 @@ export interface LeaderboardEntry {
   totalTests: number;
   averageScore: number;
   rank: number;
+  attempts: { id: string; endTime: number; score: number }[];
 }
 
 interface AppContextType {
@@ -355,60 +357,86 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
   // Firebase Auth Listener
   useEffect(() => {
+    let unsubscribeProfile = () => {};
+    let activeUserId: string | null = null;
     const unsubscribe = onAuthStateChanged(
       auth,
       async (firebaseUser: FirebaseUser | null) => {
+        unsubscribeProfile();
+        unsubscribeProfile = () => {};
         if (firebaseUser) {
+          activeUserId = firebaseUser.uid;
+          setLoading(true);
           try {
-            const userDocRef = doc(db, "users", firebaseUser.uid);
-            const userDoc = await getDoc(userDocRef);
-
-            if (userDoc.exists()) {
-              const profile = userDoc.data();
-              const roleSnapshot = await get(
-                ref(realtimeDb, `users/${firebaseUser.uid}/role`),
-              );
-              const role =
-                profile.role === "admin" || roleSnapshot.val() === "admin"
-                  ? "admin"
-                  : "student";
-              setUser({
-                id: firebaseUser.uid,
-                name: profile.name || firebaseUser.displayName || "",
-                email: firebaseUser.email || "",
-                department: profile.department || "Computer Science",
-                level: profile.level || "200",
-                role,
-              });
-            } else {
-              const roleSnapshot = await get(
-                ref(realtimeDb, `users/${firebaseUser.uid}/role`),
-              );
-              const role = roleSnapshot.val() === "admin" ? "admin" : "student";
-              setUser({
-                id: firebaseUser.uid,
-                name:
-                  firebaseUser.displayName ||
-                  firebaseUser.email?.split("@")[0] ||
-                  "User",
-                email: firebaseUser.email || "",
-                department: "Computer Science",
-                level: "200",
-                role,
-              });
-            }
+            const roleSnapshot = await get(
+              ref(realtimeDb, `users/${firebaseUser.uid}/role`),
+            ).catch(() => null);
+            const realtimeRole = roleSnapshot?.val();
+            unsubscribeProfile = onSnapshot(
+              doc(db, "users", firebaseUser.uid),
+              (userDoc) => {
+                if (activeUserId !== firebaseUser.uid) return;
+                const profile = userDoc.exists() ? userDoc.data() : {};
+                setUser({
+                  id: firebaseUser.uid,
+                  name:
+                    profile.name ||
+                    firebaseUser.displayName ||
+                    firebaseUser.email?.split("@")[0] ||
+                    "User",
+                  email: firebaseUser.email || "",
+                  department: profile.department || "",
+                  level: profile.level || "",
+                  phone: profile.phone || "",
+                  role:
+                    profile.role === "admin" || realtimeRole === "admin"
+                      ? "admin"
+                      : "student",
+                });
+                setLoading(false);
+              },
+              (error) => {
+                console.error("Error fetching user profile:", error);
+                if (activeUserId !== firebaseUser.uid) return;
+                setUser({
+                  id: firebaseUser.uid,
+                  name: firebaseUser.displayName || "User",
+                  email: firebaseUser.email || "",
+                  department: "",
+                  level: "",
+                  phone: "",
+                  role: realtimeRole === "admin" ? "admin" : "student",
+                });
+                setLoading(false);
+              },
+            );
           } catch (err) {
             console.error("Error fetching user profile:", err);
-            setUser(null);
+            if (activeUserId === firebaseUser.uid) {
+              setUser({
+                id: firebaseUser.uid,
+                name: firebaseUser.displayName || "User",
+                email: firebaseUser.email || "",
+                department: "",
+                level: "",
+                phone: "",
+                role: "student",
+              });
+              setLoading(false);
+            }
           }
         } else {
+          activeUserId = null;
           setUser(null);
+          setLoading(false);
         }
-        setLoading(false);
       },
     );
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      unsubscribeProfile();
+    };
   }, []);
 
   useEffect(() => {
@@ -500,8 +528,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const logout = async () => {
-    await signOut(auth);
     setUser(null);
+    await signOut(auth);
   };
 
   const completeOnboarding = () => {
@@ -873,77 +901,72 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  // Leaderboard (mock + real)
+  // Sync the signed-in user's finished attempts and rank all published users.
   useEffect(() => {
-    const completedSessions = sessions.filter(
-      (s) => s.endTime && s.score !== undefined,
-    );
-    const userStats: Record<string, any> = {};
-
-    // Current user stats
-    if (user) {
-      const totalScore = completedSessions.reduce(
-        (sum, s) => sum + (s.score || 0),
-        0,
-      );
-      const testCount = completedSessions.length;
-      userStats[user.id] = { totalScore, testCount, user };
+    if (!user?.id) {
+      setLeaderboard([]);
+      return;
     }
 
-    // Mock other users
-    const mockUsers: User[] = [
-      {
-        id: "m1",
-        name: "Chioma Okafor",
-        email: "chioma@absu.edu",
-        department: "Computer Science",
-        level: "300",
-        role: "student",
-      },
-      {
-        id: "m2",
-        name: "Emeka Nwankwo",
-        email: "emeka@absu.edu",
-        department: "Computer Science",
-        level: "400",
-        role: "student",
-      },
-      {
-        id: "m3",
-        name: "Blessing Eze",
-        email: "blessing@absu.edu",
-        department: "Mathematics",
-        level: "300",
-        role: "student",
-      },
-    ];
+    const boardRef = ref(realtimeDb, "leaderboard");
+    const userAttempts = Object.fromEntries(
+      sessions
+        .filter((session) => session.endTime && session.score !== undefined)
+        .map((session) => [
+          session.id,
+          { endTime: session.endTime, score: session.score },
+        ]),
+    );
+    void update(ref(realtimeDb, `leaderboard/${user.id}`), {
+      userName: user.name,
+      department: user.department,
+      level: user.level,
+      attempts: userAttempts,
+    }).catch((error) =>
+      console.error("Could not sync leaderboard scores:", error),
+    );
 
-    mockUsers.forEach((mockUser) => {
-      if (user && mockUser.id === user.id) return;
-      const testCount = Math.floor(Math.random() * 15) + 5;
-      const totalScore = Math.floor((60 + Math.random() * 35) * testCount);
-      userStats[mockUser.id] = { totalScore, testCount, user: mockUser };
-    });
-
-    const leaderboardData: LeaderboardEntry[] = Object.entries(userStats)
-      .map(([id, stats]) => ({
-        id,
-        userId: id,
-        userName: stats.user.name,
-        department: stats.user.department,
-        level: stats.user.level,
-        totalScore: Math.round(stats.totalScore),
-        totalTests: stats.testCount,
-        averageScore:
-          stats.testCount > 0
-            ? Math.round(stats.totalScore / stats.testCount)
-            : 0,
-        rank: 0,
-      }))
-      .sort((a, b) => b.averageScore - a.averageScore)
-      .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
-
-    setLeaderboard(leaderboardData);
+    return onValue(
+      boardRef,
+      (snapshot) => {
+        const entries = Object.entries(snapshot.val() || {}).map(
+          ([userId, profile]: [string, any]) => {
+            const attempts = Object.entries(profile.attempts || {}).map(
+                ([id, attempt]: [string, any]) => ({
+                  id,
+                  endTime: Number(attempt.endTime) || 0,
+                  score: Number(attempt.score) || 0,
+                }),
+              ),
+              totalScore = attempts.reduce(
+                (sum, attempt) => sum + attempt.score,
+                0,
+              );
+            return {
+              id: userId,
+              userId,
+              userName: profile.userName || "Student",
+              department: profile.department || "",
+              level: profile.level || "",
+              totalScore,
+              totalTests: attempts.length,
+              averageScore: attempts.length
+                ? Math.round(totalScore / attempts.length)
+                : 0,
+              rank: 0,
+              attempts,
+            } as LeaderboardEntry;
+          },
+        );
+        setLeaderboard(
+          entries
+            .filter((entry) => entry.totalTests > 0)
+            .sort((a, b) => b.totalScore - a.totalScore)
+            .map((entry, index) => ({ ...entry, rank: index + 1 })),
+        );
+      },
+      (error) => console.error("Could not load leaderboard:", error),
+    );
   }, [sessions, user]);
 
   const value: AppContextType = {

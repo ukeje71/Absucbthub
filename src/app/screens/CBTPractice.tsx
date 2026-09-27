@@ -199,7 +199,12 @@ export function CBTPractice() {
 
   const handleSubmit = () => {
     if (!sessionId) return;
-    const score = Math.floor(Math.random() * 30) + 60;
+    const correctAnswers = questions.reduce(
+      (total, question, index) =>
+        total + (selectedAnswers[index] === question.correctAnswer ? 1 : 0),
+      0,
+    );
+    const score = Math.round((correctAnswers / questions.length) * 100);
     completeCBTSession(sessionId, score);
     navigate(`/result/${sessionId}`);
   };

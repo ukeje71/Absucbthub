@@ -32,6 +32,8 @@ import { ChangePassword } from "./screens/ChangePassword";
 import { Activation } from "./screens/Activation";
 import { About } from "./screens/About";
 import { AdminRequestsPage } from "./screens/AdminRequestsPage";
+import { History } from "./screens/History";
+import { Analysis } from "./screens/Analysis";
 
 export const router = createBrowserRouter([
   {
@@ -157,5 +159,17 @@ export const router = createBrowserRouter([
   {
     path: "/leaderboard",
     Component: Leaderboard,
+  },
+  {
+    path: "/history",
+    Component: History,
+  },
+  {
+    path: "/analysis",
+    Component: Analysis,
+  },
+  {
+    path: "/analysis/:sessionId",
+    Component: Analysis,
   },
 ]);

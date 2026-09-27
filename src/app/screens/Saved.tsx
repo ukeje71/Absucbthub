@@ -50,7 +50,7 @@ export function Saved() {
   const streakDays = useMemo(() => {
     const completedDays = new Set(
       sessions
-        .filter((s) => s.endTime)
+        .filter((s) => s.endTime && s.score !== undefined)
         .map((s) => new Date(s.endTime!).toDateString()),
     );
     if (completedDays.size === 0) return 0;

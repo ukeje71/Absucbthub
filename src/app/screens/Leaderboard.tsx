@@ -31,15 +31,38 @@ export function Leaderboard() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  // NOTE: LeaderboardEntry has no date field today, so "This week" / "This
-  // month" can't genuinely differ from "Today" yet — all three tabs read
-  // the same `leaderboard` array for now. Once entries carry period-scoped
-  // scores (e.g. computed server-side from session timestamps), swap this
-  // for real filtering per `period`.
-  const rows = useMemo(() => leaderboard, [leaderboard, period]);
+  const rows = useMemo(() => {
+    const now = new Date();
+    const start = new Date(now);
+    if (period === "today") start.setHours(0, 0, 0, 0);
+    if (period === "week") {
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    }
+    if (period === "month") {
+      start.setHours(0, 0, 0, 0);
+      start.setDate(1);
+    }
+    return leaderboard
+      .map((entry) => {
+        const attempts = entry.attempts.filter(
+          (attempt) => attempt.endTime >= start.getTime() && attempt.endTime <= now.getTime(),
+        );
+        const totalScore = attempts.reduce((sum, attempt) => sum + attempt.score, 0);
+        return {
+          ...entry,
+          totalScore,
+          totalTests: attempts.length,
+          averageScore: attempts.length ? Math.round(totalScore / attempts.length) : 0,
+        };
+      })
+      .filter((entry) => entry.totalTests > 0)
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .map((entry, index) => ({ ...entry, rank: index + 1 }));
+  }, [leaderboard, period]);
 
   const activeIndex = TABS.findIndex((t) => t.id === period);
-  const currentUserEntry = leaderboard.find((e) => e.userId === user?.id);
+  const currentUserEntry = rows.find((e) => e.userId === user?.id);
 
   return (
     <div className="min-h-screen bg-white pb-24">
@@ -111,7 +134,7 @@ export function Leaderboard() {
           </div>
         )}
 
-        {leaderboard.length === 0 ? (
+        {rows.length === 0 ? (
           <div className="text-center py-16 px-5">
             <div className="w-20 h-20 bg-[#F5F6F7] rounded-full flex items-center justify-center mx-auto mb-4">
               <Trophy className="w-10 h-10 text-zinc-300" />

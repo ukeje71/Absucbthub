@@ -50,6 +50,7 @@ export function Signup() {
         "",
         "",
         "student",
+        phone,
       );
       toast.success("Account created successfully!");
       navigate("/complete-profile");

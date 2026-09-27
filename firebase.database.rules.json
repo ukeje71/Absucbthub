@@ -17,6 +17,12 @@
         ".write": "auth != null && (\n          (!data.exists() && newData.child('userId').val() == auth.uid && newData.child('status').val() == 'pending' && newData.child('resolvedAt').val() == null) ||\n          (data.exists() && root.child('users').child(auth.uid).child('role').val() == 'admin' && newData.child('userId').val() == data.child('userId').val() && newData.child('status').val() != 'pending')\n        )",
         ".validate": "newData.hasChildren(['userId', 'userName', 'userEmail', 'reason', 'status', 'createdAt']) && newData.child('userId').isString() && newData.child('userName').isString() && newData.child('userEmail').isString() && newData.child('reason').isString() && newData.child('status').val() in ['pending', 'approved', 'denied'] && newData.child('createdAt').isNumber() && ((newData.child('status').val() == 'pending' && !newData.hasChild('resolvedAt')) || (newData.child('status').val() != 'pending' && newData.child('resolvedAt').isNumber()))"
       }
+    },
+    "leaderboard": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid"
+      }
     }
   }
 }

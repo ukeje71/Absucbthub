@@ -19,10 +19,11 @@ export function Login() {
 
   useEffect(() => {
     if (isAuthenticated && user) {
+      setIsLoading(false);
       if (user.email === "ukejeisaac71@gmail.com") {
-        navigate("/admin");
+        navigate("/admin", { replace: true });
       } else {
-        navigate("/home");
+        navigate("/home", { replace: true });
       }
     }
   }, [isAuthenticated, user, navigate]);
@@ -49,7 +50,6 @@ export function Login() {
         setError("An unexpected error occurred. Please try again later.");
       }
       toast.error("Something went wrong.");
-    } finally {
       setIsLoading(false);
     }
   };
@@ -70,13 +70,19 @@ export function Login() {
         setError("Failed to sign in with Google. Please try again.");
       }
       toast.error("Google sign-in failed. Please try again.");
-    } finally {
       setIsLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-white flex flex-col p-6">
+      <style>{`
+        @keyframes studyTile { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(-5px); opacity: 1; } }
+        @keyframes progressSweep { from { transform: translateX(-110%); } to { transform: translateX(220%); } }
+        .study-tile { animation: studyTile 1.15s ease-in-out infinite; }
+        .progress-sweep { animation: progressSweep 1.6s cubic-bezier(.65,0,.35,1) infinite; }
+        @media (prefers-reduced-motion: reduce) { .study-tile, .progress-sweep { animation: none; } }
+      `}</style>
       <button
         onClick={() => navigate(-1)}
         className="w-10 h-10 rounded-sm bg-[#E9F9F1] flex items-center justify-center mb-6"
@@ -85,6 +91,35 @@ export function Login() {
       </button>
 
       <div className="flex-1 flex flex-col justify-center max-w-md mx-auto w-full">
+        {isLoading && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#F7FBF9]/45 px-8 backdrop-blur-sm"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="w-full max-w-xs rounded-3xl border border-[#DDF7E9] bg-white p-7 text-center shadow-xl shadow-[#1B4D5C]/10">
+              <div className="mx-auto mb-5 grid h-16 w-16 grid-cols-2 gap-1.5 rounded-2xl bg-[#E9F9F1] p-3">
+                {[0, 1, 2, 3].map((tile) => (
+                  <span
+                    key={tile}
+                    className="study-tile rounded-md bg-[#3ecf62]"
+                    style={{ animationDelay: `${tile * 110}ms` }}
+                  />
+                ))}
+              </div>
+              <p className="font-bold text-[#1B4D5C]">
+                Preparing your study space
+              </p>
+              <p className="mt-2 text-sm leading-6 text-zinc-500">
+                Connecting your profile and recent progress. This can take a
+                little longer on a slow connection.
+              </p>
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[#E9F9F1]">
+                <div className="progress-sweep h-full w-1/3 rounded-full bg-[#3ecf62]" />
+              </div>
+            </div>
+          </div>
+        )}
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
           Welcome back.
         </h1>
@@ -160,7 +195,7 @@ export function Login() {
             disabled={isLoading}
             className="w-full h-14 rounded-sm bg-[#3ecf62] hover:bg-[#33bb7d] text-white text-base font-semibold"
           >
-            {isLoading ? "Signing in..." : "LOG IN"}
+            {isLoading ? "Connecting to your account..." : "LOG IN"}
           </Button>
 
           <div className="flex items-center gap-3 py-1">
@@ -176,7 +211,9 @@ export function Login() {
             className="w-full h-14 bg-white hover:bg-[#F5F6F7] border border-[#E5E7EB] rounded-sm font-semibold text-[#1B4D5C] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Chrome className="w-5 h-5 text-[#3ecf62]" />
-            {isLoading ? "Signing in..." : "Sign in with Google"}
+            {isLoading
+              ? "Connecting to your account..."
+              : "Sign in with Google"}
           </button>
         </form>
 

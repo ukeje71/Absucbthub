@@ -55,7 +55,8 @@ export const signupWithEmail = async (
   password: string,
   department: string,
   level: string,
-  role: "student" | "admin" = "student"
+  role: "student" | "admin" = "student",
+  phone = "",
 ) => {
   // 1. Create the user in Firebase Authentication
   const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -71,6 +72,7 @@ export const signupWithEmail = async (
     email: email.toLowerCase(),
     department,
     level,
+    phone: phone.trim(),
     role,
     createdAt: new Date().toISOString(),
     // You can add more fields later (e.g., photoURL, isVerified, etc.)
