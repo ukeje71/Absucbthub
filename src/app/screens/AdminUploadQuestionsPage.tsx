@@ -60,7 +60,9 @@ export function AdminUploadQuestionsPage() {
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessingDocument, setIsProcessingDocument] = useState(false);
   const [isProcessingAiAnswers, setIsProcessingAiAnswers] = useState(false);
-  const [aiReviewQuestions, setAiReviewQuestions] = useState<AiReviewQuestion[]>([]);
+  const [aiReviewQuestions, setAiReviewQuestions] = useState<
+    AiReviewQuestion[]
+  >([]);
   const [uploadedAiFileName, setUploadedAiFileName] = useState("");
   const [processingStatus, setProcessingStatus] = useState("");
   const [questions, setQuestions] = useState<
@@ -76,7 +78,9 @@ export function AdminUploadQuestionsPage() {
     }[]
   >([]);
 
-  const normalizeAiQuestion = (question: ExtractedQuestion): AiReviewQuestion => ({
+  const normalizeAiQuestion = (
+    question: ExtractedQuestion,
+  ): AiReviewQuestion => ({
     id: crypto.randomUUID(),
     questionNumber: question.questionNumber,
     questionText: question.questionText,
@@ -109,15 +113,18 @@ export function AdminUploadQuestionsPage() {
   const handleAiFileUpload = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const fileList = Array.from(event.target.files ?? []);
+    if (fileList.length === 0) return;
 
-    setUploadedAiFileName(file.name);
-    setProcessingStatus(`Processing ${file.name}...`);
+    const names = fileList.map((file) => file.name);
+    setUploadedAiFileName(names.join(", "));
+    setProcessingStatus(
+      `Processing ${fileList.length} file${fileList.length > 1 ? "s" : ""}...`,
+    );
     setIsProcessingDocument(true);
 
     try {
-      const extractedQuestions = await extractQuestionsFromDocument(file);
+      const extractedQuestions = await extractQuestionsFromDocument(fileList);
       const mappedQuestions = extractedQuestions.map(normalizeAiQuestion);
       setAiReviewQuestions(mappedQuestions);
       toast.success(
@@ -246,7 +253,9 @@ export function AdminUploadQuestionsPage() {
 
     try {
       await saveQuestionSet(selectedCourse, selectedYear, payload);
-      toast.success(`${payload.length} AI-reviewed questions saved successfully!`);
+      toast.success(
+        `${payload.length} AI-reviewed questions saved successfully!`,
+      );
       setAiReviewQuestions([]);
       setUploadedAiFileName("");
     } catch (error) {
@@ -511,7 +520,8 @@ export function AdminUploadQuestionsPage() {
                 AI-assisted document upload
               </h3>
               <p className="text-sm text-zinc-500">
-                Upload a PDF or image for extraction, then review AI suggestions before saving.
+                Upload a PDF or image for extraction, then review AI suggestions
+                before saving.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -521,6 +531,7 @@ export function AdminUploadQuestionsPage() {
                 <input
                   type="file"
                   accept="application/pdf,image/*"
+                  multiple
                   className="hidden"
                   onChange={handleAiFileUpload}
                 />
@@ -548,7 +559,9 @@ export function AdminUploadQuestionsPage() {
                   onClick={generateAnswersForReviewedQuestions}
                   variant="outline"
                   className="border-[#D7E4E8] text-[#1B4D5C] hover:bg-[#F4FBF6]"
-                  disabled={isProcessingAiAnswers || aiReviewQuestions.length === 0}
+                  disabled={
+                    isProcessingAiAnswers || aiReviewQuestions.length === 0
+                  }
                 >
                   {isProcessingAiAnswers ? (
                     <>
@@ -655,14 +668,19 @@ export function AdminUploadQuestionsPage() {
 
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label className="text-[#1B4D5C]">AI suggested answer</Label>
+                        <Label className="text-[#1B4D5C]">
+                          AI suggested answer
+                        </Label>
                         <Select
                           value={question.correctAnswer || "A"}
                           onValueChange={(value) =>
                             setAiReviewQuestions((prev) =>
                               prev.map((item) =>
                                 item.id === question.id
-                                  ? { ...item, correctAnswer: value as QuestionOptionKey }
+                                  ? {
+                                      ...item,
+                                      correctAnswer: value as QuestionOptionKey,
+                                    }
                                   : item,
                               ),
                             )
@@ -672,13 +690,13 @@ export function AdminUploadQuestionsPage() {
                             <SelectValue placeholder="Choose answer" />
                           </SelectTrigger>
                           <SelectContent>
-                            {(["A", "B", "C", "D", "E"] as QuestionOptionKey[]).map(
-                              (letter) => (
-                                <SelectItem key={letter} value={letter}>
-                                  {letter}
-                                </SelectItem>
-                              ),
-                            )}
+                            {(
+                              ["A", "B", "C", "D", "E"] as QuestionOptionKey[]
+                            ).map((letter) => (
+                              <SelectItem key={letter} value={letter}>
+                                {letter}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
@@ -691,7 +709,10 @@ export function AdminUploadQuestionsPage() {
                             setAiReviewQuestions((prev) =>
                               prev.map((item) =>
                                 item.id === question.id
-                                  ? { ...item, confidence: value as "high" | "low" }
+                                  ? {
+                                      ...item,
+                                      confidence: value as "high" | "low",
+                                    }
                                   : item,
                               ),
                             )

@@ -98,10 +98,14 @@ export async function generateAnswerForQuestion(
 }
 
 export async function extractQuestionsFromDocument(
-  file: File,
+  files: File | File[],
 ): Promise<ExtractedQuestion[]> {
+  const fileList = Array.isArray(files) ? files : [files];
   const formData = new FormData();
-  formData.append("file", file);
+
+  fileList.forEach((file) => {
+    formData.append("file", file);
+  });
 
   const data = await callAiProxy<unknown>("/questions/extract", {
     method: "POST",
