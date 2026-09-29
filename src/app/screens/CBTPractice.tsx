@@ -346,6 +346,7 @@ export function CBTPractice() {
               );
             })}
           </div>
+
         </div>
       </div>
 

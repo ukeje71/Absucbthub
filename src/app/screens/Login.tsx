@@ -20,7 +20,7 @@ export function Login() {
   useEffect(() => {
     if (isAuthenticated && user) {
       setIsLoading(false);
-      if (user.email === "ukejeisaac71@gmail.com") {
+      if (user.role === "admin") {
         navigate("/admin", { replace: true });
       } else {
         navigate("/home", { replace: true });

@@ -388,10 +388,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   department: profile.department || "",
                   level: profile.level || "",
                   phone: profile.phone || "",
-                  role:
-                    profile.role === "admin" || realtimeRole === "admin"
-                      ? "admin"
-                      : "student",
+                  // Realtime Database is the authorization source used by the
+                  // admin request flow and database rules.
+                  role: realtimeRole === "admin" ? "admin" : "student",
                 });
                 setLoading(false);
               },
