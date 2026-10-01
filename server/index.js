@@ -9,10 +9,23 @@ import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Loads ../.env locally. On Render this file doesn't exist, so it is simply skipped
+// and the variables you set in the Render dashboard are used instead.
 dotenv.config({ path: path.resolve(__dirname, '../.env'), override: true });
 
 const app = express();
-app.use(cors());
+
+// Comma-separated list, e.g. ALLOWED_ORIGINS=https://absucbthub.vercel.app,http://localhost:5173
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+  }),
+);
 app.use(express.json({ limit: '10mb' }));
 
 const upload = multer({
@@ -187,7 +200,11 @@ function flagQuestionIssues(questions) {
     duplicates,
     gaps,
     flaggedQuestions: sorted.map((question) => {
-      const hasEquation = /[=<>^_\\/\[\]{}()]/.test(question.questionText) || Object.values(question.options || {}).some((value) => typeof value === 'string' && /[=<>^_\\/\[\]{}()]/.test(value));
+      const hasEquation =
+        /[=<>^_\\/\[\]{}()]/.test(question.questionText) ||
+        Object.values(question.options || {}).some(
+          (value) => typeof value === 'string' && /[=<>^_\\/\[\]{}()]/.test(value),
+        );
       const isDuplicate = duplicates.has(String(question.questionNumber));
       const flags = [];
       if (isDuplicate) flags.push('duplicate');
@@ -271,6 +288,63 @@ async function answerWithGemini(questions) {
   return parsed;
 }
 
+// Shared extraction logic used by both /extract and /process
+async function runExtraction(files) {
+  const chunkProgress = [];
+  const chunkResults = [];
+
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    const mimeType = file.mimetype || 'application/octet-stream';
+    const pageCount = mimeType.includes('pdf') ? estimatePdfPageCount(file.buffer) : 1;
+    const chunkSize = 15;
+    const chunkCount = pageCount > chunkSize ? Math.ceil(pageCount / chunkSize) : 1;
+
+    for (let pageIndex = 0; pageIndex < chunkCount; pageIndex += 1) {
+      const startPage = pageIndex * chunkSize + 1;
+      const endPage = Math.min((pageIndex + 1) * chunkSize, pageCount || 1);
+      const pageRangeText =
+        pageCount > chunkSize
+          ? `Focus on pages ${startPage}-${endPage} of this file. Ignore other pages unless needed.`
+          : 'Process the full file.';
+
+      const chunkQuestions = await retryGeminiRequest(async () => {
+        const extracted = await extractWithGemini(file.buffer, mimeType, pageRangeText);
+        if (!Array.isArray(extracted) || extracted.length === 0) {
+          throw new Error(`Extraction chunk ${startPage}-${endPage} returned empty results`);
+        }
+        return extracted;
+      }, 1);
+
+      chunkResults.push(...chunkQuestions);
+      chunkProgress.push({
+        fileName: file.originalname || `file-${index + 1}`,
+        startPage,
+        endPage,
+        extracted: chunkQuestions.length,
+      });
+    }
+  }
+
+  const merged = normalizeQuestions(chunkResults);
+  const sorted = [...merged].sort((a, b) => a.questionNumber - b.questionNumber);
+  const issueReport = flagQuestionIssues(sorted);
+
+  return {
+    questions: issueReport.flaggedQuestions,
+    summary: {
+      totalQuestions: sorted.length,
+      duplicates: [...issueReport.duplicates],
+      hasGap: issueReport.gaps,
+      chunkProgress,
+    },
+  };
+}
+
+app.get('/', (_req, res) => {
+  res.json({ ok: true, message: 'ABSU CBT Hub AI backend is running.' });
+});
+
 app.get('/health', (_req, res) => {
   res.json({ ok: true, message: 'ABSU CBT Hub AI backend is running.' });
 });
@@ -295,47 +369,8 @@ async function handleExtractRequest(req, res) {
       return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     }
 
-    const chunkProgress = [];
-    const chunkResults = [];
-
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
-      const mimeType = file.mimetype || 'application/octet-stream';
-      const pageCount = mimeType.includes('pdf') ? estimatePdfPageCount(file.buffer) : 1;
-      const chunkSize = 15;
-      const chunkCount = pageCount > chunkSize ? Math.ceil(pageCount / chunkSize) : 1;
-
-      for (let pageIndex = 0; pageIndex < chunkCount; pageIndex += 1) {
-        const startPage = pageIndex * chunkSize + 1;
-        const endPage = Math.min((pageIndex + 1) * chunkSize, pageCount || 1);
-        const pageRangeText = pageCount > chunkSize ? `Focus on pages ${startPage}-${endPage} of this file. Ignore other pages unless needed.` : 'Process the full file.';
-
-        const chunkQuestions = await retryGeminiRequest(async () => {
-          const extracted = await extractWithGemini(file.buffer, mimeType, pageRangeText);
-          if (!Array.isArray(extracted) || extracted.length === 0) {
-            throw new Error(`Extraction chunk ${startPage}-${endPage} returned empty results`);
-          }
-          return extracted;
-        }, 1);
-
-        chunkResults.push(...chunkQuestions);
-        chunkProgress.push({ fileName: file.originalname || `file-${index + 1}`, startPage, endPage, extracted: chunkQuestions.length });
-      }
-    }
-
-    const merged = normalizeQuestions(chunkResults);
-    const sorted = [...merged].sort((a, b) => a.questionNumber - b.questionNumber);
-    const issueReport = flagQuestionIssues(sorted);
-
-    return res.json({
-      questions: issueReport.flaggedQuestions,
-      summary: {
-        totalQuestions: sorted.length,
-        duplicates: [...issueReport.duplicates],
-        hasGap: issueReport.gaps,
-        chunkProgress,
-      },
-    });
+    const result = await runExtraction(files);
+    return res.json(result);
   } catch (error) {
     console.error('Extraction failed:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown extraction error';
@@ -373,49 +408,37 @@ async function handleAnswerRequest(req, res) {
   }
 }
 
-app.post('/questions/answer', express.json({ limit: '10mb' }), handleAnswerRequest);
-app.post('/api/questions/answer', express.json({ limit: '10mb' }), handleAnswerRequest);
+app.post('/questions/answer', handleAnswerRequest);
+app.post('/api/questions/answer', handleAnswerRequest);
 
 async function handleProcessRequest(req, res) {
   try {
-    if (!req.file) {
+    const files = Array.isArray(req.files) && req.files.length > 0
+      ? req.files
+      : req.file
+        ? [req.file]
+        : [];
+
+    if (files.length === 0) {
       return res.status(400).json({ error: 'No file uploaded.' });
     }
 
-    const extractResponse = await fetch(`http://localhost:${PORT}/questions/extract`, {
-      method: 'POST',
-      body: (() => {
-        const formData = new FormData();
-        formData.append('file', new Blob([req.file.buffer], { type: req.file.mimetype || 'application/octet-stream' }), req.file.originalname || 'uploaded-file');
-        return formData;
-      })(),
-    });
-
-    const extractionPayload = await extractResponse.json();
-    if (!extractResponse.ok) {
-      throw new Error(extractionPayload.error || 'Extraction stage failed in combined process');
+    if (!apiKey) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     }
 
-    const extractedQuestions = Array.isArray(extractionPayload.questions) ? extractionPayload.questions : [];
-    if (!extractedQuestions.length) {
+    const extraction = await runExtraction(files);
+
+    if (!extraction.questions.length) {
       return res.status(400).json({ error: 'No questions were extracted from the uploaded file.' });
     }
 
-    const answerResponse = await fetch(`http://localhost:${PORT}/questions/answer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ questions: extractedQuestions }),
-    });
-
-    const answerPayload = await answerResponse.json();
-    if (!answerResponse.ok) {
-      throw new Error(answerPayload.error || 'Answer stage failed in combined process');
-    }
+    const answers = await answerWithGemini(normalizeQuestions(extraction.questions));
 
     return res.json({
-      questions: extractedQuestions,
-      answers: answerPayload,
-      summary: extractionPayload.summary,
+      questions: extraction.questions,
+      answers,
+      summary: extraction.summary,
     });
   } catch (error) {
     console.error('Combined process failed:', error);
@@ -429,6 +452,6 @@ app.post('/questions/process', uploadMany, handleProcessRequest);
 app.post('/api/questions/process', uploadMany, handleProcessRequest);
 
 app.listen(PORT, () => {
-  console.log(`ABSU CBT Hub AI backend running on http://localhost:${PORT}`);
+  console.log(`ABSU CBT Hub AI backend running on port ${PORT}`);
   console.log(`Loaded GEMINI_API_KEY: ${apiKey ? 'present' : 'missing'}`);
 });
