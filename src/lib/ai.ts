@@ -21,9 +21,13 @@ export interface QuestionAnswerSuggestion {
 }
 
 function getAiApiBaseUrl(): string {
+  const defaultBaseUrl = import.meta.env.DEV
+    ? "http://localhost:5000"
+    : "https://absucbthub.onrender.com";
+
   return (
     (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-    "http://localhost:5000"
+    defaultBaseUrl
   ).replace(/\/$/, "");
 }
 

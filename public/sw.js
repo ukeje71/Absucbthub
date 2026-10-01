@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absu-pwa-v1';
+const CACHE_NAME = 'absu-pwa-v2';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -28,6 +28,10 @@ self.addEventListener('activate', (event) => {
 
 // Fetch event - serve from cache, fallback to network
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request)
       .then((response) => {
