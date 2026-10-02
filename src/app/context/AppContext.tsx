@@ -379,7 +379,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               getDoc(doc(db, "users", firebaseUser.uid)).catch(() => null),
             ]);
             const realtimeRole = roleSnapshot?.val();
-            const profile = profileSnapshot?.exists() ? profileSnapshot.data() : {};
+            const profile = profileSnapshot?.exists()
+              ? profileSnapshot.data()
+              : {};
             const resolvedRole = normalizeUserRole(
               realtimeRole ?? profile.role,
             );
