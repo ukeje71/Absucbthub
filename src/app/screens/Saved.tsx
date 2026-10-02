@@ -3,7 +3,14 @@ import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
 import { Header } from "../components/Header";
-import { Flame, Target, Trophy, ChevronRight, Download, Check } from "lucide-react";
+import {
+  Flame,
+  Target,
+  Trophy,
+  ChevronRight,
+  Download,
+  Check,
+} from "lucide-react";
 
 export function Saved() {
   const {
@@ -26,13 +33,7 @@ export function Saved() {
   //   }
   // }, [isAuthenticated, user, navigate]);
 
-  const departmentName =
-    departments.find((d) => d.id === user?.department)?.name || "your department";
-
-  const departmentCourses = useMemo(
-    () => courses.filter((c) => c.department === user?.department),
-    [courses, user?.department],
-  );
+  const allCourses = courses;
 
   const totalAttempts = Object.values(progress).reduce(
     (sum, p) => sum + p.attemptCount,
@@ -110,30 +111,91 @@ export function Saved() {
               className="absolute -right-3 -bottom-3 w-28 h-28 float-illustration"
             >
               <circle cx="60" cy="60" r="50" fill="#3ecf62" opacity="0.12" />
-              <rect x="34" y="55" width="52" height="32" rx="3" fill="#3ecf62" />
-              <rect x="34" y="55" width="52" height="8" rx="3" fill="#1B4D5C" opacity="0.15" />
-              <rect x="40" y="66" width="18" height="3" rx="1.5" fill="white" opacity="0.8" />
-              <rect x="40" y="72" width="30" height="3" rx="1.5" fill="white" opacity="0.6" />
-              <rect x="40" y="78" width="24" height="3" rx="1.5" fill="white" opacity="0.6" />
-              <circle cx="90" cy="40" r="5" fill="#3ecf62" className="float-sparkle-1" />
-              <circle cx="30" cy="35" r="3.5" fill="#3ecf62" className="float-sparkle-2" />
-              <circle cx="70" cy="28" r="3" fill="#3ecf62" className="float-sparkle-3" />
+              <rect
+                x="34"
+                y="55"
+                width="52"
+                height="32"
+                rx="3"
+                fill="#3ecf62"
+              />
+              <rect
+                x="34"
+                y="55"
+                width="52"
+                height="8"
+                rx="3"
+                fill="#1B4D5C"
+                opacity="0.15"
+              />
+              <rect
+                x="40"
+                y="66"
+                width="18"
+                height="3"
+                rx="1.5"
+                fill="white"
+                opacity="0.8"
+              />
+              <rect
+                x="40"
+                y="72"
+                width="30"
+                height="3"
+                rx="1.5"
+                fill="white"
+                opacity="0.6"
+              />
+              <rect
+                x="40"
+                y="78"
+                width="24"
+                height="3"
+                rx="1.5"
+                fill="white"
+                opacity="0.6"
+              />
+              <circle
+                cx="90"
+                cy="40"
+                r="5"
+                fill="#3ecf62"
+                className="float-sparkle-1"
+              />
+              <circle
+                cx="30"
+                cy="35"
+                r="3.5"
+                fill="#3ecf62"
+                className="float-sparkle-2"
+              />
+              <circle
+                cx="70"
+                cy="28"
+                r="3"
+                fill="#3ecf62"
+                className="float-sparkle-3"
+              />
             </svg>
           </div>
 
           {/* Stat chips */}
           <div className="grid grid-cols-3 gap-3 mt-4">
             <StatChip icon={Flame} label="Streak" value={`${streakDays}d`} />
-            <StatChip icon={Target} label="Attempts" value={`${totalAttempts}`} />
+            <StatChip
+              icon={Target}
+              label="Attempts"
+              value={`${totalAttempts}`}
+            />
             <StatChip icon={Trophy} label="Avg Score" value={`${avgScore}%`} />
           </div>
         </div>
 
-        {/* Department courses */}
+        {/* Courses */}
         <div className="px-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-bold text-[#1B4D5C] uppercase tracking-wide">
-              {departmentName} Courses
+              All Courses
             </h2>
             <button
               onClick={() => navigate("/library")}
@@ -143,7 +205,7 @@ export function Saved() {
             </button>
           </div>
 
-          {departmentCourses.length === 0 ? (
+          {allCourses.length === 0 ? (
             <div className="text-center py-16 border border-dashed border-[#EEF0F2] rounded-2xl">
               <div className="w-16 h-16 bg-[#E9F9F1] rounded-full flex items-center justify-center mx-auto mb-4">
                 <Target className="w-8 h-8 text-[#3ecf62]" />
@@ -152,8 +214,8 @@ export function Saved() {
                 No courses here yet
               </h3>
               <p className="text-zinc-400 text-sm mb-6 px-6">
-                We couldn't find courses for {departmentName}. Browse the full
-                library to find something to practice.
+                No courses are available yet. Browse the library to find
+                something to practice.
               </p>
               <button
                 onClick={() => navigate("/library")}
@@ -164,7 +226,7 @@ export function Saved() {
             </div>
           ) : (
             <div className="space-y-3">
-              {departmentCourses.map((course) => {
+              {allCourses.map((course) => {
                 const courseProgress = progress[course.id];
                 const isDownloaded = downloadedCourses.includes(course.id);
                 return (
@@ -196,7 +258,9 @@ export function Saved() {
                         toggleDownload(course.id);
                       }}
                       className="shrink-0 p-2"
-                      aria-label={isDownloaded ? "Downloaded" : "Download for offline"}
+                      aria-label={
+                        isDownloaded ? "Downloaded" : "Download for offline"
+                      }
                     >
                       {isDownloaded ? (
                         <Check className="w-5 h-5 text-[#3ecf62]" />

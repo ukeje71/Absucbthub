@@ -38,6 +38,7 @@ export interface StoredCourse {
   semester: string;
   level: string;
   department: string;
+  borrowedDepartments?: string[];
   createdAt: any;
 }
 
@@ -206,6 +207,7 @@ export async function updateCourseInFirestore(
     semester?: string;
     level?: string;
     department?: string;
+    borrowedDepartments?: string[];
   },
 ): Promise<void> {
   await updateDoc(doc(db, "courses", courseId), updates);

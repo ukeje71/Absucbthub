@@ -11,7 +11,7 @@ import {
   getAdditionalUserInfo,
 } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
-import { getDatabase } from "firebase/database";
+import { getDatabase, ref, update } from "firebase/database";
 
 // Your config
 const firebaseConfig = {
@@ -65,8 +65,8 @@ export const signupWithEmail = async (
   // 2. Update displayName in Auth (visible in auth.currentUser)
   await updateProfile(user, { displayName: name });
 
-  // 3. Save additional profile data in Firestore
-  await setDoc(doc(db, "users", user.uid), {
+  // 3. Save additional profile data in both Firestore and Realtime Database
+  const profile = {
     uid: user.uid,
     name: name.trim(),
     email: email.toLowerCase(),
@@ -75,8 +75,12 @@ export const signupWithEmail = async (
     phone: phone.trim(),
     role,
     createdAt: new Date().toISOString(),
-    // You can add more fields later (e.g., photoURL, isVerified, etc.)
-  });
+  };
+
+  await Promise.all([
+    setDoc(doc(db, "users", user.uid), profile),
+    update(ref(realtimeDb, `users/${user.uid}`), { role }),
+  ]);
 
   return user;
 };
@@ -103,14 +107,19 @@ export const signInWithGoogle = async () => {
 
   // If it's a new user, save their profile to Firestore
   if (isNewUser) {
-    await setDoc(doc(db, "users", user.uid), {
+    const profile = {
       uid: user.uid,
       name: user.displayName || "Student",
       email: user.email?.toLowerCase(),
       photoURL: user.photoURL,
       role: "student",
       createdAt: new Date().toISOString(),
-    });
+    };
+
+    await Promise.all([
+      setDoc(doc(db, "users", user.uid), profile),
+      update(ref(realtimeDb, `users/${user.uid}`), { role: "student" }),
+    ]);
   }
 
   return user;

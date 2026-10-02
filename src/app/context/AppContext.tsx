@@ -12,7 +12,7 @@ import {
   onAuthStateChanged,
   User as FirebaseUser,
 } from "firebase/auth";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
@@ -62,6 +62,7 @@ export interface Course {
   semester: string;
   level: string;
   years: string[];
+  borrowedDepartments?: string[];
 }
 
 export interface Faculty extends StoredFaculty {}
@@ -237,6 +238,9 @@ export const useApp = () => {
   return context;
 };
 
+const normalizeUserRole = (value: unknown): User["role"] =>
+  value === "admin" ? "admin" : "student";
+
 // Mock Courses
 const MOCK_COURSES: Course[] = [
   {
@@ -368,15 +372,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
           activeUserId = firebaseUser.uid;
           setLoading(true);
           try {
-            const roleSnapshot = await get(
-              ref(realtimeDb, `users/${firebaseUser.uid}/role`),
-            ).catch(() => null);
+            const [roleSnapshot, profileSnapshot] = await Promise.all([
+              get(ref(realtimeDb, `users/${firebaseUser.uid}/role`)).catch(
+                () => null,
+              ),
+              getDoc(doc(db, "users", firebaseUser.uid)).catch(() => null),
+            ]);
             const realtimeRole = roleSnapshot?.val();
+            const profile = profileSnapshot?.exists() ? profileSnapshot.data() : {};
+            const resolvedRole = normalizeUserRole(
+              realtimeRole ?? profile.role,
+            );
+
             unsubscribeProfile = onSnapshot(
               doc(db, "users", firebaseUser.uid),
               (userDoc) => {
                 if (activeUserId !== firebaseUser.uid) return;
                 const profile = userDoc.exists() ? userDoc.data() : {};
+                const nextRole = normalizeUserRole(
+                  realtimeRole ?? profile.role,
+                );
                 setUser({
                   id: firebaseUser.uid,
                   name:
@@ -388,9 +403,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   department: profile.department || "",
                   level: profile.level || "",
                   phone: profile.phone || "",
-                  // Realtime Database is the authorization source used by the
-                  // admin request flow and database rules.
-                  role: realtimeRole === "admin" ? "admin" : "student",
+                  role: nextRole,
                 });
                 setLoading(false);
               },
@@ -404,7 +417,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   department: "",
                   level: "",
                   phone: "",
-                  role: realtimeRole === "admin" ? "admin" : "student",
+                  role: resolvedRole,
                 });
                 setLoading(false);
               },
@@ -441,8 +454,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   useEffect(() => {
     if (!user?.id) return;
     return onValue(ref(realtimeDb, `users/${user.id}/role`), (snapshot) => {
-      const role = snapshot.val() === "admin" ? "admin" : "student";
-      setUser((current) => (current ? { ...current, role } : current));
+      setUser((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          role: snapshot.exists()
+            ? normalizeUserRole(snapshot.val())
+            : current.role,
+        };
+      });
     });
   }, [user?.id]);
 
@@ -508,18 +528,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       password,
     );
     const firebaseUser = userCredential.user;
-
-    await setDoc(doc(db, "users", firebaseUser.uid), {
+    const profile = {
       name,
       email,
       department,
       level,
       role,
       createdAt: Date.now(),
-    });
-    if (role === "student") {
-      await update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role });
-    }
+    };
+
+    await Promise.all([
+      setDoc(doc(db, "users", firebaseUser.uid), profile),
+      update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role }),
+    ]);
   };
 
   const login = async (email: string, password: string) => {

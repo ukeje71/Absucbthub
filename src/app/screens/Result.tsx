@@ -709,7 +709,9 @@ export function Result() {
                             </div>
                             <details className="group mt-4 overflow-hidden rounded-2xl border border-primary/25 bg-primary/[0.06]">
                               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
-                                <span>View AI analysis &amp; detailed answer</span>
+                                <span>
+                                  View AI analysis &amp; detailed answer
+                                </span>
                                 <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                               </summary>
                               <div className="space-y-3 border-t border-primary/15 px-4 py-4 text-sm leading-6 text-zinc-300">
@@ -720,7 +722,8 @@ export function Result() {
                                   <p>{row.question.explanation}</p>
                                 ) : (
                                   <p>
-                                    No AI explanation is available for this question yet.
+                                    No AI explanation is available for this
+                                    question yet.
                                   </p>
                                 )}
                                 {row.question.options?.length > 0 && (
@@ -728,21 +731,28 @@ export function Result() {
                                     <p className="font-medium text-zinc-200">
                                       Answer choices
                                     </p>
-                                    {row.question.options.map((option, optionIndex) => (
-                                      <p
-                                        key={optionIndex}
-                                        className={
-                                          optionIndex === row.question.correctAnswer
-                                            ? "text-primary"
-                                            : "text-zinc-400"
-                                        }
-                                      >
-                                        {String.fromCharCode(65 + optionIndex)}. {option}
-                                        {optionIndex === row.question.correctAnswer
-                                          ? " — correct"
-                                          : ""}
-                                      </p>
-                                    ))}
+                                    {row.question.options.map(
+                                      (option, optionIndex) => (
+                                        <p
+                                          key={optionIndex}
+                                          className={
+                                            optionIndex ===
+                                            row.question.correctAnswer
+                                              ? "text-primary"
+                                              : "text-zinc-400"
+                                          }
+                                        >
+                                          {String.fromCharCode(
+                                            65 + optionIndex,
+                                          )}
+                                          . {option}
+                                          {optionIndex ===
+                                          row.question.correctAnswer
+                                            ? " — correct"
+                                            : ""}
+                                        </p>
+                                      ),
+                                    )}
                                   </div>
                                 )}
                               </div>

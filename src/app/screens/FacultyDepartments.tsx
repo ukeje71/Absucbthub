@@ -25,7 +25,10 @@ export function FacultyDepartments() {
   );
 
   const courseCountByDept = courses.reduce<Record<string, number>>((acc, c) => {
-    acc[c.department] = (acc[c.department] || 0) + 1;
+    const departmentIds = new Set([c.department, ...(c.borrowedDepartments || [])]);
+    departmentIds.forEach((departmentId) => {
+      acc[departmentId] = (acc[departmentId] || 0) + 1;
+    });
     return acc;
   }, {});
 

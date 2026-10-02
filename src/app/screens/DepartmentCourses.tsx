@@ -21,7 +21,9 @@ export function DepartmentCourses() {
 
   const department = departments.find((d) => d.id === departmentId);
   const departmentCourses = courses.filter(
-    (c) => c.department === departmentId,
+    (c) =>
+      c.department === departmentId ||
+      c.borrowedDepartments?.includes(departmentId || ""),
   );
 
   // Track per-course download status locally (idle | downloading | error)
@@ -69,7 +71,11 @@ export function DepartmentCourses() {
               return (
                 <div
                   key={course.id}
-                  onClick={() => navigate(`/course/${course.id}`)}
+                  onClick={() =>
+                    navigate(`/course/${course.id}`, {
+                      state: { departmentId },
+                    })
+                  }
                   className={`flex items-center gap-3 p-4 rounded-2xl border cursor-pointer transition-colors ${
                     isError
                       ? "border-red-400 bg-red-50"

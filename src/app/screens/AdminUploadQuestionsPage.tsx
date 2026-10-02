@@ -78,6 +78,13 @@ export function AdminUploadQuestionsPage() {
     }[]
   >([]);
 
+  const availableDepartments = departments.filter(
+    (department: any) => department.facultyId === selectedFacultyId,
+  );
+  const availableCourses = courses.filter(
+    (course: any) => course.department === selectedDepartmentId,
+  );
+
   const normalizeAiQuestion = (
     question: ExtractedQuestion,
   ): AiReviewQuestion => ({
@@ -445,7 +452,11 @@ export function AdminUploadQuestionsPage() {
               <Label>Faculty</Label>
               <Select
                 value={selectedFacultyId}
-                onValueChange={setSelectedFacultyId}
+                onValueChange={(facultyId) => {
+                  setSelectedFacultyId(facultyId);
+                  setSelectedDepartmentId("");
+                  setSelectedCourse("");
+                }}
               >
                 <SelectTrigger className="h-11 border-[#D7E4E8] bg-white text-[#1B4D5C]">
                   <SelectValue placeholder="Choose faculty" />

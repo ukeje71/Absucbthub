@@ -9,7 +9,8 @@ import {
   equalTo,
   type Unsubscribe,
 } from "firebase/database";
-import { realtimeDb } from "./firebase";
+import { doc, setDoc } from "firebase/firestore";
+import { db, realtimeDb } from "./firebase";
 
 export type AdminRequestStatus = "pending" | "approved" | "denied";
 
@@ -75,8 +76,11 @@ export async function resolveAdminRequest(
     [`adminRequests/${request.id}/status`]: status,
     [`adminRequests/${request.id}/resolvedAt`]: resolvedAt,
   };
+
   if (status === "approved") {
     changes[`users/${request.userId}/role`] = "admin";
+    await setDoc(doc(db, "users", request.userId), { role: "admin" }, { merge: true });
   }
+
   await update(ref(realtimeDb), changes);
 }

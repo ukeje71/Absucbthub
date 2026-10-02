@@ -10,6 +10,7 @@ import {
   Grid3x3,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Flag,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -347,6 +348,24 @@ export function CBTPractice() {
             })}
           </div>
 
+          <details className="group mt-6 overflow-hidden rounded-sm border border-primary/20 bg-primary/[0.04]">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+              <span>View AI analysis &amp; detailed answer</span>
+              <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-3 border-t border-primary/15 px-4 py-4 text-sm leading-6 text-zinc-300">
+              <p className="font-medium text-white">
+                Correct answer: {" "}
+                {String.fromCharCode(65 + currentQuestion.correctAnswer)}. {" "}
+                {currentQuestion.options[currentQuestion.correctAnswer]}
+              </p>
+              {currentQuestion.explanation?.trim() ? (
+                <p>{currentQuestion.explanation}</p>
+              ) : (
+                <p>No AI explanation is available for this question yet.</p>
+              )}
+            </div>
+          </details>
         </div>
       </div>
 

@@ -31,7 +31,12 @@ export function CourseSelection() {
   const department = departments.find((d) => d.id === departmentId);
 
   const departmentCourses = useMemo(
-    () => courses.filter((c) => c.department === departmentId),
+    () =>
+      courses.filter(
+        (c) =>
+          c.department === departmentId ||
+          c.borrowedDepartments?.includes(departmentId || ""),
+      ),
     [courses, departmentId],
   );
 
@@ -84,51 +89,54 @@ export function CourseSelection() {
 
         <div className="px-5 pb-4">
           <p className="text-zinc-500 text-sm">
-            Select at least {MIN_COURSES} courses. Once selected, past
-            questions are downloaded and fully available offline.
+            Select at least {MIN_COURSES} courses. Once selected, past questions
+            are downloaded and fully available offline.
           </p>
         </div>
 
         <div className="px-5 space-y-3">
-          {loadingCourses ? (
-            [...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#F5F6F7] rounded-2xl animate-pulse" />
-            ))
-          ) : (
-            departmentCourses.map((course) => {
-              const isSelected = selected.includes(course.id);
-              return (
-                <button
-                  key={course.id}
-                  onClick={() => toggleCourse(course.id)}
-                  className={`w-full flex items-center justify-between gap-3 p-4 rounded-2xl border transition-colors text-left ${
-                    isSelected
-                      ? "border-[#3ecf62] bg-[#F5FBF8]"
-                      : "border-[#EEF0F2]"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-full bg-[#E9F9F1] flex items-center justify-center shrink-0">
-                      <FileText className="w-5 h-5 text-[#3ecf62]" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-[#1B4D5C]">{course.title}</p>
-                      <p className="text-zinc-400 text-sm">{course.code}</p>
-                    </div>
-                  </div>
-                  <div
-                    className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+          {loadingCourses
+            ? [...Array(6)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-16 bg-[#F5F6F7] rounded-2xl animate-pulse"
+                />
+              ))
+            : departmentCourses.map((course) => {
+                const isSelected = selected.includes(course.id);
+                return (
+                  <button
+                    key={course.id}
+                    onClick={() => toggleCourse(course.id)}
+                    className={`w-full flex items-center justify-between gap-3 p-4 rounded-2xl border transition-colors text-left ${
                       isSelected
-                        ? "bg-[#3ecf62] border-[#3ecf62]"
-                        : "border-zinc-300"
+                        ? "border-[#3ecf62] bg-[#F5FBF8]"
+                        : "border-[#EEF0F2]"
                     }`}
                   >
-                    {isSelected && <Check className="w-4 h-4 text-white" />}
-                  </div>
-                </button>
-              );
-            })
-          )}
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-full bg-[#E9F9F1] flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-[#3ecf62]" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-[#1B4D5C]">
+                          {course.title}
+                        </p>
+                        <p className="text-zinc-400 text-sm">{course.code}</p>
+                      </div>
+                    </div>
+                    <div
+                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        isSelected
+                          ? "bg-[#3ecf62] border-[#3ecf62]"
+                          : "border-zinc-300"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-4 h-4 text-white" />}
+                    </div>
+                  </button>
+                );
+              })}
 
           {!loadingCourses && departmentCourses.length === 0 && (
             <p className="text-center text-zinc-400 text-sm py-12">
