@@ -39,6 +39,9 @@ type AiReviewQuestion = {
   questionNumber: number;
   questionText: string;
   options: Record<QuestionOptionKey, string | null>;
+  type: "objective" | "theory";
+  modelAnswer?: string;
+  markingPoints?: string;
   flagged?: "duplicate" | "possible missing questions" | "verify formatting";
   correctAnswer?: QuestionOptionKey;
   explanation?: string;
@@ -75,6 +78,8 @@ export function AdminUploadQuestionsPage() {
       explanation: string;
       category?: string;
       examFormat: "objective" | "theory";
+      modelAnswer?: string;
+      markingPoints?: string;
     }[]
   >([]);
 
@@ -98,6 +103,9 @@ export function AdminUploadQuestionsPage() {
       D: question.options?.D ?? null,
       E: question.options?.E ?? null,
     },
+    type: "objective",
+    modelAnswer: "",
+    markingPoints: "",
     flagged: question.flagged,
   });
 
@@ -114,7 +122,9 @@ export function AdminUploadQuestionsPage() {
         : 0,
     explanation: question.explanation || "",
     category: "AI reviewed",
-    examFormat: "objective" as const,
+    examFormat: question.type as "objective" | "theory",
+    modelAnswer: question.modelAnswer || "",
+    markingPoints: question.markingPoints || "",
   });
 
   const handleAiFileUpload = async (
@@ -179,6 +189,7 @@ export function AdminUploadQuestionsPage() {
           correctAnswer: match?.correctAnswer || question.correctAnswer,
           explanation: match?.explanation || question.explanation || "",
           confidence: match?.confidence || question.confidence || "low",
+          type: question.type ?? "objective",
         };
       });
 
@@ -215,7 +226,34 @@ export function AdminUploadQuestionsPage() {
           .map((letter) => question.options[letter as QuestionOptionKey] ?? "")
           .filter((option) => option.trim().length > 0);
 
-        if (!question.questionText.trim() || validOptions.length < 2) {
+        if (!question.questionText.trim()) {
+          return null;
+        }
+
+        if (question.type === "theory") {
+          if (!question.modelAnswer?.trim()) {
+            return null;
+          }
+
+          return {
+            questionNumber: question.questionNumber,
+            question: question.questionText,
+            options: ["A", "B", "C", "D", "E"].map(
+              (letter) => question.options[letter as QuestionOptionKey] ?? "",
+            ),
+            correctAnswer: 0,
+            explanation: question.explanation || "",
+            type: "theory" as const,
+            modelAnswer: question.modelAnswer || "",
+            markingPoints: question.markingPoints || "",
+            category: "AI reviewed",
+            examFormat: "theory" as const,
+            faculty: selectedFacultyId,
+            department: selectedDepartmentId,
+          };
+        }
+
+        if (validOptions.length < 2) {
           return null;
         }
 
@@ -231,27 +269,16 @@ export function AdminUploadQuestionsPage() {
           ),
           correctAnswer: answerIndex,
           explanation: question.explanation || "",
+          type: "objective" as const,
+          modelAnswer: "",
+          markingPoints: "",
           category: "AI reviewed",
           examFormat: "objective" as const,
           faculty: selectedFacultyId,
           department: selectedDepartmentId,
         };
       })
-      .filter(
-        (
-          question,
-        ): question is {
-          questionNumber: number;
-          question: string;
-          options: string[];
-          correctAnswer: number;
-          explanation: string;
-          category: string;
-          examFormat: "objective";
-          faculty: string;
-          department: string;
-        } => question !== null,
-      );
+      .filter((question): question is NonNullable<typeof question> => question !== null);
 
     if (payload.length === 0) {
       toast.error("At least one valid question is required before saving.");
@@ -376,18 +403,22 @@ export function AdminUploadQuestionsPage() {
 
     const invalidQuestions = questions.filter((q) => {
       if (!q.text.trim()) return true;
-      if (
-        q.examFormat === "objective" &&
-        q.options.filter((opt) => opt.trim()).length < 4
-      )
+      if (q.examFormat === "objective") {
+        if (q.options.filter((opt) => opt.trim()).length < 4) return true;
+      }
+      if (q.examFormat === "theory" && !q.explanation.trim()) {
         return true;
+      }
+      if (q.examFormat === "theory" && !q.modelAnswer?.trim()) {
+        return true;
+      }
       if (!q.explanation.trim()) return true;
       return false;
     });
 
     if (invalidQuestions.length > 0) {
       toast.error(
-        "All questions must have text, at least 4 options for objective questions, and an explanation.",
+        "All questions must have text, valid objective options or a theory model answer, and an explanation.",
       );
       return;
     }
@@ -404,6 +435,9 @@ export function AdminUploadQuestionsPage() {
           options: q.options,
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
+          type: q.examFormat,
+          modelAnswer: q.examFormat === "theory" ? q.modelAnswer ?? "" : "",
+          markingPoints: q.examFormat === "theory" ? q.markingPoints ?? "" : "",
           category: q.category || undefined,
           examFormat: q.examFormat,
           faculty: selectedFacultyId,

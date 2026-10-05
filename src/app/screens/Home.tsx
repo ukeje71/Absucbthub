@@ -38,13 +38,13 @@ export function Home() {
     useApp();
   const navigate = useNavigate();
 
-  //   useEffect(() => {
-  //   if (!isAuthenticated) {
-  //     navigate("/login");
-  //   } else if (user?.role === "admin") {
-  //     navigate("/admin");
-  //   }
-  // }, [isAuthenticated, user, navigate]);
+    useEffect(() => {
+    if (!isAuthenticated) {
+      navigate("/login");
+    } else if (user?.role === "admin") {
+      navigate("/admin");
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const activeSessions = sessions.filter((s) => !s.endTime);
   const recentCourses = Object.keys(progress)

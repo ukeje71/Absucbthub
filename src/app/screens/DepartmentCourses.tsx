@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Download, Check, AlertCircle } from "lucide-react";
 
@@ -14,6 +14,9 @@ export function DepartmentCourses() {
     isAuthenticated,
   } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const courseFilter =
+    (location.state as { level?: string; semester?: string } | null) || {};
 
   useEffect(() => {
     if (!isAuthenticated) navigate("/login");
@@ -22,8 +25,10 @@ export function DepartmentCourses() {
   const department = departments.find((d) => d.id === departmentId);
   const departmentCourses = courses.filter(
     (c) =>
-      c.department === departmentId ||
-      c.borrowedDepartments?.includes(departmentId || ""),
+      (c.department === departmentId ||
+        c.borrowedDepartments?.includes(departmentId || "")) &&
+      (!courseFilter.level || c.level === courseFilter.level) &&
+      (!courseFilter.semester || c.semester === courseFilter.semester),
   );
 
   // Track per-course download status locally (idle | downloading | error)

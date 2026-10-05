@@ -23,8 +23,11 @@ export interface StoredQuestion {
   options: string[];
   correctAnswer: number;
   explanation: string;
+  type?: "objective" | "theory";
+  modelAnswer?: string;
+  markingPoints?: string;
   category?: string;
-  examFormat: "objective" | "theory";
+  examFormat?: "objective" | "theory";
   faculty?: string;
   department?: string;
   createdBy?: string;
@@ -72,8 +75,11 @@ export async function saveQuestionSetToFirestore(
     options: string[];
     correctAnswer: number;
     explanation: string;
+    type?: "objective" | "theory";
+    modelAnswer?: string;
+    markingPoints?: string;
     category?: string;
-    examFormat: "objective" | "theory";
+    examFormat?: "objective" | "theory";
     faculty?: string;
     department?: string;
     courseCode?: string;
@@ -90,8 +96,11 @@ export async function saveQuestionSetToFirestore(
       options: q.options.map((opt) => opt.trim()),
       correctAnswer: q.correctAnswer,
       explanation: q.explanation.trim(),
+      type: q.type ?? q.examFormat ?? "objective",
+      modelAnswer: q.modelAnswer?.trim() || "",
+      markingPoints: q.markingPoints?.trim() || "",
       category: q.category?.trim(),
-      examFormat: q.examFormat,
+      examFormat: q.type ?? q.examFormat ?? "objective",
       faculty: q.faculty,
       department: q.department,
       createdBy,

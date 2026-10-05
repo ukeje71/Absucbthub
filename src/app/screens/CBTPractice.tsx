@@ -59,12 +59,19 @@ export function CBTPractice() {
   const [questions, setQuestions] = useState<StoredQuestion[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
+  const [revealedAnswers, setRevealedAnswers] = useState<number[]>([]);
 
   // Auth redirect
   useEffect(() => {
     if (!isAuthenticated) navigate("/login");
     else if (user?.role === "admin") navigate("/admin");
   }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (session?.endTime) {
+      navigate(`/result/${session.id}`, { replace: true });
+    }
+  }, [session?.endTime, session?.id, navigate]);
 
   // Load questions - FIXED: Run only once per session
   useEffect(() => {
@@ -178,6 +185,24 @@ export function CBTPractice() {
     }));
   };
 
+  const handleBackToDepartment = () => {
+    if (!session) {
+      navigate("/library", { replace: true });
+      return;
+    }
+
+    const targetDepartmentId = session.departmentId || "";
+    const targetState = {
+      level: session.level || "",
+      semester: session.semester || "",
+    };
+
+    navigate(
+      targetDepartmentId ? `/library/${targetDepartmentId}` : "/library",
+      { replace: true, state: targetState },
+    );
+  };
+
   const handleNext = () => {
     if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
@@ -201,13 +226,19 @@ export function CBTPractice() {
   const handleSubmit = () => {
     if (!sessionId) return;
     const correctAnswers = questions.reduce(
-      (total, question, index) =>
-        total + (selectedAnswers[index] === question.correctAnswer ? 1 : 0),
+      (total, question, index) => {
+        const answer = selectedAnswers[index];
+        if (answer === undefined) return total;
+        const type = question.type ?? "objective";
+        return total + (type === "theory"
+          ? answer === 1 ? 1 : 0
+          : answer === question.correctAnswer ? 1 : 0);
+      },
       0,
     );
     const score = Math.round((correctAnswers / questions.length) * 100);
-    completeCBTSession(sessionId, score);
-    navigate(`/result/${sessionId}`);
+    completeCBTSession(sessionId, score, selectedAnswers);
+    navigate(`/result/${sessionId}`, { replace: true });
   };
 
   return (
@@ -217,7 +248,7 @@ export function CBTPractice() {
         <div className="max-w-screen-sm mx-auto p-4">
           <div className="flex items-center justify-between mb-3">
             <button
-              onClick={() => navigate(-1)}
+              onClick={handleBackToDepartment}
               className="flex items-center gap-2 text-zinc-400 hover:text-white"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -320,8 +351,12 @@ export function CBTPractice() {
             </p>
           </Card>
 
+          {currentQuestion.type !== "theory" && (
           <div className="space-y-3">
-            {currentQuestion.options.map((option, index) => {
+            {currentQuestion.options
+              .map((option, index) => ({ option, index }))
+              .filter(({ option }) => option?.trim())
+              .map(({ option, index }) => {
               const isSelected =
                 selectedAnswers[currentQuestionIndex] === index;
               const optionLabel = String.fromCharCode(65 + index);
@@ -347,7 +382,36 @@ export function CBTPractice() {
               );
             })}
           </div>
+          )}
 
+          {currentQuestion.type === "theory" ? (
+            <div className="mt-6 space-y-4 rounded-sm border border-primary/20 bg-accent p-4">
+              {!revealedAnswers.includes(currentQuestionIndex) ? (
+                <Button
+                  variant="outline"
+                  onClick={() => setRevealedAnswers((previous) => [...previous, currentQuestionIndex])}
+                >
+                  Show Answer
+                </Button>
+              ) : (
+                <>
+                  <div className="space-y-2 text-sm">
+                    <p><span className="font-semibold">Model answer:</span> {currentQuestion.modelAnswer || "No model answer available."}</p>
+                    {currentQuestion.explanation && <p>{currentQuestion.explanation}</p>}
+                    {currentQuestion.markingPoints && <p><span className="font-semibold">Marking points:</span> {currentQuestion.markingPoints}</p>}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button onClick={() => handleAnswerSelect(1)} aria-pressed={selectedAnswers[currentQuestionIndex] === 1}>
+                      Got it
+                    </Button>
+                    <Button variant="outline" onClick={() => handleAnswerSelect(0)} aria-pressed={selectedAnswers[currentQuestionIndex] === 0}>
+                      Missed it
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
           <details className="group mt-6 overflow-hidden rounded-sm border border-primary/20 bg-primary/[0.04]">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
               <span>View AI analysis &amp; detailed answer</span>
@@ -366,6 +430,7 @@ export function CBTPractice() {
               )}
             </div>
           </details>
+          )}
         </div>
       </div>
 

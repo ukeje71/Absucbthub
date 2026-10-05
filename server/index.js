@@ -230,6 +230,7 @@ async function retryGeminiRequest(fn, retries = 1) {
       if (attempt >= retries) {
         throw error;
       }
+      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
     }
   }
 
@@ -271,13 +272,15 @@ async function answerWithGemini(questions) {
   const model = getModel('gemini-3.6-flash');
   const prompt = `You are reviewing extracted multiple-choice questions. For each item, choose the most likely correct answer and provide an explanation. Important: mark confidence as "low" whenever there is any meaningful uncertainty. Never fabricate certainty. Return only valid JSON with this schema: [{"questionNumber": 1, "correctAnswer": "A", "explanation": "...", "confidence": "high"}]. Keep explanations study-friendly and explain why correct answer is right and briefly why others are less likely. Input questions: ${JSON.stringify(questions)}`;
 
-  const result = await model.generateContent({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseSchema: answerSchema,
-    },
-  });
+  const result = await retryGeminiRequest(() =>
+    model.generateContent({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: answerSchema,
+      },
+    }),
+  1);
 
   const rawText = result.response.text();
   const parsed = parseJsonResponse(rawText);

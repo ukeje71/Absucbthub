@@ -81,12 +81,18 @@ export interface Question {
   correctAnswer: number;
   explanation?: string;
   category?: string;
+  type?: "objective" | "theory";
+  modelAnswer?: string;
+  markingPoints?: string;
 }
 
 export interface CBTSession {
   id: string;
   courseId: string;
   courseTitle: string;
+  departmentId: string;
+  level: string;
+  semester: string;
   year: string;
   startTime: number;
   endTime?: number;
@@ -157,7 +163,11 @@ interface AppContextType {
 
   createCBTSession: (courseId: string, year: string) => string;
   updateCBTSession: (sessionId: string, updates: Partial<CBTSession>) => void;
-  completeCBTSession: (sessionId: string, score: number) => void;
+  completeCBTSession: (
+    sessionId: string,
+    score: number,
+    answers?: Record<number, number>,
+  ) => void;
   toggleBookmark: (questionId: string) => void;
   toggleDownload: (courseId: string) => Promise<void>;
   getOfflineQuestions: (courseId: string) => StoredQuestion[];
@@ -175,8 +185,11 @@ interface AppContextType {
       options: string[];
       correctAnswer: number;
       explanation: string;
+      type?: "objective" | "theory";
+      modelAnswer?: string;
+      markingPoints?: string;
       category?: string;
-      examFormat: "objective" | "theory";
+      examFormat?: "objective" | "theory";
       faculty?: string;
       department?: string;
     }[],
@@ -568,6 +581,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       id: sessionId,
       courseId,
       courseTitle: course?.title || "",
+      departmentId: course?.department || "",
+      level: course?.level || "",
+      semester: course?.semester || "",
       year,
       startTime: Date.now(),
       answers: {},
@@ -593,12 +609,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     localStorage.setItem("absu_sessions", JSON.stringify(updated));
   };
 
-  const completeCBTSession = (sessionId: string, score: number) => {
+  const completeCBTSession = (
+    sessionId: string,
+    score: number,
+    answers?: Record<number, number>,
+  ) => {
     const session = sessions.find((s) => s.id === sessionId);
     if (!session) return;
 
     const updatedSessions = sessions.map((s) =>
-      s.id === sessionId ? { ...s, endTime: Date.now(), score } : s,
+      s.id === sessionId
+        ? { ...s, ...(answers ? { answers } : {}), endTime: Date.now(), score }
+        : s,
     );
     setSessions(updatedSessions);
     localStorage.setItem("absu_sessions", JSON.stringify(updatedSessions));
@@ -681,8 +703,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       options: string[];
       correctAnswer: number;
       explanation: string;
+      type?: "objective" | "theory";
+      modelAnswer?: string;
+      markingPoints?: string;
       category?: string;
-      examFormat: "objective" | "theory";
+      examFormat?: "objective" | "theory";
       faculty?: string;
       department?: string;
     }[],
