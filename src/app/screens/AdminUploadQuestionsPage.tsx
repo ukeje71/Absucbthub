@@ -39,7 +39,7 @@ type AiReviewQuestion = {
   questionNumber: number;
   questionText: string;
   options: Record<QuestionOptionKey, string | null>;
-  type: "objective" | "theory";
+  type: "" | "objective" | "theory";
   modelAnswer?: string;
   markingPoints?: string;
   flagged?: "duplicate" | "possible missing questions" | "verify formatting";
@@ -103,7 +103,7 @@ export function AdminUploadQuestionsPage() {
       D: question.options?.D ?? null,
       E: question.options?.E ?? null,
     },
-    type: "objective",
+    type: "",
     modelAnswer: "",
     markingPoints: "",
     flagged: question.flagged,
@@ -167,15 +167,21 @@ export function AdminUploadQuestionsPage() {
       return;
     }
 
+    if (aiReviewQuestions.some((question) => !question.type)) {
+      toast.error("Choose Objective or Theory for every extracted question first.");
+      return;
+    }
+
     setIsProcessingAiAnswers(true);
     setProcessingStatus("Generating answers for the extracted batch...");
 
     try {
       const extractedPayload = aiReviewQuestions.map((question) => ({
-        questionNumber: question.questionNumber,
-        questionText: question.questionText,
-        options: question.options,
-      }));
+          questionNumber: question.questionNumber,
+          questionText: question.questionText,
+          options: question.options,
+          type: question.type as "objective" | "theory",
+        }));
 
       const aiAnswers = await answerQuestionsFromExtraction(extractedPayload);
 
@@ -189,7 +195,9 @@ export function AdminUploadQuestionsPage() {
           correctAnswer: match?.correctAnswer || question.correctAnswer,
           explanation: match?.explanation || question.explanation || "",
           confidence: match?.confidence || question.confidence || "low",
-          type: question.type ?? "objective",
+          type: question.type,
+          modelAnswer: match?.modelAnswer || question.modelAnswer || "",
+          markingPoints: match?.markingPoints || question.markingPoints || "",
         };
       });
 
@@ -220,13 +228,18 @@ export function AdminUploadQuestionsPage() {
       return;
     }
 
+    if (aiReviewQuestions.some((question) => !question.type)) {
+      toast.error("Choose Objective or Theory for every extracted question.");
+      return;
+    }
+
     const payload = aiReviewQuestions
       .map((question) => {
         const validOptions = ["A", "B", "C", "D", "E"]
           .map((letter) => question.options[letter as QuestionOptionKey] ?? "")
           .filter((option) => option.trim().length > 0);
 
-        if (!question.questionText.trim()) {
+        if (!question.questionText.trim() || !question.type) {
           return null;
         }
 
@@ -665,6 +678,33 @@ export function AdminUploadQuestionsPage() {
                   </div>
 
                   <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label className="text-[#1B4D5C]">Question type</Label>
+                      <Select
+                        value={question.type}
+                        onValueChange={(value) =>
+                          setAiReviewQuestions((prev) =>
+                            prev.map((item) =>
+                              item.id === question.id
+                                ? {
+                                    ...item,
+                                    type: value as "objective" | "theory",
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      >
+                        <SelectTrigger className="h-10 border-[#D7E4E8] bg-white text-[#1B4D5C]">
+                          <SelectValue placeholder="Choose question type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="objective">Objective</SelectItem>
+                          <SelectItem value="theory">Theory</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
                     <textarea
                       value={question.questionText}
                       onChange={(e) =>
@@ -680,38 +720,80 @@ export function AdminUploadQuestionsPage() {
                       className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
                     />
 
-                    <div className="grid gap-3 md:grid-cols-2">
-                      {(["A", "B", "C", "D", "E"] as QuestionOptionKey[]).map(
-                        (letter) => (
-                          <div key={letter} className="flex gap-2">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#E9F9F1] text-sm font-semibold text-[#1B4D5C]">
-                              {letter}
-                            </span>
-                            <input
-                              value={question.options[letter] ?? ""}
-                              onChange={(e) =>
-                                setAiReviewQuestions((prev) =>
-                                  prev.map((item) =>
-                                    item.id === question.id
-                                      ? {
-                                          ...item,
-                                          options: {
-                                            ...item.options,
-                                            [letter]: e.target.value,
-                                          },
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="flex-1 rounded-sm border border-[#D7E4E8] bg-white px-3 py-2 text-sm text-[#1B4D5C]"
-                            />
-                          </div>
-                        ),
-                      )}
-                    </div>
+                    {question.type === "objective" && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {(["A", "B", "C", "D", "E"] as QuestionOptionKey[]).map(
+                          (letter) => (
+                            <div key={letter} className="flex gap-2">
+                              <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#E9F9F1] text-sm font-semibold text-[#1B4D5C]">
+                                {letter}
+                              </span>
+                              <input
+                                value={question.options[letter] ?? ""}
+                                onChange={(e) =>
+                                  setAiReviewQuestions((prev) =>
+                                    prev.map((item) =>
+                                      item.id === question.id
+                                        ? {
+                                            ...item,
+                                            options: {
+                                              ...item.options,
+                                              [letter]: e.target.value,
+                                            },
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="flex-1 rounded-sm border border-[#D7E4E8] bg-white px-3 py-2 text-sm text-[#1B4D5C]"
+                              />
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    )}
+
+                    {question.type === "theory" && (
+                      <>
+                        <div className="space-y-2">
+                          <Label className="text-[#1B4D5C]">Model answer</Label>
+                          <textarea
+                            value={question.modelAnswer || ""}
+                            onChange={(event) =>
+                              setAiReviewQuestions((prev) =>
+                                prev.map((item) =>
+                                  item.id === question.id
+                                    ? { ...item, modelAnswer: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            rows={4}
+                            className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[#1B4D5C]">Marking points</Label>
+                          <textarea
+                            value={question.markingPoints || ""}
+                            onChange={(event) =>
+                              setAiReviewQuestions((prev) =>
+                                prev.map((item) =>
+                                  item.id === question.id
+                                    ? { ...item, markingPoints: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            rows={3}
+                            className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
+                          />
+                        </div>
+                      </>
+                    )}
 
                     <div className="grid gap-3 md:grid-cols-2">
+                      {question.type === "objective" && (
                       <div className="space-y-2">
                         <Label className="text-[#1B4D5C]">
                           AI suggested answer
@@ -745,6 +827,7 @@ export function AdminUploadQuestionsPage() {
                           </SelectContent>
                         </Select>
                       </div>
+                      )}
 
                       <div className="space-y-2">
                         <Label className="text-[#1B4D5C]">Confidence</Label>

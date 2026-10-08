@@ -38,6 +38,8 @@ const upload = multer({
 const uploadMany = upload.array('file', 20);
 
 const apiKey = process.env.GEMINI_API_KEY;
+const openRouterApiKey = process.env.OPENROUTER_API_KEY;
+const openRouterModel = process.env.OPENROUTER_MODEL || 'openrouter/free';
 
 if (!apiKey) {
   console.warn('GEMINI_API_KEY is not set. AI routes will fail until it is configured.');
@@ -268,27 +270,50 @@ async function extractWithGemini(fileBuffer, mimeType, pageRangeText = '') {
   return normalizeQuestions(parseJsonResponse(rawText));
 }
 
-async function answerWithGemini(questions) {
-  const model = getModel('gemini-3.6-flash');
-  const prompt = `You are reviewing extracted multiple-choice questions. For each item, choose the most likely correct answer and provide an explanation. Important: mark confidence as "low" whenever there is any meaningful uncertainty. Never fabricate certainty. Return only valid JSON with this schema: [{"questionNumber": 1, "correctAnswer": "A", "explanation": "...", "confidence": "high"}]. Keep explanations study-friendly and explain why correct answer is right and briefly why others are less likely. Input questions: ${JSON.stringify(questions)}`;
+async function callOpenRouter(prompt) {
+  if (!openRouterApiKey) {
+    throw new Error('OPENROUTER_API_KEY is not configured on the server.');
+  }
 
-  const result = await retryGeminiRequest(() =>
-    model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseSchema: answerSchema,
-      },
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openRouterApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: openRouterModel,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.1,
     }),
-  1);
+  });
 
-  const rawText = result.response.text();
-  const parsed = parseJsonResponse(rawText);
+  if (!response.ok) {
+    const responseText = await response.text();
+    throw new Error(`OpenRouter error ${response.status}: ${responseText}`);
+  }
+
+  const completion = await response.json();
+  return completion.choices?.[0]?.message?.content;
+}
+
+async function answerWithOpenRouter(questions) {
+  const prompt = `Answer these exam questions. Treat your output as an AI suggestion that must be checked by a human. Never guess; set confidence to low when uncertain. For objective questions, return correctAnswer as an option letter and a concise explanation. For theory questions, return a concise modelAnswer and markingPoints. Return only a JSON array with one object per question, containing questionNumber, confidence, explanation, and the fields appropriate to its type. Questions: ${JSON.stringify(questions)}`;
+  const parsed = parseJsonResponse(await callOpenRouter(prompt));
   if (!Array.isArray(parsed)) {
-    throw new Error('Gemini answer payload was not an array');
+    throw new Error('OpenRouter answer payload was not an array');
   }
 
   return parsed;
+}
+
+async function generateQuestionWithOpenRouter(question, courseId, year) {
+  const prompt = `Create four plausible multiple-choice options for the exam question below. Return only a JSON object with options (an array of four strings), correctAnswer (zero-based index), and explanation. Do not invent facts if ambiguous. Course: ${courseId || 'General'}; year: ${year || 'General'}. Question: ${question}`;
+  const result = parseJsonResponse(await callOpenRouter(prompt));
+  if (!Array.isArray(result.options) || result.options.length < 4) {
+    throw new Error('OpenRouter did not return four answer options.');
+  }
+  return result;
 }
 
 // Shared extraction logic used by both /extract and /process
@@ -398,8 +423,15 @@ async function handleAnswerRequest(req, res) {
       return res.status(400).json({ error: 'No questions provided for answer generation.' });
     }
 
-    const sanitized = normalizeQuestions(questions);
-    const results = await answerWithGemini(sanitized);
+    const sanitized = questions
+      .map((question) => {
+        const normalized = sanitizeQuestion(question);
+        return normalized
+          ? { ...normalized, type: question.type === 'theory' ? 'theory' : 'objective' }
+          : null;
+      })
+      .filter(Boolean);
+    const results = await answerWithOpenRouter(sanitized);
 
     return res.json(results);
   } catch (error) {
@@ -413,6 +445,29 @@ async function handleAnswerRequest(req, res) {
 
 app.post('/questions/answer', handleAnswerRequest);
 app.post('/api/questions/answer', handleAnswerRequest);
+
+async function handleGenerateAnswerRequest(req, res) {
+  try {
+    const question = String(req.body?.question || '').trim();
+    if (!question) {
+      return res.status(400).json({ error: 'Question text is required.' });
+    }
+    const result = await generateQuestionWithOpenRouter(
+      question,
+      req.body?.courseId,
+      req.body?.year,
+    );
+    return res.json(result);
+  } catch (error) {
+    console.error('Answer generation failed:', error);
+    return res.status(500).json({
+      error: `Answer stage failed: ${error instanceof Error ? error.message : 'Unknown answer error'}`,
+    });
+  }
+}
+
+app.post('/generate-answer', handleGenerateAnswerRequest);
+app.post('/api/generate-answer', handleGenerateAnswerRequest);
 
 async function handleProcessRequest(req, res) {
   try {
@@ -436,7 +491,7 @@ async function handleProcessRequest(req, res) {
       return res.status(400).json({ error: 'No questions were extracted from the uploaded file.' });
     }
 
-    const answers = await answerWithGemini(normalizeQuestions(extraction.questions));
+    const answers = await answerWithOpenRouter(extraction.questions);
 
     return res.json({
       questions: extraction.questions,
@@ -457,4 +512,5 @@ app.post('/api/questions/process', uploadMany, handleProcessRequest);
 app.listen(PORT, () => {
   console.log(`ABSU CBT Hub AI backend running on port ${PORT}`);
   console.log(`Loaded GEMINI_API_KEY: ${apiKey ? 'present' : 'missing'}`);
+  console.log(`Loaded OPENROUTER_API_KEY: ${openRouterApiKey ? 'present' : 'missing'}`);
 });

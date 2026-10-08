@@ -15,9 +15,11 @@ export interface ExtractedQuestion {
 
 export interface QuestionAnswerSuggestion {
   questionNumber: number;
-  correctAnswer: QuestionOptionKey;
+  correctAnswer?: QuestionOptionKey;
   explanation: string;
   confidence: "high" | "low";
+  modelAnswer?: string;
+  markingPoints?: string;
 }
 
 function getAiApiBaseUrl(): string {
@@ -137,6 +139,7 @@ export async function answerQuestionsFromExtraction(
     questionNumber: number;
     questionText: string;
     options: Record<QuestionOptionKey, string | null>;
+    type: "objective" | "theory";
   }>,
 ): Promise<QuestionAnswerSuggestion[]> {
   const payload = {

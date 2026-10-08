@@ -12,23 +12,20 @@ import { db } from "../../lib/firebase";
 import { StoredQuestion } from "../../lib/questionStorage";
 import {
   ArrowLeft,
-  Trophy,
+  Award,
+  BookOpenCheck,
+  CheckCircle2,
+  CircleHelp,
+  Clock3,
+  Download,
+  RotateCcw,
   Target,
   TrendingUp,
-  Clock,
-  CheckCircle,
+  TrendingDown,
   XCircle,
-  RotateCcw,
-  Home,
-  Download,
-  ChevronDown,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Card } from "../components/ui/card";
-import { Progress } from "../components/ui/progress";
-import { Badge } from "../components/ui/badge";
 
-type ResultTab = "overview" | "breakdown" | "review" | "weak";
 type FilterMode = "all" | "correct" | "incorrect" | "unanswered";
 
 const formatMinutes = (ms: number) => {
@@ -61,10 +58,8 @@ export function Result() {
   const [questions, setQuestions] = useState<StoredQuestion[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ResultTab>("overview");
   const [showReview, setShowReview] = useState(false);
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
-  const [selectedTopic, setSelectedTopic] = useState<string>("all");
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -215,17 +210,9 @@ export function Result() {
   const filteredQuestions = useMemo(() => {
     return questionSummary.rows.filter((row) => {
       if (filterMode !== "all" && row.status !== filterMode) return false;
-      if (selectedTopic !== "all" && row.topic !== selectedTopic) return false;
       return true;
     });
-  }, [filterMode, questionSummary.rows, selectedTopic]);
-
-  const topicOptions = useMemo(() => {
-    const topics = Array.from(
-      new Set(questionSummary.rows.map((row) => row.topic)),
-    );
-    return ["all", ...topics];
-  }, [questionSummary.rows]);
+  }, [filterMode, questionSummary.rows]);
 
   const previousAttempts = useMemo(() => {
     if (!session) return [];
@@ -233,17 +220,41 @@ export function Result() {
       .filter(
         (candidate) =>
           candidate.courseId === session.courseId &&
+          candidate.year === session.year &&
           candidate.id !== session.id &&
           candidate.endTime !== undefined,
       )
       .sort((a, b) => (b.endTime || 0) - (a.endTime || 0));
   }, [session, sessions]);
 
-  const score = questionSummary.scorePercent;
+  const score = questionSummary.totals.total
+    ? questionSummary.scorePercent
+    : session?.score ?? 0;
   const timeTaken =
     session?.startTime && session?.endTime
       ? formatMinutes(session.endTime - session.startTime)
       : "N/A";
+  const previousScoredAttempt = previousAttempts.find(
+    (attempt) => attempt.score !== undefined,
+  );
+  const scoreChange =
+    previousScoredAttempt?.score === undefined
+      ? undefined
+      : score - previousScoredAttempt.score;
+  const averageTimePerQuestion =
+    session?.startTime && session?.endTime && questionSummary.totals.total
+      ? `${Math.round((session.endTime - session.startTime) / questionSummary.totals.total / 1000)}s`
+      : "N/A";
+  const bestTopic = [...questionSummary.topics]
+    .filter((topic) => topic.total >= 2)
+    .sort((a, b) => b.accuracy - a.accuracy)[0];
+  const focusTopic = questionSummary.topics[0];
+  const resultMessage =
+    score >= 80
+      ? "Excellent work. Your preparation is showing."
+      : score >= 50
+        ? "Good progress. A little focused review can lift your score."
+        : "Every attempt is useful data. Review the missed questions and try again.";
 
   const handleExportReport = useCallback(() => {
     const rows = [
@@ -306,115 +317,281 @@ export function Result() {
   };
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground">
-      <section className="mx-auto max-w-screen-sm space-y-6">
-        <header className="space-y-1">
-          <p className="text-sm text-muted-foreground">
-            {course.code} · {course.title}
-          </p>
-          <h1 className="text-2xl font-semibold">
-            {showReview ? "Answer review" : "Exam result"}
-          </h1>
+    <main className="min-h-screen bg-background px-4 py-6 text-foreground sm:py-10">
+      <section className="mx-auto max-w-3xl space-y-6">
+        <header className="flex items-start gap-3">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handleBackToCourses}
+            aria-label="Back to courses"
+            className="mt-1 shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-muted-foreground">
+              {course.code} · {course.title}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold">
+              {showReview ? "Answer review" : "Practice report"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {session.year} exam practice
+              {session.endTime
+                ? ` · ${new Date(session.endTime).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+                : ""}
+            </p>
+          </div>
         </header>
 
         {!showReview ? (
-          <div className="space-y-6 rounded-md border border-border bg-card p-6">
-            <div>
-              <p className="text-5xl font-bold tabular-nums">
-                {questionSummary.totals.correct}/{questionSummary.totals.total}
+          <>
+            <section className="overflow-hidden rounded-lg border border-[#cdebd8] bg-card">
+              <div className="grid gap-6 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold text-secondary">
+                    <Award className="h-4 w-4" />
+                    {score >= 50 ? "Pass mark reached" : "Keep building your score"}
+                  </div>
+                  <h2 className="mt-3 text-2xl font-bold sm:text-3xl">
+                    {score >= 80 ? "Excellent work" : score >= 50 ? "Good progress" : "Your next attempt starts here"}
+                  </h2>
+                  <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
+                    {resultMessage}
+                  </p>
+                  {scoreChange !== undefined && (
+                    <p className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-[#edf8f1] px-3 py-1.5 text-sm font-semibold text-[#18794e]">
+                      {scoreChange > 0 ? (
+                        <TrendingUp className="h-4 w-4" />
+                      ) : scoreChange < 0 ? (
+                        <TrendingDown className="h-4 w-4" />
+                      ) : (
+                        <Target className="h-4 w-4" />
+                      )}
+                      {scoreChange > 0 ? `Up ${scoreChange} points` : scoreChange < 0 ? `Down ${Math.abs(scoreChange)} points` : "Same score"} from your last {session.year} attempt
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-4 sm:flex-col sm:gap-1 sm:text-center">
+                  <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-full border-[6px] border-[#d8f2e2] bg-[#f5fbf7] sm:h-32 sm:w-32">
+                    <span className="text-3xl font-bold tabular-nums text-[#18794e] sm:text-4xl">
+                      {score}%
+                    </span>
+                    <span className="text-xs text-muted-foreground">score</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {loadingQuestions
+                      ? "Loading question details..."
+                      : `${questionSummary.totals.correct} of ${questionSummary.totals.total} correct`}
+                  </p>
+                </div>
+              </div>
+              {!loadingQuestions && questionSummary.totals.total > 0 && (
+                <div className="flex h-2 w-full bg-[#f7dddd]" aria-label="Answer breakdown">
+                  <div
+                    className="h-full bg-primary transition-all"
+                    style={{ width: `${(questionSummary.totals.correct / questionSummary.totals.total) * 100}%` }}
+                  />
+                  <div
+                    className="h-full bg-[#e9aa67]"
+                    style={{ width: `${(questionSummary.totals.unanswered / questionSummary.totals.total) * 100}%` }}
+                  />
+                </div>
+              )}
+            </section>
+
+            <section aria-label="Attempt statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: "Correct", value: loadingQuestions ? "—" : questionSummary.totals.correct, icon: CheckCircle2, color: "text-[#18794e]" },
+                { label: "Missed", value: loadingQuestions ? "—" : questionSummary.totals.incorrect, icon: XCircle, color: "text-destructive" },
+                { label: "Skipped", value: loadingQuestions ? "—" : questionSummary.totals.unanswered, icon: CircleHelp, color: "text-[#b06b23]" },
+                { label: "Time taken", value: timeTaken, icon: Clock3, color: "text-secondary" },
+              ].map(({ label, value, icon: Icon, color }) => (
+                <div key={label} className="rounded-lg border border-border bg-card p-4">
+                  <div className={`flex items-center gap-2 text-xs font-medium text-muted-foreground`}>
+                    <Icon className={`h-4 w-4 ${color}`} />
+                    {label}
+                  </div>
+                  <p className="mt-3 text-xl font-bold tabular-nums">{value}</p>
+                </div>
+              ))}
+            </section>
+
+            <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
+              <div className="flex items-center gap-2">
+                <Target className="h-5 w-5 text-secondary" />
+                <h2 className="text-lg font-bold">How you practised</h2>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-y-5 sm:grid-cols-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Questions</p>
+                  <p className="mt-1 font-semibold">{loadingQuestions ? "Loading" : questionSummary.totals.total}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Completion</p>
+                  <p className="mt-1 font-semibold">
+                    {loadingQuestions || !questionSummary.totals.total
+                      ? "—"
+                      : `${Math.round(((questionSummary.totals.total - questionSummary.totals.unanswered) / questionSummary.totals.total) * 100)}%`}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Avg. time / question</p>
+                  <p className="mt-1 font-semibold">{averageTimePerQuestion}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Previous attempt</p>
+                  <p className="mt-1 font-semibold">
+                    {previousScoredAttempt ? `${previousScoredAttempt.score}%` : "First attempt"}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {questionsError ? (
+              <p role="alert" className="rounded-md border border-destructive/30 bg-card p-4 text-sm text-destructive">
+                {questionsError}
               </p>
-              <p className="mt-1 text-xl text-primary">{score}%</p>
-            </div>
-            <p
-              className={`text-lg font-semibold ${
-                score >= 50 ? "text-primary" : "text-secondary"
-              }`}
-            >
-              {score >= 50 ? "Pass" : "Fail"}
-            </p>
-            <div className="grid grid-cols-3 gap-3 border-y border-border py-4 text-center">
+            ) : loadingQuestions ? (
+              <p className="text-sm text-muted-foreground">Loading topic insights...</p>
+            ) : questionSummary.topics.length > 0 ? (
+              <section className="rounded-lg border border-border bg-card p-5 sm:p-6">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-bold">Topic performance</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">See what feels solid and where a quick review can help.</p>
+                  </div>
+                  <BookOpenCheck className="mt-1 h-5 w-5 shrink-0 text-secondary" />
+                </div>
+                <div className="mt-5 space-y-4">
+                  {questionSummary.topics.map((topic) => (
+                    <div key={topic.topic}>
+                      <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                        <span className="truncate font-medium">{topic.topic}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          {topic.correct}/{topic.total} · {topic.accuracy}%
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full ${topic.accuracy >= 70 ? "bg-primary" : topic.accuracy >= 50 ? "bg-[#e9aa67]" : "bg-destructive"}`}
+                          style={{ width: `${topic.accuracy}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+                  {bestTopic && (
+                    <p className="text-sm leading-5">
+                      <span className="font-semibold text-[#18794e]">Strongest: {bestTopic.topic}.</span>{" "}
+                      {bestTopic.accuracy}% accuracy across {bestTopic.total} questions.
+                    </p>
+                  )}
+                  {focusTopic && (
+                    <p className="text-sm leading-5">
+                      <span className="font-semibold text-secondary">Review next: {focusTopic.topic}.</span>{" "}
+                      {focusTopic.incorrect + focusTopic.unanswered} question{focusTopic.incorrect + focusTopic.unanswered === 1 ? "" : "s"} to revisit.
+                    </p>
+                  )}
+                </div>
+              </section>
+            ) : null}
+
+            <section className="flex flex-col gap-3 rounded-lg border border-[#cdebd8] bg-[#f5fbf7] p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xl font-semibold">
-                  {questionSummary.totals.correct}
+                <h2 className="font-bold">Make this attempt count</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Review missed answers, then take another run at {course.code}.
                 </p>
-                <p className="text-sm text-muted-foreground">Correct</p>
               </div>
-              <div>
-                <p className="text-xl font-semibold">
-                  {questionSummary.totals.incorrect}
-                </p>
-                <p className="text-sm text-muted-foreground">Wrong</p>
-              </div>
-              <div>
-                <p className="text-xl font-semibold">
-                  {questionSummary.totals.unanswered}
-                </p>
-                <p className="text-sm text-muted-foreground">Skipped</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Time taken</span>
-              <span className="font-medium">{timeTaken}</span>
-            </div>
-          </div>
+              <Button
+                onClick={() => {
+                  setFilterMode("incorrect");
+                  setShowReview(true);
+                }}
+                className="shrink-0"
+                disabled={loadingQuestions || questionSummary.totals.incorrect === 0}
+              >
+                Review missed
+              </Button>
+            </section>
+          </>
         ) : (
-          <div className="space-y-4">
+          <section className="space-y-4">
+            <div className="flex flex-wrap gap-2" aria-label="Filter answers">
+              {([
+                ["all", "All", questionSummary.totals.total],
+                ["incorrect", "Missed", questionSummary.totals.incorrect],
+                ["unanswered", "Skipped", questionSummary.totals.unanswered],
+                ["correct", "Correct", questionSummary.totals.correct],
+              ] as [FilterMode, string, number][]).map(([mode, label, count]) => (
+                <Button
+                  key={mode}
+                  variant={filterMode === mode ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilterMode(mode)}
+                >
+                  {label} <span className="ml-1 tabular-nums">{count}</span>
+                </Button>
+              ))}
+              <Button variant="outline" size="sm" className="ml-auto" onClick={handleExportReport}>
+                <Download className="mr-2 h-4 w-4" /> Export CSV
+              </Button>
+            </div>
             {loadingQuestions ? (
               <p className="text-muted-foreground">Loading answers...</p>
             ) : questionsError ? (
-              <p className="text-muted-foreground">{questionsError}</p>
+              <p role="alert" className="text-destructive">{questionsError}</p>
+            ) : filteredQuestions.length === 0 ? (
+              <div className="rounded-lg border border-border bg-card p-8 text-center">
+                <CheckCircle2 className="mx-auto h-8 w-8 text-primary" />
+                <p className="mt-3 font-semibold">No questions in this group</p>
+                <p className="mt-1 text-sm text-muted-foreground">Choose another filter to keep reviewing.</p>
+              </div>
             ) : (
-              questionSummary.rows.map((row) => (
-                <article
-                  key={row.question.id}
-                  className="space-y-3 rounded-md border border-border bg-card p-4"
-                >
-                  <p className="font-medium">
-                    {row.index + 1}. {row.question.question}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Your answer: {row.selectedLabel}
-                  </p>
-                  {row.type === "theory" ? (
-                    <div className="space-y-2 text-sm">
-                      <p>
-                        <span className="font-medium">Model answer:</span>{" "}
-                        {row.question.modelAnswer || "Not provided"}
-                      </p>
-                      {row.question.markingPoints && (
-                        <p>
-                          <span className="font-medium">Marking points:</span>{" "}
-                          {row.question.markingPoints}
-                        </p>
+              filteredQuestions.map((row) => (
+                <article key={row.question.id} className="rounded-lg border border-border bg-card p-4 sm:p-5">
+                  <div className="flex items-start gap-3">
+                    {row.status === "correct" ? (
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                    ) : (
+                      <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <p className="font-semibold leading-6">{row.index + 1}. {row.question.question}</p>
+                      <p className="text-sm text-muted-foreground">Your answer: {row.selectedLabel}</p>
+                      {row.type === "theory" ? (
+                        <div className="space-y-2 text-sm">
+                          <p><span className="font-medium">Model answer:</span> {row.question.modelAnswer || "Not provided"}</p>
+                          {row.question.markingPoints && <p><span className="font-medium">Marking points:</span> {row.question.markingPoints}</p>}
+                        </div>
+                      ) : (
+                        <p className="text-sm"><span className="font-medium">Correct answer:</span> {row.correctLabel}</p>
                       )}
+                      {row.question.explanation && <p className="border-t border-border pt-3 text-sm leading-6 text-muted-foreground">{row.question.explanation}</p>}
                     </div>
-                  ) : (
-                    <p className="text-sm">
-                      <span className="font-medium">Correct answer:</span>{" "}
-                      {row.correctLabel}
-                    </p>
-                  )}
-                  {row.question.explanation && (
-                    <p className="text-sm text-muted-foreground">
-                      {row.question.explanation}
-                    </p>
-                  )}
+                  </div>
                 </article>
               ))
             )}
-          </div>
+          </section>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Button onClick={() => setShowReview((value) => !value)} className="min-h-12">
-            {showReview ? "Back to Result" : "Review Answers"}
-          </Button>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Button
-            variant="outline"
-            onClick={handleBackToCourses}
-            className="min-h-12"
+            variant={showReview ? "outline" : "default"}
+            onClick={() => setShowReview((value) => !value)}
+            className="min-h-11"
           >
-            Back to Courses
+            {showReview ? "Back to report" : "Review all answers"}
+          </Button>
+          <Button variant="outline" onClick={handleRetry} className="min-h-11">
+            <RotateCcw className="mr-2 h-4 w-4" /> Try again
+          </Button>
+          <Button variant="outline" onClick={handleBackToCourses} className="min-h-11">
+            Back to courses
           </Button>
         </div>
       </section>

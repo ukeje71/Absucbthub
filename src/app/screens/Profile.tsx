@@ -87,8 +87,13 @@ export function Profile() {
       setReason("");
       setShowRequestForm(false);
       toast.success("Request submitted");
-    } catch {
-      toast.error("Could not submit your request");
+    } catch (error) {
+      console.error("Admin request submission failed:", error);
+      const code =
+        error && typeof error === "object" && "code" in error
+          ? String(error.code)
+          : "unknown error";
+      toast.error(`Could not submit your request (${code})`);
     } finally {
       setSubmittingRequest(false);
     }
