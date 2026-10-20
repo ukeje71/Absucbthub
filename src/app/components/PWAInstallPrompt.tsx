@@ -116,7 +116,7 @@ export function PWAInstallPrompt({
                   App install ready
                 </p>
                 <h3 className="mt-2 text-xl font-semibold text-white sm:text-2xl">
-                  Install ABSU CBT for faster study
+                  Install CampusCBT for faster study
                 </h3>
               </div>
               <p className="text-sm leading-6 text-zinc-400">

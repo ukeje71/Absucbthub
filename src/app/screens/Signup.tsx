@@ -78,6 +78,7 @@ export function Signup() {
       </button>
 
       <div className="max-w-md mx-auto w-full">
+        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">CampusCBT</p>
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
           We'd really like to know you.
         </h1>

@@ -375,15 +375,15 @@ async function runExtraction(files) {
 }
 
 app.get('/', (_req, res) => {
-  res.json({ ok: true, message: 'ABSU CBT Hub AI backend is running.' });
+  res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
 });
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, message: 'ABSU CBT Hub AI backend is running.' });
+  res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
 });
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, message: 'ABSU CBT Hub AI backend is running.' });
+  res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
 });
 
 async function handleExtractRequest(req, res) {
@@ -515,7 +515,7 @@ app.post('/questions/process', uploadMany, handleProcessRequest);
 app.post('/api/questions/process', uploadMany, handleProcessRequest);
 
 app.listen(PORT, () => {
-  console.log(`ABSU CBT Hub AI backend running on port ${PORT}`);
+  console.log(`CampusCBT AI backend running on port ${PORT}`);
   console.log(`Loaded GEMINI_API_KEY: ${apiKey ? 'present' : 'missing'}`);
   console.log(`Loaded OPENROUTER_API_KEY: ${openRouterApiKey ? 'present' : 'missing'}`);
 });

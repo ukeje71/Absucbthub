@@ -1,10 +1,10 @@
-# AI-Powered Question Extraction from Images/PDFs — ABSU CBT Hub
+# AI-Powered Question Extraction from Images/PDFs — CampusCBT
 
 ## Implementation Prompt
 
 ### Context for the agent
 
-ABSU CBT Hub is a React + Firebase Realtime Database PWA with Zustand for state, Tailwind for styling, and Node/NestJS available for backend work. The admin currently has to manually type every question, option, and answer when uploading past questions — for courses with 50+ questions this is slow and error-prone.
+CampusCBT is a React + Firebase Realtime Database PWA with Zustand for state, Tailwind for styling, and Node/NestJS available for backend work. The admin currently has to manually type every question, option, and answer when uploading ABSU past questions — for courses with 50+ questions this is slow and error-prone.
 
 This feature allows an admin to upload a raw file (photo or compiled PDF of scanned pages — most source PDFs are scanned images rather than real text layers) and have an AI model extract, structure, answer, and explain every question automatically, ready for admin review before saving.
 

@@ -41,27 +41,32 @@ export function Header() {
       {/* Top bar */}
       <div className="flex items-center justify-between px-5 pt-5 pb-2 sticky top-0 bg-white z-30">
         {/* Custom div-based hamburger */}
-        <button
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-          className="w-9 h-9 flex flex-col items-center justify-center gap-[5px]"
-        >
-          <div
-            className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
-              menuOpen ? "w-6 rotate-45 translate-y-[7px]" : "w-6"
-            }`}
-          />
-          <div
-            className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
-              menuOpen ? "w-0 opacity-0" : "w-6 opacity-100"
-            }`}
-          />
-          <div
-            className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
-              menuOpen ? "w-6 -rotate-45 -translate-y-[7px]" : "w-4 self-start ml-[6px]"
-            }`}
-          />
-        </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            className="flex h-9 w-9 shrink-0 flex-col items-center justify-center gap-[5px]"
+          >
+            <div
+              className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
+                menuOpen ? "w-6 rotate-45 translate-y-[7px]" : "w-6"
+              }`}
+            />
+            <div
+              className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
+                menuOpen ? "w-0 opacity-0" : "w-6 opacity-100"
+              }`}
+            />
+            <div
+              className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
+                menuOpen ? "w-6 -rotate-45 -translate-y-[7px]" : "w-4 self-start ml-[6px]"
+              }`}
+            />
+          </button>
+          <span className="truncate text-sm font-extrabold text-[#1B4D5C] sm:text-base">
+            CampusCBT
+          </span>
+        </div>
 
         <button
           onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")}

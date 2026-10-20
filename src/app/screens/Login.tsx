@@ -120,6 +120,7 @@ export function Login() {
             </div>
           </div>
         )}
+        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">CampusCBT</p>
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
           Welcome back.
         </h1>

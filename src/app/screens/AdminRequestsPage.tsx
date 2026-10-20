@@ -16,10 +16,25 @@ export function AdminRequestsPage() {
   const [requests, setRequests] = useState<AdminRequest[]>([]);
   const [filter, setFilter] = useState<"pending" | "approved" | "denied">("pending");
   const [workingId, setWorkingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.role !== "admin") return;
-    return subscribeToAdminRequests(setRequests, () => toast.error("Unable to load requests"));
+    return subscribeToAdminRequests(
+      (nextRequests) => {
+        setRequests(nextRequests);
+        setLoadError(null);
+      },
+      (error) => {
+        console.error("Unable to load admin requests:", error);
+        setLoadError(
+          error.message.toLowerCase().includes("permission")
+            ? `Realtime Database denied access. Confirm users/${user.id}/role is set to "admin" in the live database, then reload this page.`
+            : "Unable to load requests. Check your connection and reload this page.",
+        );
+        toast.error("Unable to load requests");
+      },
+    );
   }, [user?.role]);
 
   const visibleRequests = requests.filter((request) => request.status === filter);
@@ -44,6 +59,11 @@ export function AdminRequestsPage() {
   return (
     <AdminPageShell title="Admin Requests" subtitle="Review upload access requests">
       <div className="space-y-5">
+        {loadError && (
+          <div role="alert" className="rounded-sm border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {loadError}
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-[#1B4D5C]">{visibleRequests.length} {filter} requests</p>

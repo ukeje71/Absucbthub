@@ -16,7 +16,7 @@ const CONTACT_LINKS = [
   { icon: XIcon, label: "X", url: "https://x.com/ukeje71" },
   { icon: MessageCircle, label: "Chat with us on Whatsapp", url: "https://wa.me/2347076354937" },
   { icon: Phone, label: "Call us on the Phone", url: "07076354937" },
-  { icon: Share2, label: "Share Absu CBT Hub with friends", url: "https://absucbthub.vercel.app" },
+  { icon: Share2, label: "Share CampusCBT with friends", url: "https://absucbthub.vercel.app" },
 ]; 
 
 export function About() {
@@ -50,8 +50,8 @@ export function About() {
 
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-3">About us</h1>
         <p className="text-zinc-500 leading-relaxed mb-8">
-          Absu CBT Hub is a Personalised and adaptive learning platform that is
-          optimised to help you prepare for examinations.
+          CampusCBT is a personalised learning platform built for ABSU students
+          to practice departmental past questions and prepare for examinations.
         </p>
 
         <h2 className="text-lg font-bold text-[#1B4D5C] mb-3">Contact us</h2>

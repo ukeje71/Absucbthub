@@ -61,7 +61,7 @@ export function Splash() {
         <Logo className="w-24 h-24" />
         <div className="flex items-center gap-1">
           <span className="text-4xl font-extrabold text-[#1B4D5C]">
-            ABSU<span className="text-[#3ecf62]">CBT</span>
+            Campus<span className="text-[#3ecf62]">CBT</span>
           </span>
         </div>
         <p className="text-sm text-zinc-500 mt-1">

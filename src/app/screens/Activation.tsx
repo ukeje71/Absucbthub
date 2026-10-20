@@ -157,7 +157,7 @@ export function Activation() {
             </h2>
             <p className="text-[#1B4D5C] leading-relaxed mb-6">
               If you have already made payment and you have gotten a
-              confirmation (message or call) from us (Absu CBT Hub support) that
+              confirmation (message or call) from us (CampusCBT support) that
               you have been subscribed, please use the button below to confirm
               your activation.
             </p>

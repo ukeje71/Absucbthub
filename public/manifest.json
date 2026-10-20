@@ -1,6 +1,6 @@
 {
-  "name": "ABSU Past Questions",
-  "short_name": "ABSU PQ",
+  "name": "CampusCBT",
+  "short_name": "CampusCBT",
   "description": "Past questions and CBT practice app for ABSU students",
   "start_url": "/",
   "display": "standalone",
