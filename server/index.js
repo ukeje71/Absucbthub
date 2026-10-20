@@ -28,6 +28,11 @@ app.use(
 );
 app.use(express.json({ limit: '10mb' }));
 
+// Health check — used by the uptime bot to keep Render awake
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', uptime: process.uptime() });
+});
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {

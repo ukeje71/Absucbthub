@@ -205,7 +205,7 @@ export function Profile() {
           {!requestLoading && !pendingRequest && !latestResolvedRequest && (
             <AccountRow
               icon={Settings}
-              label="Request Upload Access"
+              label="Request Admin Access"
               delay={160}
               onClick={() => setShowRequestForm(true)}
             />
@@ -234,7 +234,7 @@ export function Profile() {
                         variant="outline"
                         className="border-[#3ecf62] text-[#1B4D5C]"
                       >
-                        Request Upload Access
+                        Request Admin Access
                       </Button>
                     )}
                   </div>
@@ -242,7 +242,7 @@ export function Profile() {
                   <form onSubmit={submitRequest} className="space-y-4">
                     <div>
                       <h2 className="font-bold text-[#1B4D5C]">
-                        Request Upload Access
+                        Request Admin Access
                       </h2>
                       <p className="mt-1 text-sm text-zinc-500">
                         Tell us why you need access.

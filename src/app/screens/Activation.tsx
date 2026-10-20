@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { Header } from "../components/Header";
 import { Check } from "lucide-react";
+import { BottomNav } from "../components/BottomNav";
 
 type Tab = "new" | "existing";
 
@@ -177,6 +178,7 @@ export function Activation() {
           </div>
         )}
       </div>
+            <BottomNav />
     </div>
   );
 }
