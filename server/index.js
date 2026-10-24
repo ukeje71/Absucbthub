@@ -46,6 +46,20 @@ const apiKey = process.env.GEMINI_API_KEY;
 const openRouterApiKey = process.env.OPENROUTER_API_KEY;
 const openRouterModel = process.env.OPENROUTER_MODEL || 'openrouter/free';
 
+// Optional: a vision-capable OpenRouter model used as the LAST fallback for extraction.
+// If this is empty, the OpenRouter extraction fallback is skipped.
+const openRouterVisionModel = process.env.OPENROUTER_VISION_MODEL || '';
+
+// Comma-separated, tried in order when one is overloaded.
+// e.g. GEMINI_MODELS=gemini-3.6-flash,gemini-3.6-flash-lite
+// Hit /api/models on your server to see which names your key can actually use.
+const GEMINI_MODELS = (process.env.GEMINI_MODELS || 'gemini-3.6-flash')
+  .split(',')
+  .map((model) => model.trim())
+  .filter(Boolean);
+
+const MAX_RETRIES_PER_MODEL = Number(process.env.MAX_RETRIES_PER_MODEL || 3);
+
 if (!apiKey) {
   console.warn('GEMINI_API_KEY is not set. AI routes will fail until it is configured.');
 }
@@ -89,7 +103,7 @@ const answerSchema = {
   },
 };
 
-function getModel(modelName = 'gemini-3.6-flash') {
+function getModel(modelName = GEMINI_MODELS[0]) {
   if (!genAI) {
     throw new Error('Missing GEMINI_API_KEY');
   }
@@ -133,7 +147,7 @@ function sanitizeQuestion(rawQuestion) {
 
 function parseJsonResponse(text) {
   if (!text) {
-    throw new Error('Empty response from Gemini');
+    throw new Error('Empty response from AI model');
   }
 
   const jsonCandidate = text.trim();
@@ -144,7 +158,7 @@ function parseJsonResponse(text) {
 
 function normalizeQuestions(list) {
   if (!Array.isArray(list)) {
-    throw new Error('Gemini returned a non-array question payload');
+    throw new Error('AI model returned a non-array question payload');
   }
 
   const normalized = list
@@ -226,7 +240,38 @@ function flagQuestionIssues(questions) {
   };
 }
 
-async function retryGeminiRequest(fn, retries = 1) {
+// ---------------------------------------------------------------------------
+// Retry + fallback helpers
+// ---------------------------------------------------------------------------
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function shortMessage(error) {
+  return String(error?.message || error).replace(/\s+/g, ' ').slice(0, 300);
+}
+
+// Pulls an HTTP status out of Google SDK errors (error.status or "[503 Service Unavailable]")
+// and OpenRouter errors ("OpenRouter error 429: ...").
+function errorStatus(error) {
+  const status = Number(error?.status ?? error?.statusCode);
+  if (Number.isFinite(status) && status > 0) return status;
+  const match = String(error?.message || '').match(/\[(\d{3})[^\]]*\]|error (\d{3})/i);
+  return match ? Number(match[1] || match[2]) : 0;
+}
+
+function isRetryable(error) {
+  if (error?.retryable) return true;
+  if (error instanceof SyntaxError) return true; // model returned broken JSON, worth another try
+  const status = errorStatus(error);
+  if ([408, 429, 500, 502, 503, 504].includes(status)) return true;
+  return /overloaded|high demand|fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(
+    String(error?.message || ''),
+  );
+}
+
+// Retries with exponential backoff (2s, 4s, 8s + a little jitter).
+// Only retries errors that are temporary. A 400/401/404 fails immediately.
+async function withRetries(fn, { retries = MAX_RETRIES_PER_MODEL, label = 'request' } = {}) {
   let lastError;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -234,25 +279,66 @@ async function retryGeminiRequest(fn, retries = 1) {
       return await fn(attempt);
     } catch (error) {
       lastError = error;
-      if (attempt >= retries) {
+      if (attempt >= retries || !isRetryable(error)) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+      const delay = 2000 * 2 ** attempt + Math.floor(Math.random() * 500);
+      console.warn(
+        `${label} failed (attempt ${attempt + 1}/${retries + 1}): ${shortMessage(error)}. Retrying in ${delay}ms`,
+      );
+      await sleep(delay);
     }
   }
 
   throw lastError;
 }
 
-async function extractWithGemini(fileBuffer, mimeType, pageRangeText = '') {
-  const model = getModel();
+// Runs one job at a time so several papers uploaded together don't hit Gemini all at once.
+let extractionQueue = Promise.resolve();
+function enqueue(task) {
+  const run = extractionQueue.then(task, task);
+  extractionQueue = run.catch(() => {});
+  return run;
+}
+
+// ---------------------------------------------------------------------------
+// Extraction
+// ---------------------------------------------------------------------------
+
+function buildExtractionPrompt(pageRangeText = '') {
+  return `You are extracting exam questions from a scanned PDF or image. Extract every numbered question and all answer options A-E if present. Return only valid JSON. Use this response schema: [{"questionNumber": 1, "questionText": "...", "options": {"A": "...", "B": "...", "C": "...", "D": "...", "E": null}}]. If a question has fewer than five options, set the missing ones to null. Preserve the original wording as closely as possible. ${pageRangeText}`;
+}
+
+function toQuestionList(parsed) {
+  const list = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.questions)
+      ? parsed.questions
+      : null;
+
+  if (!list) {
+    const error = new Error('Model returned a non-array question payload');
+    error.retryable = true;
+    throw error;
+  }
+
+  const questions = normalizeQuestions(list);
+  if (questions.length === 0) {
+    const error = new Error('Model returned no questions');
+    error.retryable = true;
+    throw error;
+  }
+
+  return questions;
+}
+
+async function extractWithGemini(modelName, fileBuffer, mimeType, pageRangeText = '') {
+  const model = getModel(modelName);
   const content = [
     {
       role: 'user',
       parts: [
-        {
-          text: `You are extracting exam questions from a scanned PDF or image. Extract every numbered question and all answer options A-E if present. Return only valid JSON. Use this response schema: [{"questionNumber": 1, "questionText": "...", "options": {"A": "...", "B": "...", "C": "...", "D": "...", "E": null}}]. If a question has fewer than five options, set the missing ones to null. Preserve the original wording as closely as possible. ${pageRangeText}`,
-        },
+        { text: buildExtractionPrompt(pageRangeText) },
         {
           inlineData: {
             mimeType,
@@ -271,8 +357,76 @@ async function extractWithGemini(fileBuffer, mimeType, pageRangeText = '') {
     },
   });
 
-  const rawText = result.response.text();
-  return normalizeQuestions(parseJsonResponse(rawText));
+  return toQuestionList(parseJsonResponse(result.response.text()));
+}
+
+async function extractWithOpenRouter(fileBuffer, mimeType, pageRangeText = '') {
+  if (!openRouterApiKey || !openRouterVisionModel) {
+    throw new Error('OpenRouter vision fallback is not configured.');
+  }
+
+  const dataUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
+  const filePart = mimeType.includes('pdf')
+    ? { type: 'file', file: { filename: 'paper.pdf', file_data: dataUrl } }
+    : { type: 'image_url', image_url: { url: dataUrl } };
+
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openRouterApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: openRouterVisionModel,
+      messages: [
+        {
+          role: 'user',
+          content: [{ type: 'text', text: buildExtractionPrompt(pageRangeText) }, filePart],
+        },
+      ],
+      temperature: 0.1,
+    }),
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  if (!response.ok) {
+    const responseText = await response.text();
+    throw new Error(`OpenRouter error ${response.status}: ${responseText}`);
+  }
+
+  const completion = await response.json();
+  const text = completion.choices?.[0]?.message?.content;
+  return toQuestionList(parseJsonResponse(text));
+}
+
+// Tries each Gemini model in order (with retries), then OpenRouter vision if configured.
+async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
+  const errors = [];
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      return await withRetries(
+        () => extractWithGemini(modelName, fileBuffer, mimeType, pageRangeText),
+        { label: `${label} [${modelName}]` },
+      );
+    } catch (error) {
+      errors.push(`${modelName}: ${shortMessage(error)}`);
+      console.warn(`${label}: ${modelName} gave up, trying next option.`);
+    }
+  }
+
+  if (openRouterApiKey && openRouterVisionModel) {
+    try {
+      return await withRetries(
+        () => extractWithOpenRouter(fileBuffer, mimeType, pageRangeText),
+        { label: `${label} [openrouter:${openRouterVisionModel}]` },
+      );
+    } catch (error) {
+      errors.push(`openrouter: ${shortMessage(error)}`);
+    }
+  }
+
+  throw new Error(`All extraction providers failed. ${errors.join(' | ')}`);
 }
 
 async function callOpenRouter(prompt) {
@@ -304,7 +458,10 @@ async function callOpenRouter(prompt) {
 
 async function answerWithOpenRouter(questions) {
   const prompt = `Answer these exam questions. Treat your output as an AI suggestion that must be checked by a human. Never guess; set confidence to low when uncertain. For objective questions, return correctAnswer as an option letter and a concise explanation. For theory questions, return a concise modelAnswer and markingPoints. Return only a JSON array with one object per question, containing questionNumber, confidence, explanation, and the fields appropriate to its type. Questions: ${JSON.stringify(questions)}`;
-  const parsed = parseJsonResponse(await callOpenRouter(prompt));
+  const parsed = await withRetries(
+    async () => parseJsonResponse(await callOpenRouter(prompt)),
+    { retries: 2, label: 'answer generation' },
+  );
   if (!Array.isArray(parsed)) {
     throw new Error('OpenRouter answer payload was not an array');
   }
@@ -314,20 +471,26 @@ async function answerWithOpenRouter(questions) {
 
 async function generateQuestionWithOpenRouter(question, courseId, year) {
   const prompt = `Create four plausible multiple-choice options for the exam question below. Return only a JSON object with options (an array of four strings), correctAnswer (zero-based index), and explanation. Do not invent facts if ambiguous. Course: ${courseId || 'General'}; year: ${year || 'General'}. Question: ${question}`;
-  const result = parseJsonResponse(await callOpenRouter(prompt));
+  const result = await withRetries(
+    async () => parseJsonResponse(await callOpenRouter(prompt)),
+    { retries: 2, label: 'generate-answer' },
+  );
   if (!Array.isArray(result.options) || result.options.length < 4) {
     throw new Error('OpenRouter did not return four answer options.');
   }
   return result;
 }
 
-// Shared extraction logic used by both /extract and /process
+// Shared extraction logic used by both /extract and /process.
+// Each page/chunk is isolated: if one fails, the others are still kept.
 async function runExtraction(files) {
   const chunkProgress = [];
+  const failedChunks = [];
   const chunkResults = [];
 
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
+    const fileName = file.originalname || `file-${index + 1}`;
     const mimeType = file.mimetype || 'application/octet-stream';
     const pageCount = mimeType.includes('pdf') ? estimatePdfPageCount(file.buffer) : 1;
     const chunkSize = 15;
@@ -340,23 +503,36 @@ async function runExtraction(files) {
         pageCount > chunkSize
           ? `Focus on pages ${startPage}-${endPage} of this file. Ignore other pages unless needed.`
           : 'Process the full file.';
+      const label = `${fileName} p${startPage}-${endPage}`;
 
-      const chunkQuestions = await retryGeminiRequest(async () => {
-        const extracted = await extractWithGemini(file.buffer, mimeType, pageRangeText);
-        if (!Array.isArray(extracted) || extracted.length === 0) {
-          throw new Error(`Extraction chunk ${startPage}-${endPage} returned empty results`);
-        }
-        return extracted;
-      }, 1);
-
-      chunkResults.push(...chunkQuestions);
-      chunkProgress.push({
-        fileName: file.originalname || `file-${index + 1}`,
-        startPage,
-        endPage,
-        extracted: chunkQuestions.length,
-      });
+      try {
+        const chunkQuestions = await extractWithFallback(file.buffer, mimeType, pageRangeText, label);
+        chunkResults.push(...chunkQuestions);
+        chunkProgress.push({
+          fileName,
+          startPage,
+          endPage,
+          extracted: chunkQuestions.length,
+        });
+      } catch (error) {
+        console.error(`Chunk failed: ${label}`, error);
+        failedChunks.push({
+          fileName,
+          startPage,
+          endPage,
+          error: shortMessage(error),
+        });
+      }
     }
+  }
+
+  if (chunkResults.length === 0) {
+    const details = failedChunks
+      .map((chunk) => `${chunk.fileName} (pages ${chunk.startPage}-${chunk.endPage}): ${chunk.error}`)
+      .join(' | ');
+    const error = new Error(details || 'No questions could be extracted.');
+    error.statusCode = 503;
+    throw error;
   }
 
   const merged = normalizeQuestions(chunkResults);
@@ -370,6 +546,8 @@ async function runExtraction(files) {
       duplicates: [...issueReport.duplicates],
       hasGap: issueReport.gaps,
       chunkProgress,
+      failedChunks,
+      partial: failedChunks.length > 0,
     },
   };
 }
@@ -378,12 +556,34 @@ app.get('/', (_req, res) => {
   res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
 });
 
-app.get('/health', (_req, res) => {
+app.get('/api/health', (_req, res) => {
   res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
 });
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, message: 'CampusCBT AI backend is running.' });
+// Lists the Gemini models your key can actually call, so you never have to guess names.
+app.get(['/models', '/api/models'], async (_req, res) => {
+  try {
+    if (!apiKey) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+    }
+
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
+      headers: { 'x-goog-api-key': apiKey },
+    });
+
+    if (!response.ok) {
+      return res.status(502).json({ error: `Google returned ${response.status}: ${await response.text()}` });
+    }
+
+    const data = await response.json();
+    const available = (data.models || [])
+      .filter((model) => model.supportedGenerationMethods?.includes('generateContent'))
+      .map((model) => String(model.name).replace(/^models\//, ''));
+
+    return res.json({ configured: GEMINI_MODELS, available });
+  } catch (error) {
+    return res.status(500).json({ error: shortMessage(error) });
+  }
 });
 
 async function handleExtractRequest(req, res) {
@@ -402,120 +602,8 @@ async function handleExtractRequest(req, res) {
       return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
     }
 
-    const result = await runExtraction(files);
+    const result = await enqueue(() => runExtraction(files));
     return res.json(result);
   } catch (error) {
     console.error('Extraction failed:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown extraction error';
-    return res.status(500).json({
-      error: `Extraction stage failed: ${errorMessage}`,
-    });
-  }
-}
-
-app.post('/questions/extract', uploadMany, handleExtractRequest);
-app.post('/api/questions/extract', uploadMany, handleExtractRequest);
-
-async function handleAnswerRequest(req, res) {
-  try {
-    const questions = Array.isArray(req.body?.questions)
-      ? req.body.questions
-      : Array.isArray(req.body)
-        ? req.body
-        : [];
-
-    if (!questions.length) {
-      return res.status(400).json({ error: 'No questions provided for answer generation.' });
-    }
-
-    const sanitized = questions
-      .map((question) => {
-        const normalized = sanitizeQuestion(question);
-        return normalized
-          ? { ...normalized, type: question.type === 'theory' ? 'theory' : 'objective' }
-          : null;
-      })
-      .filter(Boolean);
-    const results = await answerWithOpenRouter(sanitized);
-
-    return res.json(results);
-  } catch (error) {
-    console.error('Answer generation failed:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown answer error';
-    return res.status(500).json({
-      error: `Answer stage failed: ${errorMessage}`,
-    });
-  }
-}
-
-app.post('/questions/answer', handleAnswerRequest);
-app.post('/api/questions/answer', handleAnswerRequest);
-
-async function handleGenerateAnswerRequest(req, res) {
-  try {
-    const question = String(req.body?.question || '').trim();
-    if (!question) {
-      return res.status(400).json({ error: 'Question text is required.' });
-    }
-    const result = await generateQuestionWithOpenRouter(
-      question,
-      req.body?.courseId,
-      req.body?.year,
-    );
-    return res.json(result);
-  } catch (error) {
-    console.error('Answer generation failed:', error);
-    return res.status(500).json({
-      error: `Answer stage failed: ${error instanceof Error ? error.message : 'Unknown answer error'}`,
-    });
-  }
-}
-
-app.post('/generate-answer', handleGenerateAnswerRequest);
-app.post('/api/generate-answer', handleGenerateAnswerRequest);
-
-async function handleProcessRequest(req, res) {
-  try {
-    const files = Array.isArray(req.files) && req.files.length > 0
-      ? req.files
-      : req.file
-        ? [req.file]
-        : [];
-
-    if (files.length === 0) {
-      return res.status(400).json({ error: 'No file uploaded.' });
-    }
-
-    if (!apiKey) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
-    }
-
-    const extraction = await runExtraction(files);
-
-    if (!extraction.questions.length) {
-      return res.status(400).json({ error: 'No questions were extracted from the uploaded file.' });
-    }
-
-    const answers = await answerWithOpenRouter(extraction.questions);
-
-    return res.json({
-      questions: extraction.questions,
-      answers,
-      summary: extraction.summary,
-    });
-  } catch (error) {
-    console.error('Combined process failed:', error);
-    return res.status(500).json({
-      error: `Combined processing failed: ${error instanceof Error ? error.message : 'Unknown issue'}`,
-    });
-  }
-}
-
-app.post('/questions/process', uploadMany, handleProcessRequest);
-app.post('/api/questions/process', uploadMany, handleProcessRequest);
-
-app.listen(PORT, () => {
-  console.log(`CampusCBT AI backend running on port ${PORT}`);
-  console.log(`Loaded GEMINI_API_KEY: ${apiKey ? 'present' : 'missing'}`);
-  console.log(`Loaded OPENROUTER_API_KEY: ${openRouterApiKey ? 'present' : 'missing'}`);
-});
+    const errorMessag
