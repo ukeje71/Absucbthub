@@ -22,6 +22,18 @@ export interface QuestionAnswerSuggestion {
   confidence: "high" | "low";
   modelAnswer?: string;
   markingPoints?: string;
+  wrongOptionReasons?: Record<string, string>;
+}
+
+export interface AnswerGenerationFailure {
+  questionNumber: number;
+  reason: string;
+}
+
+export interface AnswerGenerationResponse {
+  answers: QuestionAnswerSuggestion[];
+  failures: AnswerGenerationFailure[];
+  skipped: number[];
 }
 
 function getAiApiBaseUrl(): string {
@@ -220,8 +232,12 @@ export async function answerQuestionsFromExtraction(
     questionText: string;
     options: Record<QuestionOptionKey, string | null>;
     type: "objective" | "theory";
+    modelAnswer?: string;
+    correctAnswer?: QuestionOptionKey;
+    explanation?: string;
+    regenerate?: boolean;
   }>,
-): Promise<QuestionAnswerSuggestion[]> {
+): Promise<AnswerGenerationResponse> {
   const payload = {
     questions,
   };
@@ -235,7 +251,29 @@ export async function answerQuestionsFromExtraction(
   });
 
   if (Array.isArray(data)) {
-    return data as QuestionAnswerSuggestion[];
+    return {
+      answers: data as QuestionAnswerSuggestion[],
+      failures: [],
+      skipped: [],
+    };
+  }
+
+  if (
+    data &&
+    typeof data === "object" &&
+    "answers" in data &&
+    Array.isArray((data as { answers?: unknown[] }).answers)
+  ) {
+    const result = data as {
+      answers: QuestionAnswerSuggestion[];
+      failures?: AnswerGenerationFailure[];
+      skipped?: number[];
+    };
+    return {
+      answers: result.answers,
+      failures: result.failures || [],
+      skipped: result.skipped || [],
+    };
   }
 
   if (
@@ -244,7 +282,11 @@ export async function answerQuestionsFromExtraction(
     "questions" in data &&
     Array.isArray((data as { questions?: unknown[] }).questions)
   ) {
-    return (data as { questions: QuestionAnswerSuggestion[] }).questions;
+    return {
+      answers: (data as { questions: QuestionAnswerSuggestion[] }).questions,
+      failures: [],
+      skipped: [],
+    };
   }
 
   throw new Error("Answer response was not in the expected format");

@@ -69,6 +69,10 @@ const MAX_RETRIES_PER_MODEL = readPositiveInteger(
   process.env.MAX_RETRIES_PER_MODEL,
   3,
 );
+const THEORY_MAX_TOKENS = readPositiveInteger(
+  process.env.THEORY_MAX_TOKENS,
+  16000,
+);
 
 function readPositiveInteger(value, fallback) {
   const parsed = Number(value);
@@ -432,7 +436,16 @@ function sanitizeQuestion(raw) {
     const value = raw.options?.[key] ?? null;
     options[key] = typeof value === 'string' ? value.trim() : value;
   }
-  return { questionNumber, questionText, options };
+  return {
+    questionNumber,
+    questionText,
+    options,
+    type: raw.type === 'theory' ? 'theory' : 'objective',
+    modelAnswer: typeof raw.modelAnswer === 'string' ? raw.modelAnswer : '',
+    explanation: typeof raw.explanation === 'string' ? raw.explanation : '',
+    correctAnswer: raw.correctAnswer,
+    regenerate: raw.regenerate === true,
+  };
 }
 
 function parseJsonResponse(text) {
@@ -557,18 +570,29 @@ async function generateGeminiExtraction(key, modelName, fileBuffer, mimeType, pa
   return result.response.text();
 }
 
-async function callOpenRouter(prompt, key, model = openRouterModel) {
+async function callOpenRouter(prompt, key, options = {}) {
+  const model = options.model || openRouterModel;
+  const maxTokens = options.maxTokens;
+  const requestBody = {
+    model,
+    messages: options.system
+      ? [
+          { role: 'system', content: options.system },
+          { role: 'user', content: prompt },
+        ]
+      : [{ role: 'user', content: prompt }],
+    temperature: 0.1,
+  };
+  if (maxTokens) requestBody.max_tokens = maxTokens;
+  if (options.reasoning) requestBody.reasoning = options.reasoning;
+
   const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key.value}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: prompt }],
-      temperature: 0.1,
-    }),
+    body: JSON.stringify(requestBody),
   });
 
   if (!response.ok) throw await providerResponseError(response, 'OpenRouter');
@@ -581,7 +605,17 @@ async function callOpenRouter(prompt, key, model = openRouterModel) {
     wrapped.statusCode = 502;
     throw wrapped;
   }
-  return completion.choices?.[0]?.message?.content;
+  const choice = completion.choices?.[0];
+  const finishReason = choice?.finish_reason ?? null;
+  const usage = completion.usage || {};
+  console.info(
+    `OpenRouter call: model=${model} finish_reason=${finishReason ?? 'unknown'} prompt_tokens=${usage.prompt_tokens ?? 'unknown'} completion_tokens=${usage.completion_tokens ?? 'unknown'} total_tokens=${usage.total_tokens ?? 'unknown'}`,
+  );
+  return {
+    content: choice?.message?.content ?? '',
+    finishReason,
+    usage,
+  };
 }
 
 async function extractWithOpenRouter(key, fileBuffer, mimeType, pageRangeText = '') {
@@ -675,22 +709,154 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
 }
 
 async function answerWithOpenRouter(questions) {
-  const prompt = `Answer these exam questions. Treat your output as an AI suggestion that must be checked by a human. Never guess; set confidence to low when uncertain. For objective questions, return correctAnswer as an option letter and a concise explanation. For theory questions, return a concise modelAnswer and markingPoints. Return only a JSON array with one object per question, containing questionNumber, confidence, explanation, and the fields appropriate to its type. Questions: ${JSON.stringify(questions)}`;
-  const parsed = await withJsonOutputRetries(
-    openRouterPool,
-    (key) => callOpenRouter(prompt, key),
-    parseJsonResponse,
-    'answer generation',
+  const answers = [];
+  const failures = [];
+  const skipped = [];
+
+  const objectiveQuestions = questions.filter((question) => question.type === 'objective');
+  const theoryQuestions = questions.filter((question) => question.type === 'theory');
+
+  for (const question of objectiveQuestions) {
+    if (!question.regenerate && question.correctAnswer != null && String(question.explanation || '').trim()) {
+      skipped.push(question.questionNumber);
+    }
+  }
+  for (const question of theoryQuestions) {
+    if (!question.regenerate && String(question.modelAnswer || '').trim()) {
+      skipped.push(question.questionNumber);
+    }
+  }
+
+  const pendingObjectives = objectiveQuestions.filter(
+    (question) => question.regenerate || question.correctAnswer == null || !String(question.explanation || '').trim(),
   );
-  if (!Array.isArray(parsed)) throw new ApiError('BAD_REQUEST');
-  return parsed;
+  const objectivePrompt = (batch) => `Answer these objective exam questions. For each question, return:
+- correctAnswer: the correct option letter
+- explanation: a short reason the correct option is right
+- wrongOptionReasons: an object mapping every other option letter to a one-line reason it is wrong
+Never guess; use confidence "low" when uncertain.
+Keep the existing frontend format, but include wrongOptionReasons.
+Return only a JSON array with questionNumber, correctAnswer, explanation, wrongOptionReasons, and confidence.
+Questions: ${JSON.stringify(batch)}`;
+
+  for (let offset = 0; offset < pendingObjectives.length; offset += 10) {
+    const batch = pendingObjectives.slice(offset, offset + 10);
+    try {
+      const result = await openRouterPool.call(
+        (key) => callOpenRouter(objectivePrompt(batch), key, {
+          reasoning: { enabled: false },
+        }),
+        `objective answer batch ${batch[0].questionNumber}-${batch[batch.length - 1].questionNumber}`,
+      );
+      const content = result.content;
+      if (!String(content || '').trim()) throw new Error('Empty answer content');
+      const parsed = parseJsonResponse(content);
+      if (!Array.isArray(parsed)) throw new Error('Objective answer payload was not an array');
+      for (const item of parsed) {
+        const questionNumber = Number(item.questionNumber);
+        const correctAnswer = String(item.correctAnswer || '').trim().toUpperCase();
+        const explanation = String(item.explanation || '').trim();
+        if (!/^[A-E]$/.test(correctAnswer) || !explanation) continue;
+        answers.push({
+          questionNumber,
+          correctAnswer,
+          explanation,
+          wrongOptionReasons: item.wrongOptionReasons || {},
+          confidence: item.confidence === 'low' ? 'low' : 'high',
+        });
+      }
+      const found = new Set(parsed.map((item) => Number(item.questionNumber)));
+      for (const question of batch) {
+        if (!found.has(question.questionNumber)) {
+          failures.push({ questionNumber: question.questionNumber, reason: 'No valid answer returned for this question' });
+          console.error(`Theory/objective answer failed for question ${question.questionNumber}: no valid answer returned`);
+        }
+      }
+    } catch (error) {
+      for (const question of batch) {
+        const reason = error?.message || 'Objective batch failed';
+        failures.push({ questionNumber: question.questionNumber, reason });
+        console.error(`Objective answer failed for question ${question.questionNumber}: ${reason}`);
+      }
+    }
+  }
+
+  const theoryPrompt = (question) => `Question ${question.questionNumber}: ${question.questionText}`;
+  const theorySystemPrompt = 'You are an experienced university lecturer writing a model answer for a student preparing for an exam. Write a long, detailed, well-organised answer: a short introduction or definition; the main points, each with a heading, a clear explanation, the reasoning behind it, and a concrete example; formulas, steps, or worked calculations where relevant; and a brief conclusion. If the question has parts (a), (b), (c), answer each part separately under its own heading. Match depth to the question: broader or higher-mark questions need more. Use clear, simple English and markdown formatting. Then give marking points: the specific points an examiner would award marks for. If the question depends on a diagram you cannot see, say so, and do not invent its contents. If you are unsure of a fact, say so plainly. Never invent facts, figures, citations, or sources. Do not mention that you are an AI inside the answer. Return only JSON with the fields modelAnswer, markingPoints, explanation, confidence (\'high\' or \'low\').';
+
+  const pendingTheory = theoryQuestions.filter(
+    (question) => question.regenerate || !String(question.modelAnswer || '').trim(),
+  );
+  let nextTheoryIndex = 0;
+  const workers = Array.from({ length: Math.min(2, pendingTheory.length) }, async () => {
+    while (nextTheoryIndex < pendingTheory.length) {
+      const index = nextTheoryIndex++;
+      const question = pendingTheory[index];
+      let limit = THEORY_MAX_TOKENS;
+      let lastReason = 'Theory answer failed';
+      try {
+        let parsed = null;
+        let retried = false;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            const result = await openRouterPool.call(
+              (key) => callOpenRouter(theoryPrompt(question), key, {
+                system: theorySystemPrompt,
+                reasoning: { enabled: true },
+                maxTokens: limit,
+              }),
+              `theory answer for question ${question.questionNumber}`,
+            );
+            const content = String(result.content || '').trim();
+            if (!content) throw new Error('Empty answer content');
+            if (result.finishReason === 'length') throw new Error('Response stopped at length');
+            parsed = parseJsonResponse(content);
+            if (!parsed || typeof parsed !== 'object') throw new Error('Invalid theory JSON');
+            const modelAnswer = String(parsed.modelAnswer || '').trim();
+            const markingPoints = String(parsed.markingPoints || '').trim();
+            const explanation = String(parsed.explanation || '').trim();
+            if (!modelAnswer || !markingPoints || !explanation) throw new Error('Theory JSON missing required fields');
+            answers.push({
+              questionNumber: question.questionNumber,
+              modelAnswer,
+              markingPoints,
+              explanation,
+              confidence: parsed.confidence === 'low' ? 'low' : 'high',
+            });
+            parsed = true;
+            break;
+          } catch (error) {
+            lastReason = error?.message || 'Theory answer failed';
+            if (!retried) {
+              retried = true;
+              limit *= 2;
+              console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
+              continue;
+            }
+            throw error;
+          }
+        }
+        if (parsed !== true) throw new Error(lastReason);
+      } catch (error) {
+        const reason = error?.message || lastReason;
+        failures.push({ questionNumber: question.questionNumber, reason });
+        console.error(`Theory answer failed for question ${question.questionNumber}: ${reason}`);
+      }
+    }
+  });
+  await Promise.all(workers);
+
+  answers.sort((a, b) => a.questionNumber - b.questionNumber);
+  failures.sort((a, b) => a.questionNumber - b.questionNumber);
+  skipped.sort((a, b) => a - b);
+  return { answers, failures, skipped };
 }
 
 async function generateQuestionWithOpenRouter(question, courseId, year) {
   const prompt = `Create four plausible multiple-choice options for the exam question below. Return only a JSON object with options (an array of four strings), correctAnswer (zero-based index), and explanation. Do not invent facts if ambiguous. Course: ${courseId || 'General'}; year: ${year || 'General'}. Question: ${question}`;
   const result = await withJsonOutputRetries(
     openRouterPool,
-    (key) => callOpenRouter(prompt, key),
+    async (key) => (await callOpenRouter(prompt, key, { reasoning: { enabled: false } })).content,
     parseJsonResponse,
     'generate-answer',
   );
@@ -969,7 +1135,14 @@ async function handleProcessRequest(req, res) {
     let answers = [];
     let answerError;
     try {
-      answers = await answerWithOpenRouter(extraction.questions);
+      const answerResult = await answerWithOpenRouter(extraction.questions);
+      answers = answerResult.answers;
+      if (answerResult.failures.length) {
+        answerError = `Failed questions: ${answerResult.failures.map((failure) => failure.questionNumber).join(', ')}`;
+        for (const failure of answerResult.failures) {
+          console.error(`Answer generation failed for question ${failure.questionNumber}: ${failure.reason}`);
+        }
+      }
     } catch (error) {
       logServerError('Answer generation failed inside /process', error);
       answerError = getPublicError(error).message;

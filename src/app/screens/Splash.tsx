@@ -50,7 +50,7 @@ export function Splash() {
           navigate("/home");
         }
       }
-    }, 2000);
+    }, 4000);
 
     return () => clearTimeout(timer);
   }, [navigate, isAuthenticated, hasSeenOnboarding, user]);
@@ -61,7 +61,7 @@ export function Splash() {
         <Logo className="w-24 h-24" />
         <div className="flex items-center gap-1">
           <span className="text-4xl font-extrabold text-[#1B4D5C]">
-            Campus<span className="text-[#3ecf62]">CBT</span>
+            Arcada
           </span>
         </div>
         <p className="text-sm text-zinc-500 mt-1">

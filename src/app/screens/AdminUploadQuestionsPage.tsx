@@ -7,6 +7,7 @@ import {
   GripVertical,
   Loader2,
   Plus,
+  RotateCcw,
   Settings,
   Trash2,
   UploadCloud,
@@ -72,6 +73,8 @@ export function AdminUploadQuestionsPage() {
   >([]);
   const [uploadedAiFileName, setUploadedAiFileName] = useState("");
   const [processingStatus, setProcessingStatus] = useState("");
+  const [failedQuestionNumbers, setFailedQuestionNumbers] = useState<number[]>([]);
+  const [regeneratingQuestionId, setRegeneratingQuestionId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<
     {
       id: string;
@@ -189,7 +192,9 @@ export function AdminUploadQuestionsPage() {
         type: question.type as "objective" | "theory",
       }));
 
-      const aiAnswers = await answerQuestionsFromExtraction(extractedPayload);
+      const response = await answerQuestionsFromExtraction(extractedPayload);
+      const aiAnswers = response.answers;
+      setFailedQuestionNumbers(response.failures.map((failure) => failure.questionNumber));
 
       const updatedQuestions = aiReviewQuestions.map((question) => {
         const match = aiAnswers.find(
@@ -208,14 +213,64 @@ export function AdminUploadQuestionsPage() {
       });
 
       setAiReviewQuestions(updatedQuestions);
-      showAppSuccess(
-        "AI answers generated",
-        "Review and edit the answers before saving.",
-      );
+      if (response.failures.length) {
+        showAppSuccess(
+          "Part of the AI answers were generated",
+          `Failed questions: ${response.failures.map((failure) => failure.questionNumber).join(", ")}`,
+        );
+      } else {
+        showAppSuccess(
+          "AI answers generated",
+          "Review and edit the answers before saving.",
+        );
+      }
     } catch (error) {
       showError(error, "Generate AI answers", "AI_FAILED", generateAnswersForReviewedQuestions);
     } finally {
       setIsProcessingAiAnswers(false);
+      setProcessingStatus("");
+    }
+  };
+
+  const regenerateReviewedQuestion = async (question: AiReviewQuestion) => {
+    if (!question.type) {
+      showCatalogAlert("VALIDATION_REQUIRED");
+      return;
+    }
+    setRegeneratingQuestionId(question.id);
+    setProcessingStatus(`Regenerating question ${question.questionNumber}`);
+    try {
+      const response = await answerQuestionsFromExtraction([{
+        questionNumber: question.questionNumber,
+        questionText: question.questionText,
+        options: question.options,
+        type: question.type,
+        modelAnswer: "",
+        correctAnswer: undefined,
+        explanation: "",
+        regenerate: true,
+      }]);
+      const match = response.answers[0];
+      if (!match) throw new Error(response.failures[0]?.reason || "Question failed to regenerate");
+      setAiReviewQuestions((previous) =>
+        previous.map((item) =>
+          item.id === question.id
+            ? {
+                ...item,
+                correctAnswer: match.correctAnswer || item.correctAnswer,
+                explanation: match.explanation || "",
+                modelAnswer: match.modelAnswer || "",
+                markingPoints: match.markingPoints || "",
+                confidence: match.confidence,
+              }
+            : item,
+        ),
+      );
+      showAppSuccess("Question regenerated", `Only question ${question.questionNumber} was regenerated.`);
+    } catch (error) {
+      showError(error, "Regenerate answer", "AI_FAILED");
+    } finally {
+      setRegeneratingQuestionId(null);
       setProcessingStatus("");
     }
   };
@@ -379,35 +434,180 @@ export function AdminUploadQuestionsPage() {
 
     setIsGeneratingAnswers(true);
 
+    setFailedQuestionNumbers([]);
     try {
-      const enrichedQuestions = await Promise.all(
-        questions.map(async (q) => {
-          if (q.examFormat === "theory") return q;
-          const aiResult = await generateAnswerForQuestion(
-            q.text,
-            selectedCourse,
-            selectedYear,
-          );
-          return {
-            ...q,
-            options: q.options.some((o) => o.trim())
-              ? q.options
-              : aiResult.options,
-            correctAnswer: q.correctAnswer || aiResult.correctAnswer,
-            explanation: q.explanation || aiResult.explanation,
-          };
-        }),
+      const pending = questions.filter((q) =>
+        q.examFormat === "theory"
+          ? !q.modelAnswer?.trim()
+          : q.correctAnswer == null || !q.explanation?.trim(),
       );
+      const failures: number[] = [];
+      let completed = 0;
 
-      setQuestions(enrichedQuestions);
+      const objective = pending.filter((q) => q.examFormat === "objective");
+      const theory = pending.filter((q) => q.examFormat === "theory");
+
+      for (let offset = 0; offset < objective.length; offset += 10) {
+        const batch = objective.slice(offset, offset + 10);
+        setProcessingStatus(`Answering ${completed + 1} of ${pending.length}`);
+        const payload = batch.map((q) => ({
+          questionNumber: q.number,
+          questionText: q.text,
+          options: {
+            A: q.options[0] || null,
+            B: q.options[1] || null,
+            C: q.options[2] || null,
+            D: q.options[3] || null,
+            E: q.options[4] || null,
+          },
+          type: "objective" as const,
+          correctAnswer: ["A", "B", "C", "D", "E"][q.correctAnswer] as
+            | "A" | "B" | "C" | "D" | "E",
+          explanation: q.explanation,
+        }));
+        try {
+          const response = await answerQuestionsFromExtraction(payload);
+          setQuestions((previous) =>
+            previous.map((q) => {
+              const match = response.answers.find((answer) => answer.questionNumber === q.number);
+              if (!match) return q;
+              const answerIndex = match.correctAnswer
+                ? ["A", "B", "C", "D", "E"].indexOf(match.correctAnswer)
+                : q.correctAnswer;
+              return {
+                ...q,
+                correctAnswer: answerIndex,
+                explanation: match.explanation || q.explanation,
+              };
+            }),
+          );
+          failures.push(...response.failures.map((failure) => failure.questionNumber));
+        } catch {
+          failures.push(...batch.map((q) => q.number));
+        }
+        completed += batch.length;
+        setProcessingStatus(`Answering ${completed} of ${pending.length}`);
+      }
+
+      let theoryIndex = 0;
+      const workers = Array.from({ length: Math.min(2, theory.length) }, async () => {
+        while (theoryIndex < theory.length) {
+          const q = theory[theoryIndex++];
+          setProcessingStatus(`Answering ${completed + 1} of ${pending.length}`);
+          try {
+            const response = await answerQuestionsFromExtraction([{
+              questionNumber: q.number,
+              questionText: q.text,
+              options: { A: null, B: null, C: null, D: null, E: null },
+              type: "theory",
+            }]);
+            const match = response.answers[0];
+            if (match) {
+              setQuestions((previous) =>
+                previous.map((item) =>
+                  item.number === q.number
+                    ? {
+                        ...item,
+                        modelAnswer: match.modelAnswer || "",
+                        markingPoints: match.markingPoints || "",
+                        explanation: match.explanation || item.explanation,
+                      }
+                    : item,
+                ),
+              );
+            }
+            if (response.failures.length) {
+              failures.push(...response.failures.map((failure) => failure.questionNumber));
+            }
+          } catch {
+            failures.push(q.number);
+          }
+          completed += 1;
+          setProcessingStatus(`Answering ${completed} of ${pending.length}`);
+        }
+      });
+      await Promise.all(workers);
+
+      setFailedQuestionNumbers([...new Set(failures)].sort((a, b) => a - b));
       showAppSuccess(
-        "Multiple-choice options generated",
-        "Review and edit the options before saving.",
+        "Answer generation complete",
+        failures.length
+          ? `Successful answers kept. Failed questions: ${failures.join(", ")}`
+          : "Review and edit the answers before saving.",
       );
     } catch (error) {
       showError(error, "Generate manual options", "AI_FAILED", generateAnswers);
     } finally {
       setIsGeneratingAnswers(false);
+      setProcessingStatus("");
+    }
+  };
+
+  const retryFailedAnswers = () => {
+    if (failedQuestionNumbers.length === 0) return;
+    void generateAnswers();
+  };
+
+  const regenerateManualQuestion = async (questionId: string) => {
+    const question = questions.find((item) => item.id === questionId);
+    if (!question) return;
+
+    setRegeneratingQuestionId(questionId);
+    setProcessingStatus(`Regenerating question ${question.number}`);
+    try {
+      const response = await answerQuestionsFromExtraction([{
+        questionNumber: question.number,
+        questionText: question.text,
+        options: {
+          A: question.options[0] || null,
+          B: question.options[1] || null,
+          C: question.options[2] || null,
+          D: question.options[3] || null,
+          E: question.options[4] || null,
+        },
+        type: question.examFormat,
+        modelAnswer: "",
+        correctAnswer: undefined,
+        explanation: "",
+        regenerate: true,
+      }]);
+      const match = response.answers[0];
+      if (!match) {
+        const failure = response.failures[0];
+        throw new Error(
+          failure?.reason || `Question ${question.number} failed to regenerate`,
+        );
+      }
+      setQuestions((previous) =>
+        previous.map((item) => {
+          if (item.id !== questionId) return item;
+          if (item.examFormat === "theory") {
+            return {
+              ...item,
+              modelAnswer: match.modelAnswer || "",
+              markingPoints: match.markingPoints || "",
+              explanation: match.explanation || "",
+            };
+          }
+          const answerIndex = match.correctAnswer
+            ? ["A", "B", "C", "D", "E"].indexOf(match.correctAnswer)
+            : item.correctAnswer;
+          return {
+            ...item,
+            correctAnswer: answerIndex,
+            explanation: match.explanation || "",
+          };
+        }),
+      );
+      showAppSuccess(
+        "Question regenerated",
+        `Only question ${question.number} was regenerated.`,
+      );
+    } catch (error) {
+      showError(error, "Regenerate answer", "AI_FAILED");
+    } finally {
+      setRegeneratingQuestionId(null);
+      setProcessingStatus("");
     }
   };
 
@@ -677,6 +877,20 @@ export function AdminUploadQuestionsPage() {
                     <span className="text-sm font-semibold text-[#1B4D5C]">
                       Q{question.questionNumber}
                     </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto text-[#1B4D5C]"
+                      onClick={() => void regenerateReviewedQuestion(question)}
+                      disabled={regeneratingQuestionId === question.id || isProcessingAiAnswers}
+                    >
+                      {regeneratingQuestionId === question.id ? (
+                        <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                      ) : (
+                        <RotateCcw className="mr-1 h-4 w-4" />
+                      )}
+                      Regenerate
+                    </Button>
                     {question.flagged && (
                       <span className="rounded-sm bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">
                         {question.flagged}
@@ -917,6 +1131,20 @@ export function AdminUploadQuestionsPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {processingStatus && (
+                <span className="self-center text-sm font-medium text-[#1B4D5C]">
+                  {processingStatus}
+                </span>
+              )}
+              {failedQuestionNumbers.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={retryFailedAnswers}
+                  disabled={isGeneratingAnswers}
+                >
+                  Retry failed ({failedQuestionNumbers.join(", ")})
+                </Button>
+              )}
               <Button
                 onClick={generateAnswers}
                 variant="outline"
@@ -980,14 +1208,30 @@ export function AdminUploadQuestionsPage() {
                         className="w-16 rounded-sm border border-[#D7E4E8] bg-white px-2 py-1 text-center text-sm text-[#1B4D5C]"
                       />
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => deleteQuestion(q.id)}
-                      className="text-red-500 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void regenerateManualQuestion(q.id)}
+                        disabled={regeneratingQuestionId === q.id || isGeneratingAnswers}
+                        className="text-[#1B4D5C]"
+                      >
+                        {regeneratingQuestionId === q.id ? (
+                          <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="mr-1 h-4 w-4" />
+                        )}
+                        Regenerate
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => deleteQuestion(q.id)}
+                        className="text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">

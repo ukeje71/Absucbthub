@@ -1,5 +1,6 @@
 import React from "react";
 import { useState, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
 import { useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { StoredQuestion } from "../../lib/questionStorage";
@@ -396,10 +397,42 @@ export function CBTPractice() {
                 </Button>
               ) : (
                 <>
-                  <div className="space-y-2 text-sm">
-                    <p><span className="font-semibold">Model answer:</span> {currentQuestion.modelAnswer || "No model answer available."}</p>
-                    {currentQuestion.explanation && <p>{currentQuestion.explanation}</p>}
-                    {currentQuestion.markingPoints && <p><span className="font-semibold">Marking points:</span> {currentQuestion.markingPoints}</p>}
+                  <div className="max-w-full space-y-5 text-sm leading-7 text-zinc-200 [overflow-wrap:anywhere]">
+                    <div className="overflow-x-auto rounded-sm border border-primary/15 bg-black/10 p-4">
+                      <ReactMarkdown
+                        components={{
+                          h1: ({ children }) => <h1 className="mb-3 mt-5 text-xl font-bold text-white first:mt-0">{children}</h1>,
+                          h2: ({ children }) => <h2 className="mb-3 mt-5 text-lg font-bold text-white first:mt-0">{children}</h2>,
+                          h3: ({ children }) => <h3 className="mb-2 mt-4 font-bold text-white first:mt-0">{children}</h3>,
+                          p: ({ children }) => <p className="mb-3 leading-7">{children}</p>,
+                          ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
+                          ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
+                          strong: ({ children }) => <strong className="font-bold text-white">{children}</strong>,
+                          pre: ({ children }) => <pre className="my-3 max-w-full overflow-x-auto rounded-sm bg-black/30 p-3">{children}</pre>,
+                          code: ({ children }) => <code className="break-words rounded bg-black/30 px-1 py-0.5">{children}</code>,
+                        }}
+                      >
+                        {currentQuestion.modelAnswer || "No model answer available."}
+                      </ReactMarkdown>
+                    </div>
+                    {currentQuestion.markingPoints && (
+                      <div className="overflow-x-auto rounded-sm border border-primary/15 bg-primary/[0.04] p-4">
+                        <p className="mb-2 font-semibold text-white">Marking points</p>
+                        <ReactMarkdown
+                          components={{
+                            ul: ({ children }) => <ul className="ml-5 list-disc space-y-1">{children}</ul>,
+                            ol: ({ children }) => <ol className="ml-5 list-decimal space-y-1">{children}</ol>,
+                            p: ({ children }) => <p className="mb-2 leading-7">{children}</p>,
+                            strong: ({ children }) => <strong className="font-bold text-white">{children}</strong>,
+                          }}
+                        >
+                          {currentQuestion.markingPoints}
+                        </ReactMarkdown>
+                      </div>
+                    )}
+                    {currentQuestion.explanation && (
+                      <p className="text-zinc-300">{currentQuestion.explanation}</p>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <Button onClick={() => handleAnswerSelect(1)} aria-pressed={selectedAnswers[currentQuestionIndex] === 1}>
