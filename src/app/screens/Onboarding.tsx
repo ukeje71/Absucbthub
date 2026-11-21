@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { Button } from "../components/ui/button";
 
-// Drop your actual CampusCBT illustration files into assets/images
+// Drop the Arcada illustration files into assets/images
 // and swap these imports in:
 import ExamIllustration from "../../assets/images/onboarding1.jpg";
 import PracticeIllustration from "../../assets/images/onboarding2.jpg";
@@ -12,7 +12,7 @@ import NotesIllustration from "../../assets/images/favicon.jpg.png";
 const slides = [
   {
     image: ExamIllustration,
-    title: "ABSU CBT Practice",
+    title: "Practice Past Questions",
     description:
       "Practice real ABSU departmental past questions in proper CBT format. Filtered by course, level, and year.",
   },

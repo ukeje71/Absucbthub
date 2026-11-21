@@ -1,7 +1,7 @@
 
-  # CampusCBT
+  # Arcada
 
-  CampusCBT provides CBT practice and departmental past questions for ABSU students. The original design is available at https://www.figma.com/design/aoFsrLNUmNLXwQViiipO7q/ABSU-CBT-Hub.
+  Arcada provides CBT practice and departmental past questions for ABSU students. The original design is available at https://www.figma.com/design/aoFsrLNUmNLXwQViiipO7q/ABSU-CBT-Hub.
 
   ## Running the code
 

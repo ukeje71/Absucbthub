@@ -12,8 +12,8 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { useApp } from "../context/AppContext";
-import { toast } from "sonner";
 import { AdminPageShell } from "../components/AdminPageShell";
+import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
 
 export function AdminCoursesPage() {
   const { courses, departments, addCourse, deleteCourse } = useApp();
@@ -26,20 +26,23 @@ export function AdminCoursesPage() {
 
   const handleAdd = async () => {
     if (!code.trim() || !title.trim() || !semester || !level || !department) {
-      toast.error("Please complete all course fields");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     setIsAdding(true);
     try {
       await addCourse(code, title, semester, level, department);
-      toast.success("Course created");
+      showAppSuccess(
+        "Course added",
+        `${code.trim()} — ${title.trim()} is now available.`
+      );
       setCode("");
       setTitle("");
       setSemester("");
       setLevel("");
       setDepartment("");
-    } catch {
-      toast.error("Failed to create course");
+    } catch (error) {
+      showError(error, "Add course", "DB_SAVE_FAILED", handleAdd);
     } finally {
       setIsAdding(false);
     }
@@ -49,9 +52,9 @@ export function AdminCoursesPage() {
     if (!confirm("Delete this course?")) return;
     try {
       await deleteCourse(id);
-      toast.success("Course deleted");
-    } catch {
-      toast.error("Failed to delete course");
+      showAppSuccess("Course deleted", "The course was removed from the catalog.");
+    } catch (error) {
+      showError(error, "Delete course", "DB_SAVE_FAILED", () => handleDelete(id));
     }
   };
 

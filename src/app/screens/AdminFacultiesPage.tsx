@@ -4,8 +4,12 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { useApp } from "../context/AppContext";
-import { toast } from "sonner";
 import { AdminPageShell } from "../components/AdminPageShell";
+import {
+  showAppSuccess,
+  showCatalogAlert,
+  showError,
+} from "../components/AppAlert";
 
 export function AdminFacultiesPage() {
   const { faculties, addFaculty, deleteFaculty } = useApp();
@@ -14,16 +18,19 @@ export function AdminFacultiesPage() {
 
   const handleAdd = async () => {
     if (!name.trim()) {
-      toast.error("Please enter a faculty name");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     setIsAdding(true);
     try {
       await addFaculty(name);
-      toast.success("Faculty added successfully");
+      showAppSuccess(
+        "Faculty added",
+        `${name.trim()} is now available for department setup.`
+      );
       setName("");
-    } catch {
-      toast.error("Failed to add faculty");
+    } catch (error) {
+      showError(error, "Add faculty", "DB_SAVE_FAILED", handleAdd);
     } finally {
       setIsAdding(false);
     }
@@ -33,9 +40,9 @@ export function AdminFacultiesPage() {
     if (!confirm("Are you sure you want to delete this faculty?")) return;
     try {
       await deleteFaculty(id);
-      toast.success("Faculty deleted");
-    } catch {
-      toast.error("Failed to delete faculty");
+      showAppSuccess("Faculty deleted", "The faculty was removed from the catalog.");
+    } catch (error) {
+      showError(error, "Delete faculty", "DB_SAVE_FAILED", () => handleDelete(id));
     }
   };
 

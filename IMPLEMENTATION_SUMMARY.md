@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document details all improvements implemented to the ABSU CBT application. The implementation follows best practices for React + TypeScript and maintains consistency with the existing codebase structure.
+This document details all improvements implemented to the Arcada application. The implementation follows best practices for React + TypeScript and maintains consistency with the existing codebase structure.
 
 ---
 

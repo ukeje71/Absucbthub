@@ -8,6 +8,7 @@ import {
 import { auth } from "../../lib/firebase";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Eye, EyeOff, Check } from "lucide-react";
+import { showAppSuccess, showError } from "../components/AppAlert";
 
 export function ChangePassword() {
   const navigate = useNavigate();
@@ -44,18 +45,11 @@ export function ChangePassword() {
       await updatePassword(currentUser, newPassword);
 
       setStatus("success");
+      showAppSuccess("Password changed", "Your new password is active. You can continue using your account.");
       setTimeout(() => navigate(-1), 1400);
-    } catch (err: any) {
-      const code = err?.code || "";
-      const message =
-        code === "auth/wrong-password" || code === "auth/invalid-credential"
-          ? "Your current password is incorrect."
-          : code === "auth/weak-password"
-            ? "New password is too weak — use at least 6 characters."
-            : code === "auth/too-many-requests"
-              ? "Too many attempts. Try again in a few minutes."
-              : "Something went wrong. Please try again.";
-      setError(message);
+    } catch (err: unknown) {
+      showError(err, "Change password", "AUTH_NETWORK", handleSubmit);
+      setError("Your password wasn't changed. Check the message above and try again.");
       setStatus("error");
       setShake(true);
       setTimeout(() => setShake(false), 500);

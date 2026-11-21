@@ -25,6 +25,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { showError } from "../components/AppAlert";
+import { toAppAlert } from "../../lib/errors/errorHandler";
 
 type FilterMode = "all" | "correct" | "incorrect" | "unanswered";
 
@@ -92,8 +94,9 @@ export function Result() {
         setLoadingQuestions(false);
       },
       (error) => {
-        console.error("Error loading result questions:", error);
-        setQuestionsError("Unable to load your questions from Firestore.");
+        const alert = toAppAlert(error, "QUESTIONS_LOAD_FAILED");
+        showError(error, "Load result questions", "QUESTIONS_LOAD_FAILED");
+        setQuestionsError(alert.message);
         setLoadingQuestions(false);
       },
     );

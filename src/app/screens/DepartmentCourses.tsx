@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Download, Check, AlertCircle } from "lucide-react";
+import { showAppSuccess, showError } from "../components/AppAlert";
 
 export function DepartmentCourses() {
   const { departmentId } = useParams<{ departmentId: string }>();
@@ -43,8 +44,9 @@ export function DepartmentCourses() {
     try {
       await toggleDownload(courseId);
       setStatus((s) => ({ ...s, [courseId]: "idle" }));
-    } catch (err) {
-      console.error("Download failed:", err);
+      showAppSuccess("Questions downloaded", "You can now practise this course offline.");
+    } catch (error) {
+      showError(error, "Download course questions", "QUESTIONS_DOWNLOAD_FAILED", () => handleDownloadClick(courseId));
       setStatus((s) => ({ ...s, [courseId]: "error" }));
     }
   };

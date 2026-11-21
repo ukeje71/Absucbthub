@@ -1,17 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, Mail, CheckCircle, AlertCircle } from "lucide-react";
+import { ArrowLeft, Mail, CheckCircle } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { sendPasswordReset } from "../../lib/firebase";
-import { toast } from "sonner";
+import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
 
 export function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [error, setError] = useState("");
   const [resendCountdown, setResendCountdown] = useState(0);
   const navigate = useNavigate();
 
@@ -27,17 +26,16 @@ export function ForgotPassword() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
 
     // Email validation
     if (!email.trim()) {
-      setError("Please enter your email address.");
+      showCatalogAlert("AUTH_INVALID_EMAIL");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setError("Please enter a valid email address.");
+      showCatalogAlert("AUTH_INVALID_EMAIL");
       return;
     }
 
@@ -46,22 +44,10 @@ export function ForgotPassword() {
     try {
       await sendPasswordReset(email.trim());
       setIsSuccess(true);
-      setResendCountdown(60); // 60 second cooldown before resend
-      toast.success("Reset link sent to your email");
-    } catch (err: any) {
-      console.error("Password reset error:", err);
-      if (err?.code === "auth/user-not-found") {
-        setError("No account exists with this email address.");
-      } else if (err?.code === "auth/invalid-email") {
-        setError("Please enter a valid email address.");
-      } else if (err?.code === "auth/too-many-requests") {
-        setError("Too many attempts. Please try again later.");
-      } else if (err?.code === "auth/network-request-failed") {
-        setError("Network error. Check your connection and try again.");
-      } else {
-        setError("Unable to send reset link. Please try again later.");
-      }
-      toast.error("Failed to send reset link");
+      setResendCountdown(60);
+      showAppSuccess("Reset link sent", "Check your email for a link to reset your password.");
+    } catch (err: unknown) {
+      showError(err, "Password reset", "AUTH_NETWORK", () => handleSubmit({ preventDefault: () => {} } as React.FormEvent));
     } finally {
       setIsLoading(false);
     }
@@ -178,26 +164,13 @@ export function ForgotPassword() {
                     type="email"
                     placeholder="student@absu.edu.ng"
                     value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError(""); // Clear error on input change
-                    }}
-                    className={`pl-11 h-12 bg-zinc-950 border-zinc-800 text-white placeholder:text-zinc-600 rounded-2xl transition-all duration-200 focus:border-primary/50 focus:ring-1 focus:ring-primary/30 ${
-                      error ? "border-destructive/50" : ""
-                    }`}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-11 h-12 bg-zinc-950 border-zinc-800 text-white placeholder:text-zinc-600 rounded-2xl transition-all duration-200 focus:border-primary/50 focus:ring-1 focus:ring-primary/30"
                     required
                     disabled={isLoading}
                   />
                 </div>
               </div>
-
-              {/* Error message */}
-              {error && (
-                <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 flex gap-3 animate-in fade-in slide-in-from-top-2">
-                  <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-                  <p className="text-sm text-destructive">{error}</p>
-                </div>
-              )}
 
               {/* Submit button */}
               <Button

@@ -4,8 +4,12 @@ import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { useApp } from "../context/AppContext";
-import { toast } from "sonner";
 import { AdminPageShell } from "../components/AdminPageShell";
+import {
+  showAppSuccess,
+  showCatalogAlert,
+  showError,
+} from "../components/AppAlert";
 
 export function AdminAcademicYearsPage() {
   const {
@@ -19,16 +23,19 @@ export function AdminAcademicYearsPage() {
 
   const handleAdd = async () => {
     if (!year.trim()) {
-      toast.error("Please enter an academic year");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     setIsAdding(true);
     try {
       await addAcademicYear(year, false);
-      toast.success("Academic year added");
+      showAppSuccess(
+        "Academic year added",
+        `${year.trim()} is now available for question uploads.`
+      );
       setYear("");
-    } catch {
-      toast.error("Failed to add academic year");
+    } catch (error) {
+      showError(error, "Add academic year", "DB_SAVE_FAILED", handleAdd);
     } finally {
       setIsAdding(false);
     }
@@ -38,9 +45,9 @@ export function AdminAcademicYearsPage() {
     if (!confirm("Delete this academic year?")) return;
     try {
       await deleteAcademicYear(id);
-      toast.success("Academic year deleted");
-    } catch {
-      toast.error("Failed to delete academic year");
+      showAppSuccess("Academic year deleted", "The year was removed from the catalog.");
+    } catch (error) {
+      showError(error, "Delete academic year", "DB_SAVE_FAILED", () => handleDelete(id));
     }
   };
 

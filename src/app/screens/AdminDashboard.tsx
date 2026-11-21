@@ -13,7 +13,7 @@ export function AdminDashboard() {
   return (
     <AdminPageShell
       title="Admin Dashboard"
-      subtitle="Manage the ABSU CBT catalog"
+      subtitle="Manage the Arcada catalog"
     >
       <div className="space-y-6">
         <Card className="border border-[#E7E9EC] bg-white p-5 shadow-sm">

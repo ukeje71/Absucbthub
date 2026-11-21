@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Clock3, Target, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
 import { StoredQuestion } from "../../lib/questionStorage";
+import { showError } from "../components/AppAlert";
 
 const formatDuration = (milliseconds: number) => {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -47,7 +48,9 @@ export function Analysis() {
         if (active) setQuestions(items || []);
       })
       .catch((error) => {
-        console.error("Could not load analysis questions:", error);
+        showError(error, "Load analysis questions", "QUESTIONS_LOAD_FAILED", () =>
+          window.location.reload(),
+        );
         if (active) setQuestions([]);
       })
       .finally(() => {

@@ -23,7 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { toast } from "sonner";
+import {
+  showAppSuccess,
+  showCatalogAlert,
+  showError,
+} from "../components/AppAlert";
 import { useApp } from "../context/AppContext";
 import {
   answerQuestionsFromExtraction,
@@ -144,13 +148,15 @@ export function AdminUploadQuestionsPage() {
       const extractedQuestions = await extractQuestionsFromDocument(fileList);
       const mappedQuestions = extractedQuestions.map(normalizeAiQuestion);
       setAiReviewQuestions(mappedQuestions);
-      toast.success(
-        `${mappedQuestions.length} questions extracted. Review and confirm before saving.`,
+      showAppSuccess(
+        "Questions extracted",
+        `${mappedQuestions.length} questions are ready for review and saving.`,
       );
     } catch (error) {
-      console.error("Document extraction error:", error);
-      toast.error(
-        "AI extraction failed. Make sure the backend proxy is running and reachable.",
+      showError(
+        error,
+        "Extract document questions",
+        "QUESTIONS_EXTRACT_FAILED",
       );
       setAiReviewQuestions([]);
       setUploadedAiFileName("");
@@ -163,12 +169,12 @@ export function AdminUploadQuestionsPage() {
 
   const generateAnswersForReviewedQuestions = async () => {
     if (aiReviewQuestions.length === 0) {
-      toast.error("No extracted questions to answer");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (aiReviewQuestions.some((question) => !question.type)) {
-      toast.error("Choose Objective or Theory for every extracted question first.");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -177,11 +183,11 @@ export function AdminUploadQuestionsPage() {
 
     try {
       const extractedPayload = aiReviewQuestions.map((question) => ({
-          questionNumber: question.questionNumber,
-          questionText: question.questionText,
-          options: question.options,
-          type: question.type as "objective" | "theory",
-        }));
+        questionNumber: question.questionNumber,
+        questionText: question.questionText,
+        options: question.options,
+        type: question.type as "objective" | "theory",
+      }));
 
       const aiAnswers = await answerQuestionsFromExtraction(extractedPayload);
 
@@ -202,10 +208,12 @@ export function AdminUploadQuestionsPage() {
       });
 
       setAiReviewQuestions(updatedQuestions);
-      toast.success("AI answers generated. Review and edit before saving.");
+      showAppSuccess(
+        "AI answers generated",
+        "Review and edit the answers before saving.",
+      );
     } catch (error) {
-      console.error("Answer generation error:", error);
-      toast.error("AI answering failed. Check the backend proxy connection.");
+      showError(error, "Generate AI answers", "AI_FAILED", generateAnswersForReviewedQuestions);
     } finally {
       setIsProcessingAiAnswers(false);
       setProcessingStatus("");
@@ -214,22 +222,22 @@ export function AdminUploadQuestionsPage() {
 
   const saveReviewedAiQuestions = async () => {
     if (aiReviewQuestions.length === 0) {
-      toast.error("No AI-reviewed questions to save");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (!selectedCourse || !selectedYear) {
-      toast.error("Please select a course and academic year");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (!selectedFacultyId || !selectedDepartmentId) {
-      toast.error("Please select faculty and department");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (aiReviewQuestions.some((question) => !question.type)) {
-      toast.error("Choose Objective or Theory for every extracted question.");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -291,23 +299,26 @@ export function AdminUploadQuestionsPage() {
           department: selectedDepartmentId,
         };
       })
-      .filter((question): question is NonNullable<typeof question> => question !== null);
+      .filter(
+        (question): question is NonNullable<typeof question> =>
+          question !== null,
+      );
 
     if (payload.length === 0) {
-      toast.error("At least one valid question is required before saving.");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     try {
       await saveQuestionSet(selectedCourse, selectedYear, payload);
-      toast.success(
-        `${payload.length} AI-reviewed questions saved successfully!`,
+      showAppSuccess(
+        "AI-reviewed questions saved",
+        `${payload.length} questions were saved successfully.`,
       );
       setAiReviewQuestions([]);
       setUploadedAiFileName("");
     } catch (error) {
-      console.error("AI review save error:", error);
-      toast.error("Failed to save AI-reviewed questions");
+      showError(error, "Save AI-reviewed questions", "QUESTIONS_SAVE_FAILED", saveReviewedAiQuestions);
     }
   };
 
@@ -362,7 +373,7 @@ export function AdminUploadQuestionsPage() {
 
   const generateAnswers = async () => {
     if (questions.length === 0) {
-      toast.error("No parsed questions available to generate answers");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -389,12 +400,12 @@ export function AdminUploadQuestionsPage() {
       );
 
       setQuestions(enrichedQuestions);
-      toast.success(
-        "Multiple-choice options generated. Review and edit before saving.",
+      showAppSuccess(
+        "Multiple-choice options generated",
+        "Review and edit the options before saving.",
       );
     } catch (error) {
-      console.error("Answer generation error:", error);
-      toast.error("Failed to generate options. Check if backend is running.");
+      showError(error, "Generate manual options", "AI_FAILED", generateAnswers);
     } finally {
       setIsGeneratingAnswers(false);
     }
@@ -402,15 +413,15 @@ export function AdminUploadQuestionsPage() {
 
   const handleFinalUpload = async () => {
     if (!selectedCourse || !selectedYear) {
-      toast.error("Please select a course and academic year");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     if (!selectedFacultyId || !selectedDepartmentId) {
-      toast.error("Please select faculty and department");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     if (questions.length === 0) {
-      toast.error("No questions to upload");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -430,9 +441,7 @@ export function AdminUploadQuestionsPage() {
     });
 
     if (invalidQuestions.length > 0) {
-      toast.error(
-        "All questions must have text, valid objective options or a theory model answer, and an explanation.",
-      );
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -449,8 +458,9 @@ export function AdminUploadQuestionsPage() {
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
           type: q.examFormat,
-          modelAnswer: q.examFormat === "theory" ? q.modelAnswer ?? "" : "",
-          markingPoints: q.examFormat === "theory" ? q.markingPoints ?? "" : "",
+          modelAnswer: q.examFormat === "theory" ? (q.modelAnswer ?? "") : "",
+          markingPoints:
+            q.examFormat === "theory" ? (q.markingPoints ?? "") : "",
           category: q.category || undefined,
           examFormat: q.examFormat,
           faculty: selectedFacultyId,
@@ -458,7 +468,10 @@ export function AdminUploadQuestionsPage() {
         }));
 
       await saveQuestionSet(selectedCourse, selectedYear, payload);
-      toast.success(`${questions.length} questions saved successfully!`);
+      showAppSuccess(
+        "Questions saved",
+        `${questions.length} questions were saved successfully.`,
+      );
       setQuestions([]);
       setSelectedCourse("");
       setSelectedYear("");
@@ -466,8 +479,7 @@ export function AdminUploadQuestionsPage() {
       setSelectedDepartmentId("");
       setExamFormat("objective");
     } catch (error) {
-      console.error("Upload error:", error);
-      toast.error("Failed to save questions");
+      showError(error, "Upload questions", "QUESTIONS_SAVE_FAILED", handleFinalUpload);
     } finally {
       setIsUploading(false);
     }
@@ -763,7 +775,10 @@ export function AdminUploadQuestionsPage() {
                               setAiReviewQuestions((prev) =>
                                 prev.map((item) =>
                                   item.id === question.id
-                                    ? { ...item, modelAnswer: event.target.value }
+                                    ? {
+                                        ...item,
+                                        modelAnswer: event.target.value,
+                                      }
                                     : item,
                                 ),
                               )
@@ -773,14 +788,19 @@ export function AdminUploadQuestionsPage() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label className="text-[#1B4D5C]">Marking points</Label>
+                          <Label className="text-[#1B4D5C]">
+                            Marking points
+                          </Label>
                           <textarea
                             value={question.markingPoints || ""}
                             onChange={(event) =>
                               setAiReviewQuestions((prev) =>
                                 prev.map((item) =>
                                   item.id === question.id
-                                    ? { ...item, markingPoints: event.target.value }
+                                    ? {
+                                        ...item,
+                                        markingPoints: event.target.value,
+                                      }
                                     : item,
                                 ),
                               )
@@ -794,39 +814,40 @@ export function AdminUploadQuestionsPage() {
 
                     <div className="grid gap-3 md:grid-cols-2">
                       {question.type === "objective" && (
-                      <div className="space-y-2">
-                        <Label className="text-[#1B4D5C]">
-                          AI suggested answer
-                        </Label>
-                        <Select
-                          value={question.correctAnswer || "A"}
-                          onValueChange={(value) =>
-                            setAiReviewQuestions((prev) =>
-                              prev.map((item) =>
-                                item.id === question.id
-                                  ? {
-                                      ...item,
-                                      correctAnswer: value as QuestionOptionKey,
-                                    }
-                                  : item,
-                              ),
-                            )
-                          }
-                        >
-                          <SelectTrigger className="h-10 border-[#D7E4E8] bg-white text-[#1B4D5C]">
-                            <SelectValue placeholder="Choose answer" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {(
-                              ["A", "B", "C", "D", "E"] as QuestionOptionKey[]
-                            ).map((letter) => (
-                              <SelectItem key={letter} value={letter}>
-                                {letter}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
+                        <div className="space-y-2">
+                          <Label className="text-[#1B4D5C]">
+                            AI suggested answer
+                          </Label>
+                          <Select
+                            value={question.correctAnswer || "A"}
+                            onValueChange={(value) =>
+                              setAiReviewQuestions((prev) =>
+                                prev.map((item) =>
+                                  item.id === question.id
+                                    ? {
+                                        ...item,
+                                        correctAnswer:
+                                          value as QuestionOptionKey,
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                          >
+                            <SelectTrigger className="h-10 border-[#D7E4E8] bg-white text-[#1B4D5C]">
+                              <SelectValue placeholder="Choose answer" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(
+                                ["A", "B", "C", "D", "E"] as QuestionOptionKey[]
+                              ).map((letter) => (
+                                <SelectItem key={letter} value={letter}>
+                                  {letter}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       )}
 
                       <div className="space-y-2">

@@ -16,6 +16,7 @@ import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
+import { showError } from "../components/AppAlert";
 import {
   saveQuestionSetToFirestore,
   fetchQuestionsForCourse as fetchQuestionsForCourseFromFirestore,
@@ -423,7 +424,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                 setLoading(false);
               },
               (error) => {
-                console.error("Error fetching user profile:", error);
+                showError(error, "Load user profile", "DB_PERMISSION_DENIED");
                 if (activeUserId !== firebaseUser.uid) return;
                 setUser({
                   id: firebaseUser.uid,
@@ -438,7 +439,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               },
             );
           } catch (err) {
-            console.error("Error fetching user profile:", err);
+            showError(err, "Load user profile", "DB_PERMISSION_DENIED");
             if (activeUserId === firebaseUser.uid) {
               setUser({
                 id: firebaseUser.uid,
@@ -488,7 +489,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         const fetchedCourses = await fetchCoursesFromFirestore();
         setCourses(fetchedCourses.map((c) => ({ ...c, years: [] })));
       } catch (error) {
-        console.error("Error loading courses:", error);
+        showError(error, "Load courses", "CATALOG_LOAD_FAILED");
         // Fallback to mock courses if Firestore fails
         setCourses(MOCK_COURSES);
       } finally {
@@ -513,7 +514,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         setDepartments(fetchedDepartments);
         setAcademicYears(fetchedAcademicYears);
       } catch (error) {
-        console.error("Error loading admin entities:", error);
+        showError(error, "Load faculty and department catalog", "CATALOG_LOAD_FAILED");
       } finally {
         setLoadingAdminEntities(false);
       }
@@ -678,7 +679,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         JSON.stringify(questions),
       );
     } catch (error) {
-      console.error(`Failed to cache questions for course ${courseId}:`, error);
       // Roll back the "downloaded" flag since the cache actually failed
       setDownloadedCourses((prev) => prev.filter((id) => id !== courseId));
       localStorage.setItem(
@@ -970,7 +970,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       level: user.level,
       attempts: userAttempts,
     }).catch((error) =>
-      console.error("Could not sync leaderboard scores:", error),
+      showError(error, "Sync leaderboard scores", "DB_SAVE_FAILED"),
     );
 
     return onValue(
@@ -1012,7 +1012,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             .map((entry, index) => ({ ...entry, rank: index + 1 })),
         );
       },
-      (error) => console.error("Could not load leaderboard:", error),
+      (error) => showError(error, "Load leaderboard", "QUESTIONS_LOAD_FAILED"),
     );
   }, [sessions, user]);
 

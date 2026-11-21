@@ -5,15 +5,15 @@ import { ArrowLeft, Eye, EyeOff, Chrome } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { toast } from "sonner";
 import { signInWithGoogle } from "../../lib/firebase";
+import { appConfig } from "../../config/appConfig";
+import { showError, showAppSuccess } from "../components/AppAlert";
 
 export function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
   const navigate = useNavigate();
   const { login, user, isAuthenticated } = useApp();
 
@@ -31,45 +31,28 @@ export function Login() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setError("");
 
     try {
       await login(email, password);
-    } catch (err: any) {
-      if (err.code === "auth/user-not-found") {
-        setError("No account found with this email.");
-      } else if (err.code === "auth/wrong-password") {
-        setError("Invalid email or password. Please try again.");
-      } else if (err.code === "auth/invalid-email") {
-        setError("Please enter a valid email address.");
-      } else if (err.code === "auth/too-many-requests") {
-        setError("Too many failed attempts. Please wait a moment.");
-      } else if (err.code === "auth/network-request-failed") {
-        setError("Network error. Check your connection and try again.");
-      } else {
-        setError("An unexpected error occurred. Please try again later.");
-      }
-      toast.error("Something went wrong.");
+    } catch (err: unknown) {
+      showError(err, "Email login", "AUTH_NETWORK", () =>
+        handleLogin({ preventDefault: () => {} } as React.FormEvent),
+      );
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
-    setError("");
 
     try {
       await signInWithGoogle();
-      toast.success("Successfully signed in with Google!");
-    } catch (err: any) {
-      if (err.code === "auth/popup-closed-by-user") {
-        setError("Sign-in cancelled.");
-      } else if (err.code === "auth/network-request-failed") {
-        setError("Network error. Please check your connection.");
-      } else {
-        setError("Failed to sign in with Google. Please try again.");
-      }
-      toast.error("Google sign-in failed. Please try again.");
+      showAppSuccess(
+        "Signed in",
+        `${appConfig.name} is ready. Continue to your study dashboard.`,
+      );
+    } catch (err: unknown) {
+      showError(err, "Google sign-in", "AUTH_NETWORK", handleGoogleSignIn);
       setIsLoading(false);
     }
   };
@@ -120,7 +103,9 @@ export function Login() {
             </div>
           </div>
         )}
-        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">CampusCBT</p>
+        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">
+          {appConfig.name}
+        </p>
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
           Welcome back.
         </h1>
@@ -188,8 +173,6 @@ export function Login() {
               Forgot password?
             </button>
           </div>
-
-          {error && <p className="text-sm text-red-500 -mt-2">{error}</p>}
 
           <Button
             type="submit"

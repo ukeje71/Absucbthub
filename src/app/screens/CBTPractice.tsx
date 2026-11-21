@@ -33,6 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "../components/ui/alert-dialog";
+import { showError } from "../components/AppAlert";
 
 export function CBTPractice() {
   const { sessionId } = useParams<{ sessionId: string }>();
@@ -87,7 +88,7 @@ export function CBTPractice() {
         }
       })
       .catch((error) => {
-        console.error("Error loading questions:", error);
+        showError(error, "Load CBT questions", "QUESTIONS_LOAD_FAILED", () => window.location.reload());
         if (isMounted) setQuestions([]);
       })
       .finally(() => {

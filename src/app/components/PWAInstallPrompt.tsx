@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { X, Download, Smartphone } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
+import { appConfig } from "../../config/appConfig";
+import { showError, showAppSuccess } from "./AppAlert";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -36,17 +38,13 @@ export function PWAInstallPrompt({
   }, [storageKey]);
 
   useEffect(() => {
-    if (!canPrompt) {
-      return;
-    }
+    if (!canPrompt) return;
 
     const isStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as any).standalone === true;
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-    if (isStandalone) {
-      return;
-    }
+    if (isStandalone) return;
 
     const handler = (e: Event) => {
       e.preventDefault();
@@ -55,30 +53,30 @@ export function PWAInstallPrompt({
     };
 
     window.addEventListener("beforeinstallprompt", handler);
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handler);
-    };
+    return () => window.removeEventListener("beforeinstallprompt", handler);
   }, [canPrompt]);
 
   const handleInstall = async () => {
-    if (!deferredPrompt) {
-      return;
-    }
+    if (!deferredPrompt) return;
 
     try {
       await deferredPrompt.prompt();
       const { outcome } = await deferredPrompt.userChoice;
 
       if (outcome === "accepted") {
-        console.log("PWA installed");
+        showAppSuccess(
+          "App installed",
+          `${appConfig.name} is ready on this device. Open it from your home screen.`,
+          "Open",
+          () => window.location.reload()
+        );
       }
 
       setDeferredPrompt(null);
       setShowPrompt(false);
       localStorage.setItem(DISMISS_KEY, "true");
     } catch (error) {
-      console.error("Error installing PWA:", error);
+      showError(error, "PWA install", "PWA_INSTALL_FAILED");
     }
   };
 
@@ -87,9 +85,7 @@ export function PWAInstallPrompt({
     localStorage.setItem(DISMISS_KEY, "true");
   };
 
-  if (!showPrompt) {
-    return null;
-  }
+  if (!showPrompt) return null;
 
   return (
     <div className="fixed inset-x-0 bottom-6 z-50 px-4 sm:bottom-8">
@@ -116,13 +112,12 @@ export function PWAInstallPrompt({
                   App install ready
                 </p>
                 <h3 className="mt-2 text-xl font-semibold text-white sm:text-2xl">
-                  Install CampusCBT for faster study
+                  Install {appConfig.name} for faster study
                 </h3>
               </div>
               <p className="text-sm leading-6 text-zinc-400">
                 Add the app to your home screen to launch instantly, study
-                offline, and keep your exam prep feeling premium across desktop
-                and mobile.
+                offline, and keep your exam prep available across devices.
               </p>
 
               <div className="grid gap-3 sm:flex sm:items-center sm:justify-start">
@@ -137,27 +132,12 @@ export function PWAInstallPrompt({
                 <Button
                   size="lg"
                   variant="outline"
-                  className="w-full border-zinc-700 text-zinc-200 hover:border-zinc-500 sm:w-auto"
+                  className="w-full border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 hover:text-white sm:w-auto"
                   onClick={handleDismiss}
                 >
-                  Maybe Later
+                  Maybe later
                 </Button>
               </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3 border-t border-zinc-800 bg-zinc-950/80 px-6 py-4 text-center text-xs text-zinc-400 sm:text-sm">
-            <div>
-              <p className="text-zinc-300">Instant access</p>
-              <p className="mt-1 font-semibold text-white">Launch fast</p>
-            </div>
-            <div>
-              <p className="text-zinc-300">Offline-ready</p>
-              <p className="mt-1 font-semibold text-white">Study anywhere</p>
-            </div>
-            <div>
-              <p className="text-zinc-300">Native feel</p>
-              <p className="mt-1 font-semibold text-white">Premium UI</p>
             </div>
           </div>
         </Card>

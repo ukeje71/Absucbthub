@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 import { Header } from "../components/Header";
 import { Check } from "lucide-react";
 import { BottomNav } from "../components/BottomNav";
+import { appConfig } from "../../config/appConfig";
 
 type Tab = "new" | "existing";
 
@@ -157,9 +158,9 @@ export function Activation() {
             </h2>
             <p className="text-[#1B4D5C] leading-relaxed mb-6">
               If you have already made payment and you have gotten a
-              confirmation (message or call) from us (CampusCBT support) that
-              you have been subscribed, please use the button below to confirm
-              your activation.
+              confirmation (message or call) from us ({appConfig.name} support)
+              that you have been subscribed, please use the button below to
+              confirm your activation.
             </p>
 
             <button
@@ -178,7 +179,7 @@ export function Activation() {
           </div>
         )}
       </div>
-            <BottomNav />
+      <BottomNav />
     </div>
   );
 }

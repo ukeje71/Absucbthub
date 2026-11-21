@@ -14,7 +14,6 @@ import {
   Copy,
   Check,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import {
@@ -22,6 +21,7 @@ import {
   getCurrentUserRequest,
   AdminRequest,
 } from "../../lib/adminRequests";
+import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
 
 export function Profile() {
   const { user, logout, isAuthenticated, departments } = useApp();
@@ -46,7 +46,7 @@ export function Profile() {
     if (!user?.id) return;
     getCurrentUserRequest(user.id)
       .then(setRequests)
-      .catch(() => toast.error("Unable to check request status"))
+      .catch((error) => showError(error, "Check admin request", "DB_PERMISSION_DENIED"))
       .finally(() => setRequestLoading(false));
   }, [user?.id]);
 
@@ -60,7 +60,7 @@ export function Profile() {
   const submitRequest = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!user || reason.trim().length < 10) {
-      toast.error("Please enter at least 10 characters");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     setSubmittingRequest(true);
@@ -69,7 +69,7 @@ export function Profile() {
       if (currentRequests.some((request) => request.status === "pending")) {
         setRequests(currentRequests);
         setShowRequestForm(false);
-        toast.info("Your request is under review");
+        showAppSuccess("Request under review", "We’ll notify you when an administrator responds.");
         return;
       }
       const request = {
@@ -86,14 +86,9 @@ export function Profile() {
       setRequests([{ id: "local", ...request }]);
       setReason("");
       setShowRequestForm(false);
-      toast.success("Request submitted");
+      showAppSuccess("Request submitted", "An administrator will review it. Check back for a decision.");
     } catch (error) {
-      console.error("Admin request submission failed:", error);
-      const code =
-        error && typeof error === "object" && "code" in error
-          ? String(error.code)
-          : "unknown error";
-      toast.error(`Could not submit your request (${code})`);
+      showError(error, "Submit admin request", "DB_SAVE_FAILED", () => submitRequest({ preventDefault: () => {} } as React.FormEvent));
     } finally {
       setSubmittingRequest(false);
     }
@@ -105,8 +100,8 @@ export function Profile() {
       await navigator.clipboard.writeText(user.id);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // clipboard API unavailable — fail silently, nothing to recover
+    } catch (error) {
+      showError(error, "Copy profile ID", "STORAGE_UNAVAILABLE");
     }
   };
 

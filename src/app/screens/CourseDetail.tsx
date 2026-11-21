@@ -6,6 +6,7 @@ import { ArrowLeft, Play, FileText, Download, Check } from "lucide-react";
 import { Card } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
+import { showError } from "../components/AppAlert";
 
 export function CourseDetail() {
   const { courseId } = useParams<{ courseId: string }>();
@@ -61,7 +62,7 @@ export function CourseDetail() {
           );
         }
       } catch (error) {
-        console.error("Error loading course sessions:", error);
+        showError(error, "Load course sessions", "QUESTIONS_LOAD_FAILED");
         setSessionYears(
           course.years
             .slice()

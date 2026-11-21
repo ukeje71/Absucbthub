@@ -12,8 +12,8 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { useApp } from "../context/AppContext";
-import { toast } from "sonner";
 import { AdminPageShell } from "../components/AdminPageShell";
+import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
 
 export function AdminDepartmentsPage() {
   const { faculties, departments, addDepartment, deleteDepartment } = useApp();
@@ -23,17 +23,20 @@ export function AdminDepartmentsPage() {
 
   const handleAdd = async () => {
     if (!name.trim() || !facultyId) {
-      toast.error("Please select a faculty and enter a department name");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     setIsAdding(true);
     try {
       await addDepartment(name, facultyId);
-      toast.success("Department added");
+      showAppSuccess(
+        "Department added",
+        `${name.trim()} is now available in the course catalog.`,
+      );
       setName("");
       setFacultyId("");
-    } catch {
-      toast.error("Failed to add department");
+    } catch (error) {
+      showError(error, "Add department", "DB_SAVE_FAILED", handleAdd);
     } finally {
       setIsAdding(false);
     }
@@ -43,9 +46,9 @@ export function AdminDepartmentsPage() {
     if (!confirm("Delete this department?")) return;
     try {
       await deleteDepartment(id);
-      toast.success("Department deleted");
-    } catch {
-      toast.error("Failed to delete department");
+      showAppSuccess("Department deleted", "The department was removed from the catalog.");
+    } catch (error) {
+      showError(error, "Delete department", "DB_SAVE_FAILED", () => handleDelete(id));
     }
   };
 

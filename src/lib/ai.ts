@@ -1,3 +1,5 @@
+import { auth } from "./firebase";
+
 export interface AIAnswerResult {
   options: string[];
   correctAnswer: number;
@@ -33,10 +35,86 @@ function getAiApiBaseUrl(): string {
   ).replace(/\/$/, "");
 }
 
+class AiProxyError extends Error {
+  code: string;
+  status: number;
+
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = "AiProxyError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function getDefaultProxyError(status: number): { message: string; code: string } {
+  if (status === 401) {
+    return {
+      message: "Please sign in again to continue.",
+      code: "UNAUTHORIZED",
+    };
+  }
+  if (status === 403) {
+    return {
+      message: "You don't have permission to use this feature.",
+      code: "FORBIDDEN",
+    };
+  }
+  if (status === 429) {
+    return {
+      message: "You're making requests too quickly. Wait a minute and try again.",
+      code: "RATE_LIMITED",
+    };
+  }
+  if (status === 503) {
+    return {
+      message: "The AI service is busy. Wait a minute and try again.",
+      code: "AI_BUSY",
+    };
+  }
+  if (status >= 400 && status < 500) {
+    return {
+      message: "We couldn't process that request. Check the details and try again.",
+      code: "BAD_REQUEST",
+    };
+  }
+  return {
+    message: "The AI service is unavailable right now. Please try again later.",
+    code: "AI_UNAVAILABLE",
+  };
+}
+
+async function getProxyError(response: Response): Promise<AiProxyError> {
+  let payload: { error?: unknown; errorCode?: unknown } = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // Error responses without JSON use the safe status-based message below.
+  }
+  const fallback = getDefaultProxyError(response.status);
+  return new AiProxyError(
+    typeof payload.error === "string" ? payload.error : fallback.message,
+    typeof payload.errorCode === "string" ? payload.errorCode : fallback.code,
+    response.status,
+  );
+}
+
 async function callAiProxy<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new AiProxyError(
+      "Please sign in again to continue.",
+      "UNAUTHORIZED",
+      401,
+    );
+  }
+  const idToken = await user.getIdToken();
+  const headers = new Headers(init?.headers);
+  headers.set("Authorization", `Bearer ${idToken}`);
+
   const baseUrl = getAiApiBaseUrl();
   const candidates = [
     `${baseUrl}${path}`,
@@ -46,17 +124,24 @@ async function callAiProxy<T>(
   let lastError: Error | null = null;
 
   for (const url of candidates) {
+    let response: Response;
     try {
-      const response = await fetch(url, init);
-      if (!response.ok) {
-        lastError = new Error(`API error: ${response.status} ${response.statusText}`);
-        continue;
-      }
-
-      return (await response.json()) as T;
+      response = await fetch(url, { ...init, headers });
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
+      continue;
     }
+
+    if (!response.ok) {
+      const error = await getProxyError(response);
+      if (response.status === 404) {
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
+
+    return (await response.json()) as T;
   }
 
   throw lastError ?? new Error("AI proxy request failed");
@@ -94,12 +179,7 @@ export async function generateAnswerForQuestion(
     };
   } catch (error) {
     console.error("Failed to generate answer:", error);
-
-    return {
-      options: ["", "", "", ""],
-      correctAnswer: 0,
-      explanation: "Failed to generate AI answer. Please fill in manually.",
-    };
+    throw error instanceof Error ? error : new Error("AI answer generation failed");
   }
 }
 

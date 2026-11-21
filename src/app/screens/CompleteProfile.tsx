@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { toast } from "sonner";
+import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
 
 const DEPARTMENTS = [
   "Banking & Finance",
@@ -36,29 +37,26 @@ export function CompleteProfile() {
     setError("");
 
     if (!department || !level) {
-      setError("Please select both your department and level.");
+      showCatalogAlert("VALIDATION_REQUIRED");
+      setError("Select both your department and level.");
       return;
     }
 
     const currentUser = auth.currentUser;
     if (!currentUser) {
+      showCatalogAlert("AUTH_SESSION_EXPIRED");
       navigate("/login");
       return;
     }
 
     setIsLoading(true);
     try {
-      await setDoc(
-        doc(db, "users", currentUser.uid),
-        { department, level },
-        { merge: true },
-      );
-      toast.success("Profile completed!");
+      await setDoc(doc(db, "users", currentUser.uid), { department, level }, { merge: true });
+      showAppSuccess("Profile completed", "Your department and level are saved. You can now choose courses.");
       navigate("/home");
-    } catch (err: any) {
-      console.error(err);
-      setError("Something went wrong saving your profile. Please try again.");
-      toast.error("Failed to save profile.");
+    } catch (err: unknown) {
+      showError(err, "Complete profile", "DB_SAVE_FAILED", () => handleContinue({ preventDefault: () => {} } as React.FormEvent));
+      setError("Your profile wasn't saved. Try again after checking your connection.");
     } finally {
       setIsLoading(false);
     }

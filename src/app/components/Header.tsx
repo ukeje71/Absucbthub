@@ -14,6 +14,7 @@ import {
   PhoneIcon,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { appConfig } from "../../config/appConfig";
 
 // Adjust these paths to match your actual routes
 const MENU_ITEMS = [
@@ -59,17 +60,21 @@ export function Header() {
             />
             <div
               className={`h-[2.5px] bg-[#3ecf62] rounded-full transition-all duration-300 ${
-                menuOpen ? "w-6 -rotate-45 -translate-y-[7px]" : "w-4 self-start ml-[6px]"
+                menuOpen
+                  ? "w-6 -rotate-45 -translate-y-[7px]"
+                  : "w-4 self-start ml-[6px]"
               }`}
             />
           </button>
           <span className="truncate text-sm font-extrabold text-[#1B4D5C] sm:text-base">
-            CampusCBT
+            {appConfig.name}
           </span>
         </div>
 
         <button
-          onClick={() => window.open(whatsappUrl, "_blank", "noopener,noreferrer")}
+          onClick={() =>
+            window.open(whatsappUrl, "_blank", "noopener,noreferrer")
+          }
           className="flex items-center gap-2 text-[#1B4D5C] text-sm font-bold"
           aria-label="Chat with us on WhatsApp"
         >
@@ -92,7 +97,9 @@ export function Header() {
       <div
         onClick={() => setMenuOpen(false)}
         className={`fixed inset-0 z-40 transition-opacity duration-300 ${
-          menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          menuOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
         }`}
         style={{
           backdropFilter: "blur(10px)",

@@ -4,8 +4,9 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { toast } from "sonner";
 import { signupWithEmail } from "../../lib/firebase";
+import { appConfig } from "../../config/appConfig";
+import { showAppSuccess, showError, showCatalogAlert } from "../components/AppAlert";
 
 export function Signup() {
   const [firstName, setFirstName] = useState("");
@@ -15,12 +16,10 @@ export function Signup() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
   const navigate = useNavigate();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
 
     if (
       !firstName.trim() ||
@@ -29,13 +28,13 @@ export function Signup() {
       !email.trim() ||
       !password
     ) {
-      setError("Please fill in all required fields.");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setError("Please enter a valid email address.");
+      showCatalogAlert("AUTH_INVALID_EMAIL");
       return;
     }
 
@@ -52,18 +51,10 @@ export function Signup() {
         "student",
         phone,
       );
-      toast.success("Account created successfully!");
+      showAppSuccess("Account created", `${appConfig.name} is ready. Complete your profile to continue.`);
       navigate("/complete-profile");
-    } catch (err: any) {
-      console.error(err);
-      if (err.code === "auth/email-already-in-use") {
-        setError("An account with this email already exists. Please sign in.");
-      } else if (err.code === "auth/weak-password") {
-        setError("Password should be at least 6 characters.");
-      } else {
-        setError(err.message || "Failed to create account. Please try again.");
-      }
-      toast.error("Failed to create account. Please try again.");
+    } catch (err: unknown) {
+      showError(err, "Email signup", "AUTH_NETWORK", () => handleSignup({ preventDefault: () => {} } as React.FormEvent));
     } finally {
       setIsLoading(false);
     }
@@ -78,19 +69,15 @@ export function Signup() {
       </button>
 
       <div className="max-w-md mx-auto w-full">
-        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">CampusCBT</p>
+        <p className="mb-2 text-sm font-extrabold text-[#3ecf62]">
+          {appConfig.name}
+        </p>
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
           We'd really like to know you.
         </h1>
         <p className="text-zinc-500 text-sm mb-8">
           Create an account below and start preparing for your exams.
         </p>
-
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-sm text-sm">
-            {error}
-          </div>
-        )}
 
         <form onSubmit={handleSignup} className="space-y-5">
           <div className="space-y-2">

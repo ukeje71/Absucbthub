@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Check, Clock3, X } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { AdminPageShell } from "../components/AdminPageShell";
@@ -10,6 +9,7 @@ import {
   resolveAdminRequest,
   subscribeToAdminRequests,
 } from "../../lib/adminRequests";
+import { showAppSuccess, showError } from "../components/AppAlert";
 
 export function AdminRequestsPage() {
   const { user } = useApp();
@@ -26,13 +26,8 @@ export function AdminRequestsPage() {
         setLoadError(null);
       },
       (error) => {
-        console.error("Unable to load admin requests:", error);
-        setLoadError(
-          error.message.toLowerCase().includes("permission")
-            ? `Realtime Database denied access. Confirm users/${user.id}/role is set to "admin" in the live database, then reload this page.`
-            : "Unable to load requests. Check your connection and reload this page.",
-        );
-        toast.error("Unable to load requests");
+        showError(error, "Load admin requests", "DB_PERMISSION_DENIED");
+        setLoadError("Requests couldn't be loaded. Check your connection and reload this page.");
       },
     );
   }, [user?.role]);
@@ -43,10 +38,14 @@ export function AdminRequestsPage() {
     setWorkingId(request.id);
     try {
       await resolveAdminRequest(request, status);
-      toast.success(status === "approved" ? "Access approved" : "Request denied");
+      showAppSuccess(
+        status === "approved" ? "Access approved" : "Request denied",
+        status === "approved"
+          ? "The student can now use the approved Arcada feature."
+          : "The request is closed and won't be approved.",
+      );
     } catch (error) {
-      console.error(error);
-      toast.error("Could not update this request");
+      showError(error, "Resolve admin request", "DB_SAVE_FAILED", () => resolve(request, status));
     } finally {
       setWorkingId(null);
     }

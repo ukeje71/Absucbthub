@@ -7,8 +7,8 @@
 -
 - Setup Instructions:
 - 1.  Create a new Node.js project:
-- mkdir absucbthub-backend
-- cd absucbthub-backend
+- mkdir arcada-backend
+- cd arcada-backend
 - npm init -y
 -
 - 2.  Install dependencies:
@@ -157,8 +157,8 @@ export const BACKEND_SETUP_GUIDE = `
 
 Option 1: Using Node.js/Express (Recommended for beginners)
 
-1. Create a new folder: mkdir absucbthub-backend
-2. cd absucbthub-backend && npm init -y
+1. Create a new folder: mkdir arcada-backend
+2. cd arcada-backend && npm init -y
 3. npm install express cors dotenv openai
 4. Create .env with OPENAI_API_KEY and PORT
 5. Copy the server.js code from this file
@@ -186,3 +186,33 @@ How to get OpenAI API key:
 4. Copy it and add to your backend .env file
 5. NEVER commit this to git - use .env.example as template
    `;
+
+## Current Express AI backend
+
+The production backend is in `server/` and uses Firebase ID-token verification,
+admin-role checks, rate limits, and rotating provider-key pools.
+
+Install the backend dependencies from the repository root:
+
+```sh
+npm install --no-package-lock --prefix server firebase-admin express-rate-limit
+```
+
+Configure these environment variables on the backend host:
+
+- `FIREBASE_SERVICE_ACCOUNT_JSON`
+- `ALLOWED_ORIGINS` (required when `NODE_ENV` is `production`; comma-separated origins)
+- `AI_RATE_LIMIT_PER_MIN` (defaults to 20)
+- `KEY_COOLDOWN_SECONDS` (defaults to 60)
+- `EXTRACTION_CONCURRENCY` (defaults to 3)
+- `NODE_ENV`
+
+Set `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, and any later numbered variants for
+Gemini, and `OPENROUTER_API_KEY`, `OPENROUTER_API_KEY_2`, and later variants
+for OpenRouter. The backend discovers configured numbered variants at startup.
+The key values must remain server-side and must not be added to client bundles.
+
+Admin authorization checks `users/{uid}/role` in Realtime Database first, then
+falls back to the `users/{uid}` Firestore document when the Realtime Database
+role is absent. Current AI features are only called from admin screens, so all
+AI routes require an admin account.

@@ -9,15 +9,28 @@ import {
   Share2,
   ChevronRight,
 } from "lucide-react";
+import { appConfig } from "../../config/appConfig";
 
 // Fill these in when ready — left empty on purpose.
 const CONTACT_LINKS = [
-  { icon: Facebook, label: "Facebook", url: "https://www.facebook.com/profile.php?id=100092532492898" },
+  {
+    icon: Facebook,
+    label: "Facebook",
+    url: "https://www.facebook.com/profile.php?id=100092532492898",
+  },
   { icon: XIcon, label: "X", url: "https://x.com/ukeje71" },
-  { icon: MessageCircle, label: "Chat with us on Whatsapp", url: "https://wa.me/2347076354937" },
+  {
+    icon: MessageCircle,
+    label: "Chat with us on Whatsapp",
+    url: "https://wa.me/2347076354937",
+  },
   { icon: Phone, label: "Call us on the Phone", url: "07076354937" },
-  { icon: Share2, label: "Share CampusCBT with friends", url: "https://absucbthub.vercel.app" },
-]; 
+  {
+    icon: Share2,
+    label: "Share Arcada with friends",
+    url: "https://absucbthub.vercel.app",
+  },
+];
 
 export function About() {
   const navigate = useNavigate();
@@ -50,7 +63,7 @@ export function About() {
 
         <h1 className="text-2xl font-bold text-[#1B4D5C] mb-3">About us</h1>
         <p className="text-zinc-500 leading-relaxed mb-8">
-          CampusCBT is a personalised learning platform built for ABSU students
+          {appConfig.name} is a personalised learning platform built for students
           to practice departmental past questions and prepare for examinations.
         </p>
 

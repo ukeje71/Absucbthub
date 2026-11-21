@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absu-pwa-v2';
+const CACHE_NAME = 'arcada-pwa-v1';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -39,17 +39,16 @@ self.addEventListener('fetch', (event) => {
           return response;
         }
         const fetchRequest = event.request.clone();
-        return fetch(fetchRequest).then((response) => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
+        return fetch(fetchRequest).then((networkResponse) => {
+          if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+            return networkResponse;
           }
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME)
-            .then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          return response;
-        });
+          const responseToCache = networkResponse.clone();
+          return caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
+            return networkResponse;
+          });
+        }).catch(() => caches.match('/index.html'));
       })
   );
 });

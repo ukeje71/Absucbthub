@@ -32,8 +32,12 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import { Input } from "../components/ui/input";
-import { toast } from "sonner";
 import { generateAnswerForQuestion } from "../../lib/ai";
+import {
+  showAppSuccess,
+  showCatalogAlert,
+  showError,
+} from "../components/AppAlert";
 
 export function AdminProfile() {
   const {
@@ -123,18 +127,17 @@ export function AdminProfile() {
   // ==================== ADMIN MANAGEMENT FUNCTIONS ====================
   const handleAddFaculty = async () => {
     if (!newFacultyName.trim()) {
-      toast.error("Please enter a faculty name");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     setIsAddingFaculty(true);
     try {
       await addFaculty(newFacultyName);
-      toast.success("Faculty added successfully!");
+      showAppSuccess("Faculty added", "The faculty is now available in the catalog.");
       setNewFacultyName("");
     } catch (error) {
-      console.error("Error adding faculty:", error);
-      toast.error("Failed to add faculty");
+      showError(error, "Add faculty", "DB_SAVE_FAILED", handleAddFaculty);
     } finally {
       setIsAddingFaculty(false);
     }
@@ -142,23 +145,22 @@ export function AdminProfile() {
 
   const handleAddDepartment = async () => {
     if (!newDepartmentName.trim()) {
-      toast.error("Please enter a department name");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
     if (!selectedFacultyForDept) {
-      toast.error("Please select a faculty");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     setIsAddingDepartment(true);
     try {
       await addDepartment(newDepartmentName, selectedFacultyForDept);
-      toast.success("Department added successfully!");
+      showAppSuccess("Department added", "The department is now available in the catalog.");
       setNewDepartmentName("");
       setSelectedFacultyForDept("");
     } catch (error) {
-      console.error("Error adding department:", error);
-      toast.error("Failed to add department");
+      showError(error, "Add department", "DB_SAVE_FAILED", handleAddDepartment);
     } finally {
       setIsAddingDepartment(false);
     }
@@ -166,18 +168,17 @@ export function AdminProfile() {
 
   const handleAddAcademicYear = async () => {
     if (!newAcademicYear.trim()) {
-      toast.error("Please enter an academic year");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     setIsAddingYear(true);
     try {
       await addAcademicYear(newAcademicYear, false);
-      toast.success("Academic year added successfully!");
+      showAppSuccess("Academic year added", "The academic year is now available in the catalog.");
       setNewAcademicYear("");
     } catch (error) {
-      console.error("Error adding academic year:", error);
-      toast.error("Failed to add academic year");
+      showError(error, "Add academic year", "DB_SAVE_FAILED", handleAddAcademicYear);
     } finally {
       setIsAddingYear(false);
     }
@@ -191,7 +192,7 @@ export function AdminProfile() {
       !newCourseLevel.trim() ||
       !selectedDepartmentForCourse.trim()
     ) {
-      toast.error("Please fill in all required fields");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -204,15 +205,14 @@ export function AdminProfile() {
         newCourseLevel,
         selectedDepartmentForCourse,
       );
-      toast.success("Course added successfully!");
+      showAppSuccess("Course added", "The course is now available in the catalog.");
       setNewCourseCode("");
       setNewCourseTitle("");
       setNewCourseSemester("");
       setNewCourseLevel("");
       setSelectedDepartmentForCourse("");
     } catch (error) {
-      console.error("Error adding course:", error);
-      toast.error("Failed to add course");
+      showError(error, "Add course", "DB_SAVE_FAILED", handleAddCourse);
     } finally {
       setIsAddingCourse(false);
     }
@@ -222,10 +222,9 @@ export function AdminProfile() {
     if (!confirm("Are you sure you want to delete this faculty?")) return;
     try {
       await deleteFaculty(facultyId);
-      toast.success("Faculty deleted successfully!");
+      showAppSuccess("Faculty deleted", "The faculty was removed from the catalog.");
     } catch (error) {
-      console.error("Error deleting faculty:", error);
-      toast.error("Failed to delete faculty");
+      showError(error, "Delete faculty", "DB_SAVE_FAILED", () => handleDeleteFaculty(facultyId));
     }
   };
 
@@ -233,10 +232,9 @@ export function AdminProfile() {
     if (!confirm("Are you sure you want to delete this department?")) return;
     try {
       await deleteDepartment(departmentId);
-      toast.success("Department deleted successfully!");
+      showAppSuccess("Department deleted", "The department was removed from the catalog.");
     } catch (error) {
-      console.error("Error deleting department:", error);
-      toast.error("Failed to delete department");
+      showError(error, "Delete department", "DB_SAVE_FAILED", () => handleDeleteDepartment(departmentId));
     }
   };
 
@@ -244,10 +242,9 @@ export function AdminProfile() {
     if (!confirm("Are you sure you want to delete this academic year?")) return;
     try {
       await deleteAcademicYear(yearId);
-      toast.success("Academic year deleted successfully!");
+      showAppSuccess("Academic year deleted", "The academic year was removed from the catalog.");
     } catch (error) {
-      console.error("Error deleting academic year:", error);
-      toast.error("Failed to delete academic year");
+      showError(error, "Delete academic year", "DB_SAVE_FAILED", () => handleDeleteAcademicYear(yearId));
     }
   };
 
@@ -258,7 +255,7 @@ export function AdminProfile() {
     );
 
     if (files.length === 0) {
-      toast.error("Please select a valid PDF file");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -319,7 +316,7 @@ export function AdminProfile() {
 
   const generateAnswers = async () => {
     if (questions.length === 0) {
-      toast.error("No parsed questions available to generate answers");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -350,12 +347,12 @@ export function AdminProfile() {
       );
 
       setQuestions(enrichedQuestions);
-      toast.success(
-        "Multiple-choice options generated. Review and edit before saving.",
+      showAppSuccess(
+        "Multiple-choice options generated",
+        "Review and edit the options before saving.",
       );
     } catch (error) {
-      console.error("Answer generation error:", error);
-      toast.error("Failed to generate options. Check if backend is running.");
+      showError(error, "Generate manual options", "AI_FAILED", generateAnswers);
     } finally {
       setIsGeneratingAnswers(false);
     }
@@ -363,17 +360,17 @@ export function AdminProfile() {
 
   const handleFinalUpload = async () => {
     if (!selectedCourse || !selectedYear) {
-      toast.error("Please select a course and academic year");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (!selectedFaculty || !selectedDepartment) {
-      toast.error("Please select faculty and department");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
     if (questions.length === 0) {
-      toast.error("No questions to upload");
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -388,9 +385,7 @@ export function AdminProfile() {
     });
 
     if (invalidQuestions.length > 0) {
-      toast.error(
-        "All questions must have text. Objective questions need 4 options and an explanation.",
-      );
+      showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
 
@@ -414,7 +409,10 @@ export function AdminProfile() {
 
       await saveQuestionSet(selectedCourse, selectedYear, questionPayload);
 
-      toast.success(`${questions.length} questions saved successfully!`);
+      showAppSuccess(
+        "Questions saved",
+        `${questions.length} questions were saved successfully.`,
+      );
 
       setQuestions([]);
       setPdfFiles([]);
@@ -424,8 +422,7 @@ export function AdminProfile() {
       setSelectedDepartment("");
       setExamFormat("objective");
     } catch (error) {
-      console.error("Upload error:", error);
-      toast.error("Failed to save questions");
+      showError(error, "Upload questions", "QUESTIONS_SAVE_FAILED", handleFinalUpload);
     } finally {
       setIsUploading(false);
     }
@@ -1315,8 +1312,9 @@ export function AdminProfile() {
                                           variant="outline"
                                           size="sm"
                                           onClick={() =>
-                                            toast.success(
-                                              "View questions coming soon",
+                                            showAppSuccess(
+                                              "Coming soon",
+                                              "Question management isn't available yet.",
                                             )
                                           }
                                           className="border-primary/20 text-primary dark:border-zinc-700 dark:text-zinc-200"
