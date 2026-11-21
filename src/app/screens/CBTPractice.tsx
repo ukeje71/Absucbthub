@@ -328,9 +328,16 @@ export function CBTPractice() {
       <div className="flex-1 overflow-y-auto pb-24">
         <div className="max-w-screen-sm mx-auto p-6">
           <div className="flex items-start justify-between mb-4">
-            <h2 className="text-sm font-semibold text-zinc-400">
-              Question {currentQuestionIndex + 1} of {questions.length}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-400">
+                Question {currentQuestionIndex + 1} of {questions.length}
+              </h2>
+              {currentQuestion.needsReview && (
+                <span className="rounded-sm bg-amber-500/15 px-2 py-1 text-xs font-medium text-amber-300">
+                  Needs review
+                </span>
+              )}
+            </div>
             <Button
               size="sm"
               variant="ghost"

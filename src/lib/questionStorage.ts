@@ -26,6 +26,8 @@ export interface StoredQuestion {
   type?: "objective" | "theory";
   modelAnswer?: string;
   markingPoints?: string;
+  needsReview?: boolean;
+  typeAssumed?: boolean;
   category?: string;
   examFormat?: "objective" | "theory";
   faculty?: string;
@@ -78,6 +80,8 @@ export async function saveQuestionSetToFirestore(
     type?: "objective" | "theory";
     modelAnswer?: string;
     markingPoints?: string;
+    needsReview?: boolean;
+    typeAssumed?: boolean;
     category?: string;
     examFormat?: "objective" | "theory";
     faculty?: string;
@@ -99,6 +103,8 @@ export async function saveQuestionSetToFirestore(
       type: q.type ?? q.examFormat ?? "objective",
       modelAnswer: q.modelAnswer?.trim() || "",
       markingPoints: q.markingPoints?.trim() || "",
+      needsReview: q.needsReview ?? false,
+      typeAssumed: q.typeAssumed ?? false,
       category: q.category?.trim(),
       examFormat: q.type ?? q.examFormat ?? "objective",
       faculty: q.faculty,

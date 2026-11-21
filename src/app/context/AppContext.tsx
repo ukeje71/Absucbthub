@@ -85,6 +85,8 @@ export interface Question {
   type?: "objective" | "theory";
   modelAnswer?: string;
   markingPoints?: string;
+  needsReview?: boolean;
+  typeAssumed?: boolean;
 }
 
 export interface CBTSession {
@@ -189,6 +191,8 @@ interface AppContextType {
       type?: "objective" | "theory";
       modelAnswer?: string;
       markingPoints?: string;
+      needsReview?: boolean;
+      typeAssumed?: boolean;
       category?: string;
       examFormat?: "objective" | "theory";
       faculty?: string;
@@ -706,6 +710,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       type?: "objective" | "theory";
       modelAnswer?: string;
       markingPoints?: string;
+      needsReview?: boolean;
+      typeAssumed?: boolean;
       category?: string;
       examFormat?: "objective" | "theory";
       faculty?: string;

@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "../components/ui/select";
 import {
+  showAppAlert,
   showAppSuccess,
   showCatalogAlert,
   showError,
@@ -53,6 +54,33 @@ type AiReviewQuestion = {
   confidence?: "high" | "low";
 };
 
+type QuestionSavePayload = {
+  questionNumber: number;
+  question: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string;
+  type: "objective" | "theory";
+  modelAnswer?: string;
+  markingPoints?: string;
+  needsReview: boolean;
+  typeAssumed: boolean;
+  category?: string;
+  examFormat: "objective" | "theory";
+  faculty: string;
+  department: string;
+};
+
+type PendingSave = {
+  source: "ai" | "manual";
+  courseId: string;
+  year: string;
+  payload: QuestionSavePayload[];
+  issues: string[];
+  unsavable: string[];
+  questionCount: number;
+};
+
 export function AdminUploadQuestionsPage() {
   const { courses, faculties, departments, academicYears, saveQuestionSet } =
     useApp() as any;
@@ -75,6 +103,15 @@ export function AdminUploadQuestionsPage() {
   const [processingStatus, setProcessingStatus] = useState("");
   const [failedQuestionNumbers, setFailedQuestionNumbers] = useState<number[]>([]);
   const [regeneratingQuestionId, setRegeneratingQuestionId] = useState<string | null>(null);
+  const [selectedReviewQuestionIds, setSelectedReviewQuestionIds] = useState<
+    string[]
+  >([]);
+  const [uploadTypeChoice, setUploadTypeChoice] = useState<
+    "objective" | "theory" | "later"
+  >("later");
+  const [aiAnswerNotice, setAiAnswerNotice] = useState("");
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(null);
+  const [saveNotice, setSaveNotice] = useState("");
   const [questions, setQuestions] = useState<
     {
       id: string;
@@ -110,7 +147,7 @@ export function AdminUploadQuestionsPage() {
       D: question.options?.D ?? null,
       E: question.options?.E ?? null,
     },
-    type: "",
+    type: uploadTypeChoice === "later" ? "" : uploadTypeChoice,
     modelAnswer: "",
     markingPoints: "",
     flagged: question.flagged,
@@ -140,6 +177,21 @@ export function AdminUploadQuestionsPage() {
     const fileList = Array.from(event.target.files ?? []);
     if (fileList.length === 0) return;
 
+    const invalidFiles = fileList.filter(
+      (file) =>
+        file.type !== "application/pdf" && !file.type.startsWith("image/"),
+    );
+    if (invalidFiles.length > 0) {
+      showAppAlert({
+        title: "Unsupported file type",
+        message: `Only PDF and image files are supported: ${invalidFiles
+          .map((file) => file.name)
+          .join(", ")}`,
+      });
+      event.target.value = "";
+      return;
+    }
+
     const names = fileList.map((file) => file.name);
     setUploadedAiFileName(names.join(", "));
     setProcessingStatus(
@@ -151,6 +203,8 @@ export function AdminUploadQuestionsPage() {
       const extractedQuestions = await extractQuestionsFromDocument(fileList);
       const mappedQuestions = extractedQuestions.map(normalizeAiQuestion);
       setAiReviewQuestions(mappedQuestions);
+      setSelectedReviewQuestionIds([]);
+      setAiAnswerNotice("");
       showAppSuccess(
         "Questions extracted",
         `${mappedQuestions.length} questions are ready for review and saving.`,
@@ -176,8 +230,16 @@ export function AdminUploadQuestionsPage() {
       return;
     }
 
-    if (aiReviewQuestions.some((question) => !question.type)) {
-      showCatalogAlert("VALIDATION_REQUIRED");
+    const typedQuestions = aiReviewQuestions.filter((question) => question.type);
+    const skippedCount = aiReviewQuestions.length - typedQuestions.length;
+    setAiAnswerNotice(
+      skippedCount > 0
+        ? `${skippedCount} untyped question${
+            skippedCount === 1 ? " was" : "s were"
+          } skipped. Set their type to generate answers.`
+        : "",
+    );
+    if (typedQuestions.length === 0) {
       return;
     }
 
@@ -185,7 +247,7 @@ export function AdminUploadQuestionsPage() {
     setProcessingStatus("Generating answers for the extracted batch...");
 
     try {
-      const extractedPayload = aiReviewQuestions.map((question) => ({
+      const extractedPayload = typedQuestions.map((question) => ({
         questionNumber: question.questionNumber,
         questionText: question.questionText,
         options: question.options,
@@ -197,6 +259,7 @@ export function AdminUploadQuestionsPage() {
       setFailedQuestionNumbers(response.failures.map((failure) => failure.questionNumber));
 
       const updatedQuestions = aiReviewQuestions.map((question) => {
+        if (!question.type) return question;
         const match = aiAnswers.find(
           (answer) => answer.questionNumber === question.questionNumber,
         );
@@ -275,6 +338,63 @@ export function AdminUploadQuestionsPage() {
     }
   };
 
+  const performQuestionSave = async (save: PendingSave) => {
+    if (save.payload.length === 0) {
+      setSaveNotice(
+        `No questions were saved. ${save.unsavable.length} unsavable question${
+          save.unsavable.length === 1 ? " was" : "s were"
+        } reported below.`,
+      );
+      return;
+    }
+
+    setIsUploading(true);
+    setSaveNotice("");
+    try {
+      await saveQuestionSet(save.courseId, save.year, save.payload);
+      const skippedMessage =
+        save.unsavable.length > 0
+          ? ` ${save.unsavable.length} unsavable question${
+              save.unsavable.length === 1 ? " was" : "s were"
+            } skipped.`
+          : "";
+      showAppSuccess(
+        save.source === "ai" ? "AI-reviewed questions saved" : "Questions saved",
+        `${save.payload.length} questions were saved successfully.${skippedMessage}`,
+      );
+      if (save.source === "ai") {
+        setAiReviewQuestions([]);
+        setSelectedReviewQuestionIds([]);
+        setUploadedAiFileName("");
+      } else {
+        setQuestions([]);
+        setSelectedCourse("");
+        setSelectedYear("");
+        setSelectedFacultyId("");
+        setSelectedDepartmentId("");
+        setExamFormat("objective");
+      }
+      setPendingSave(null);
+    } catch (error) {
+      showError(
+        error,
+        save.source === "ai" ? "Save AI-reviewed questions" : "Upload questions",
+        "QUESTIONS_SAVE_FAILED",
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const requestQuestionSave = async (save: PendingSave) => {
+    if (save.issues.length > 0 || save.unsavable.length > 0) {
+      setPendingSave(save);
+      setSaveNotice("");
+      return;
+    }
+    await performQuestionSave(save);
+  };
+
   const saveReviewedAiQuestions = async () => {
     if (aiReviewQuestions.length === 0) {
       showCatalogAlert("VALIDATION_REQUIRED");
@@ -291,90 +411,82 @@ export function AdminUploadQuestionsPage() {
       return;
     }
 
-    if (aiReviewQuestions.some((question) => !question.type)) {
-      showCatalogAlert("VALIDATION_REQUIRED");
-      return;
-    }
+    const issues: string[] = [];
+    const unsavable: string[] = [];
+    const payload: QuestionSavePayload[] = [];
 
-    const payload = aiReviewQuestions
-      .map((question) => {
-        const validOptions = ["A", "B", "C", "D", "E"]
-          .map((letter) => question.options[letter as QuestionOptionKey] ?? "")
-          .filter((option) => option.trim().length > 0);
-
-        if (!question.questionText.trim() || !question.type) {
-          return null;
-        }
-
-        if (question.type === "theory") {
-          if (!question.modelAnswer?.trim()) {
-            return null;
-          }
-
-          return {
-            questionNumber: question.questionNumber,
-            question: question.questionText,
-            options: ["A", "B", "C", "D", "E"].map(
-              (letter) => question.options[letter as QuestionOptionKey] ?? "",
-            ),
-            correctAnswer: 0,
-            explanation: question.explanation || "",
-            type: "theory" as const,
-            modelAnswer: question.modelAnswer || "",
-            markingPoints: question.markingPoints || "",
-            category: "AI reviewed",
-            examFormat: "theory" as const,
-            faculty: selectedFacultyId,
-            department: selectedDepartmentId,
-          };
-        }
-
-        if (validOptions.length < 2) {
-          return null;
-        }
-
-        const answerIndex = question.correctAnswer
-          ? ["A", "B", "C", "D", "E"].indexOf(question.correctAnswer)
-          : 0;
-
-        return {
-          questionNumber: question.questionNumber,
-          question: question.questionText,
-          options: ["A", "B", "C", "D", "E"].map(
-            (letter) => question.options[letter as QuestionOptionKey] ?? "",
-          ),
-          correctAnswer: answerIndex,
-          explanation: question.explanation || "",
-          type: "objective" as const,
-          modelAnswer: "",
-          markingPoints: "",
-          category: "AI reviewed",
-          examFormat: "objective" as const,
-          faculty: selectedFacultyId,
-          department: selectedDepartmentId,
-        };
-      })
-      .filter(
-        (question): question is NonNullable<typeof question> =>
-          question !== null,
+    aiReviewQuestions.forEach((question) => {
+      const options = ["A", "B", "C", "D", "E"].map(
+        (letter) => question.options[letter as QuestionOptionKey] ?? "",
       );
+      const validOptionCount = options.filter((option) => option.trim()).length;
+      const assumedType = question.type
+        ? null
+        : validOptionCount >= 2
+          ? "objective"
+          : "theory";
+      const type = question.type || assumedType!;
 
-    if (payload.length === 0) {
-      showCatalogAlert("VALIDATION_REQUIRED");
-      return;
-    }
+      if (!question.questionText.trim()) {
+        unsavable.push(
+          `Q${question.questionNumber}: question has no text and this upload screen has no figure attached.`,
+        );
+        return;
+      }
 
-    try {
-      await saveQuestionSet(selectedCourse, selectedYear, payload);
-      showAppSuccess(
-        "AI-reviewed questions saved",
-        `${payload.length} questions were saved successfully.`,
-      );
-      setAiReviewQuestions([]);
-      setUploadedAiFileName("");
-    } catch (error) {
-      showError(error, "Save AI-reviewed questions", "QUESTIONS_SAVE_FAILED", saveReviewedAiQuestions);
-    }
+      const questionIssues: string[] = [];
+      if (assumedType) {
+        questionIssues.push(`type assumed as ${assumedType}`);
+      }
+      if (!question.explanation?.trim()) {
+        questionIssues.push("explanation omitted (optional)");
+      }
+      if (type === "theory" && !question.modelAnswer?.trim()) {
+        questionIssues.push("model answer omitted (optional)");
+      }
+      if (type === "objective" && validOptionCount < 2) {
+        questionIssues.push("fewer than 2 non-empty options");
+      }
+      const correctAnswerIndex = question.correctAnswer
+        ? ["A", "B", "C", "D", "E"].indexOf(question.correctAnswer)
+        : -1;
+      if (
+        type === "objective" &&
+        (correctAnswerIndex < 0 || !options[correctAnswerIndex]?.trim())
+      ) {
+        questionIssues.push("no valid correct option selected");
+      }
+      if (questionIssues.length > 0) {
+        issues.push(`Q${question.questionNumber}: ${questionIssues.join(", ")}`);
+      }
+
+      payload.push({
+        questionNumber: question.questionNumber,
+        question: question.questionText,
+        options,
+        correctAnswer: correctAnswerIndex >= 0 ? correctAnswerIndex : 0,
+        explanation: question.explanation || "",
+        type,
+        modelAnswer: type === "theory" ? question.modelAnswer || "" : "",
+        markingPoints: type === "theory" ? question.markingPoints || "" : "",
+        needsReview: questionIssues.length > 0,
+        typeAssumed: Boolean(assumedType),
+        category: "AI reviewed",
+        examFormat: type,
+        faculty: selectedFacultyId,
+        department: selectedDepartmentId,
+      });
+    });
+
+    await requestQuestionSave({
+      source: "ai",
+      courseId: selectedCourse,
+      year: selectedYear,
+      payload,
+      issues,
+      unsavable,
+      questionCount: aiReviewQuestions.length,
+    });
   };
 
   const updateQuestion = (
@@ -625,64 +737,81 @@ export function AdminUploadQuestionsPage() {
       return;
     }
 
-    const invalidQuestions = questions.filter((q) => {
-      if (!q.text.trim()) return true;
-      if (q.examFormat === "objective") {
-        if (q.options.filter((opt) => opt.trim()).length < 4) return true;
-      }
-      if (q.examFormat === "theory" && !q.explanation.trim()) {
-        return true;
-      }
-      if (q.examFormat === "theory" && !q.modelAnswer?.trim()) {
-        return true;
-      }
-      if (!q.explanation.trim()) return true;
-      return false;
-    });
+    const issues: string[] = [];
+    const unsavable: string[] = [];
+    const payload: QuestionSavePayload[] = [];
 
-    if (invalidQuestions.length > 0) {
-      showCatalogAlert("VALIDATION_REQUIRED");
-      return;
-    }
+    questions
+      .slice()
+      .sort((a, b) => a.number - b.number)
+      .forEach((question) => {
+        if (!question.text.trim()) {
+          unsavable.push(
+            `Q${question.number}: question has no text and this upload screen has no figure attached.`,
+          );
+          return;
+        }
 
-    setIsUploading(true);
+        const validOptionCount = question.options.filter((option) =>
+          option.trim(),
+        ).length;
+        const questionIssues: string[] = [];
+        if (!question.explanation.trim()) {
+          questionIssues.push("explanation omitted (optional)");
+        }
+        if (
+          question.examFormat === "theory" &&
+          !question.modelAnswer?.trim()
+        ) {
+          questionIssues.push("model answer omitted (optional)");
+        }
+        if (
+          question.examFormat === "objective" &&
+          validOptionCount < 2
+        ) {
+          questionIssues.push("fewer than 2 non-empty options");
+        }
+        if (
+          question.examFormat === "objective" &&
+          !question.options[question.correctAnswer]?.trim()
+        ) {
+          questionIssues.push("no valid correct option selected");
+        }
+        if (questionIssues.length > 0) {
+          issues.push(`Q${question.number}: ${questionIssues.join(", ")}`);
+        }
 
-    try {
-      const payload = questions
-        .slice()
-        .sort((a, b) => a.number - b.number)
-        .map((q) => ({
-          questionNumber: q.number,
-          question: q.text,
-          options: q.options,
-          correctAnswer: q.correctAnswer,
-          explanation: q.explanation,
-          type: q.examFormat,
-          modelAnswer: q.examFormat === "theory" ? (q.modelAnswer ?? "") : "",
+        payload.push({
+          questionNumber: question.number,
+          question: question.text,
+          options: question.options,
+          correctAnswer: question.correctAnswer,
+          explanation: question.explanation,
+          type: question.examFormat,
+          modelAnswer:
+            question.examFormat === "theory" ? question.modelAnswer || "" : "",
           markingPoints:
-            q.examFormat === "theory" ? (q.markingPoints ?? "") : "",
-          category: q.category || undefined,
-          examFormat: q.examFormat,
+            question.examFormat === "theory"
+              ? question.markingPoints || ""
+              : "",
+          needsReview: questionIssues.length > 0,
+          typeAssumed: false,
+          category: question.category || undefined,
+          examFormat: question.examFormat,
           faculty: selectedFacultyId,
           department: selectedDepartmentId,
-        }));
+        });
+      });
 
-      await saveQuestionSet(selectedCourse, selectedYear, payload);
-      showAppSuccess(
-        "Questions saved",
-        `${questions.length} questions were saved successfully.`,
-      );
-      setQuestions([]);
-      setSelectedCourse("");
-      setSelectedYear("");
-      setSelectedFacultyId("");
-      setSelectedDepartmentId("");
-      setExamFormat("objective");
-    } catch (error) {
-      showError(error, "Upload questions", "QUESTIONS_SAVE_FAILED", handleFinalUpload);
-    } finally {
-      setIsUploading(false);
-    }
+    await requestQuestionSave({
+      source: "manual",
+      courseId: selectedCourse,
+      year: selectedYear,
+      payload,
+      issues,
+      unsavable,
+      questionCount: questions.length,
+    });
   };
 
   return (
@@ -793,6 +922,31 @@ export function AdminUploadQuestionsPage() {
                 Upload a PDF or image for extraction, then review AI suggestions
                 before saving.
               </p>
+              <div className="mt-4 max-w-sm space-y-2">
+                <Label htmlFor="upload-type-choice" className="text-[#1B4D5C]">
+                  Treat everything in this upload as:
+                </Label>
+                <Select
+                  value={uploadTypeChoice}
+                  onValueChange={(value) =>
+                    setUploadTypeChoice(
+                      value as "objective" | "theory" | "later",
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    id="upload-type-choice"
+                    className="h-11 border-[#D7E4E8] bg-white text-[#1B4D5C]"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="objective">Objective</SelectItem>
+                    <SelectItem value="theory">Theory</SelectItem>
+                    <SelectItem value="later">Decide later</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <label className="inline-flex cursor-pointer items-center justify-center rounded-md border border-[#D7E4E8] bg-white px-4 py-2 text-sm font-medium text-[#1B4D5C] transition hover:bg-[#F4FBF6]">
@@ -818,7 +972,7 @@ export function AdminUploadQuestionsPage() {
 
           {uploadedAiFileName && (
             <div className="mb-6 rounded-sm border border-[#D7E4E8] bg-[#F9FAFB] p-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-[#1B4D5C]">
                     Source file
@@ -830,7 +984,10 @@ export function AdminUploadQuestionsPage() {
                   variant="outline"
                   className="border-[#D7E4E8] text-[#1B4D5C] hover:bg-[#F4FBF6]"
                   disabled={
-                    isProcessingAiAnswers || aiReviewQuestions.length === 0
+                    isProcessingAiAnswers ||
+                    isProcessingDocument ||
+                    isUploading ||
+                    aiReviewQuestions.length === 0
                   }
                 >
                   {isProcessingAiAnswers ? (
@@ -846,23 +1003,109 @@ export function AdminUploadQuestionsPage() {
                   )}
                 </Button>
               </div>
+              {aiAnswerNotice && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                >
+                  {aiAnswerNotice}
+                </p>
+              )}
             </div>
           )}
 
           {aiReviewQuestions.length > 0 && (
             <div className="mb-6 space-y-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h4 className="text-lg font-semibold text-[#1B4D5C]">
                   AI review queue ({aiReviewQuestions.length})
                 </h4>
                 <Button
                   onClick={saveReviewedAiQuestions}
                   className="bg-[#3ecf62] hover:bg-[#2bbd52]"
-                  disabled={isProcessingAiAnswers || isProcessingDocument}
+                  disabled={
+                    isProcessingAiAnswers ||
+                    isProcessingDocument ||
+                    isUploading
+                  }
                 >
                   Save reviewed questions
                 </Button>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#D7E4E8] bg-[#F7FBF8] px-3 py-2">
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-[#1B4D5C]">
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5 accent-[#3ecf62]"
+                    checked={
+                      aiReviewQuestions.length > 0 &&
+                      selectedReviewQuestionIds.length ===
+                        aiReviewQuestions.length
+                    }
+                    onChange={(event) =>
+                      setSelectedReviewQuestionIds(
+                        event.target.checked
+                          ? aiReviewQuestions.map((question) => question.id)
+                          : [],
+                      )
+                    }
+                    aria-label="Select all review questions"
+                  />
+                  Select all
+                </label>
+                <span
+                  aria-live="polite"
+                  className="text-sm font-medium text-[#1B4D5C]"
+                >
+                  {selectedReviewQuestionIds.length} selected
+                </span>
+              </div>
+
+              {selectedReviewQuestionIds.length > 0 && (
+                <div className="sticky bottom-2 z-20 flex flex-wrap gap-2 rounded-sm border border-[#D7E4E8] bg-white/95 p-2 shadow-lg backdrop-blur">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10 flex-1 border-[#D7E4E8] px-2 text-xs text-[#1B4D5C] sm:text-sm"
+                    onClick={() =>
+                      setAiReviewQuestions((previous) =>
+                        previous.map((question) =>
+                          selectedReviewQuestionIds.includes(question.id)
+                            ? { ...question, type: "theory" }
+                            : question,
+                        ),
+                      )
+                    }
+                  >
+                    Set selected as Theory
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10 flex-1 border-[#D7E4E8] px-2 text-xs text-[#1B4D5C] sm:text-sm"
+                    onClick={() =>
+                      setAiReviewQuestions((previous) =>
+                        previous.map((question) =>
+                          selectedReviewQuestionIds.includes(question.id)
+                            ? { ...question, type: "objective" }
+                            : question,
+                        ),
+                      )
+                    }
+                  >
+                    Set selected as Objective
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-10 flex-1 px-2 text-xs text-[#1B4D5C] sm:text-sm"
+                    onClick={() => setSelectedReviewQuestionIds([])}
+                  >
+                    Clear selection
+                  </Button>
+                </div>
+              )}
 
               {aiReviewQuestions.map((question) => (
                 <div
@@ -874,13 +1117,47 @@ export function AdminUploadQuestionsPage() {
                   }`}
                 >
                   <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-[#3ecf62]"
+                        checked={selectedReviewQuestionIds.includes(
+                          question.id,
+                        )}
+                        onChange={(event) =>
+                          setSelectedReviewQuestionIds((previous) =>
+                            event.target.checked
+                              ? [...previous, question.id]
+                              : previous.filter((id) => id !== question.id),
+                          )
+                        }
+                        aria-label={`Select question ${question.questionNumber}`}
+                      />
+                    </label>
                     <span className="text-sm font-semibold text-[#1B4D5C]">
                       Q{question.questionNumber}
                     </span>
+                    <span className="rounded-sm bg-[#E9F9F1] px-2 py-1 text-xs font-medium text-[#1B4D5C]">
+                      {question.type
+                        ? question.type === "objective"
+                          ? "Objective"
+                          : "Theory"
+                        : "Untyped"}
+                    </span>
+                    {!question.type && (
+                      <span className="rounded-sm bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">
+                        Type assumed:{" "}
+                        {Object.values(question.options).filter((option) =>
+                          option?.trim(),
+                        ).length >= 2
+                          ? "Objective"
+                          : "Theory"}
+                      </span>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="ml-auto text-[#1B4D5C]"
+                      className="ml-auto min-h-10 text-[#1B4D5C]"
                       onClick={() => void regenerateReviewedQuestion(question)}
                       disabled={regeneratingQuestionId === question.id || isProcessingAiAnswers}
                     >
@@ -907,14 +1184,17 @@ export function AdminUploadQuestionsPage() {
                     <div className="space-y-2">
                       <Label className="text-[#1B4D5C]">Question type</Label>
                       <Select
-                        value={question.type}
+                        value={question.type || "untyped"}
                         onValueChange={(value) =>
                           setAiReviewQuestions((prev) =>
                             prev.map((item) =>
                               item.id === question.id
                                 ? {
                                     ...item,
-                                    type: value as "objective" | "theory",
+                                    type:
+                                      value === "untyped"
+                                        ? ""
+                                        : (value as "objective" | "theory"),
                                   }
                                 : item,
                             ),
@@ -925,6 +1205,7 @@ export function AdminUploadQuestionsPage() {
                           <SelectValue placeholder="Choose question type" />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="untyped">Decide later</SelectItem>
                           <SelectItem value="objective">Objective</SelectItem>
                           <SelectItem value="theory">Theory</SelectItem>
                         </SelectContent>
@@ -971,7 +1252,7 @@ export function AdminUploadQuestionsPage() {
                                     ),
                                   )
                                 }
-                                className="flex-1 rounded-sm border border-[#D7E4E8] bg-white px-3 py-2 text-sm text-[#1B4D5C]"
+                                className="min-w-0 flex-1 rounded-sm border border-[#D7E4E8] bg-white px-3 py-2 text-sm text-[#1B4D5C]"
                               />
                             </div>
                           ),
@@ -1371,6 +1652,59 @@ export function AdminUploadQuestionsPage() {
             </div>
           )}
         </Card>
+
+        {pendingSave && (
+          <section
+            role="alert"
+            className="rounded-sm border border-amber-300 bg-amber-50 p-4 text-amber-950"
+          >
+            <h3 className="font-semibold">Review before saving</h3>
+            <p className="mt-1 text-sm">
+              {pendingSave.payload.length} of {pendingSave.questionCount}{" "}
+              questions can be saved. Questions with missing parts will be
+              marked as needing review.
+            </p>
+            {(pendingSave.issues.length > 0 ||
+              pendingSave.unsavable.length > 0) && (
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
+                {pendingSave.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+                {pendingSave.unsavable.map((issue) => (
+                  <li key={issue}>{issue} This question will be skipped.</li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className="min-h-10 bg-[#3ecf62] hover:bg-[#2bbd52]"
+                disabled={isUploading}
+                onClick={() => void performQuestionSave(pendingSave)}
+              >
+                {isUploading ? "Saving..." : "Save anyway"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-10 border-amber-500 text-amber-950"
+                disabled={isUploading}
+                onClick={() => setPendingSave(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {saveNotice && (
+          <p
+            role="status"
+            className="rounded-sm border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+          >
+            {saveNotice}
+          </p>
+        )}
       </div>
     </AdminPageShell>
   );
