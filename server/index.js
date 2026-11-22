@@ -4,7 +4,13 @@ import multer from 'multer';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
+import { createCanvas } from '@napi-rs/canvas';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { v2 as cloudinary } from 'cloudinary';
+import sharp from 'sharp';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
@@ -73,6 +79,12 @@ const THEORY_MAX_TOKENS = readPositiveInteger(
   process.env.THEORY_MAX_TOKENS,
   16000,
 );
+const MAX_FIGURE_PAGES = readPositiveInteger(process.env.MAX_FIGURE_PAGES, 30);
+const FIGURE_MAX_BYTES = readPositiveInteger(
+  process.env.FIGURE_MAX_BYTES,
+  4 * 1024 * 1024,
+);
+const FIGURE_PROCESSING_BUDGET_MS = 120_000;
 
 function readPositiveInteger(value, fallback) {
   const parsed = Number(value);
@@ -106,6 +118,7 @@ const geminiKeys = loadKeys('GEMINI_API_KEY');
 const openRouterKeys = loadKeys('OPENROUTER_API_KEY');
 const secretValues = [...geminiKeys, ...openRouterKeys]
   .map((key) => key.value)
+  .concat(process.env.CLOUDINARY_URL || [])
   .sort((left, right) => right.length - left.length);
 
 function redactSecrets(value) {
@@ -150,6 +163,11 @@ const ERROR_CATALOG = {
   AI_BUSY: {
     status: 503,
     message: 'The AI service is busy. Wait a minute and try again.',
+  },
+  EXTRACTION_EMPTY: {
+    status: 422,
+    message:
+      "We couldn't find any questions in this file. Check that the scan is clear and the questions are numbered, then try again.",
   },
   AI_UNAVAILABLE: {
     status: 503,
@@ -197,7 +215,7 @@ function errorStatus(error) {
 
 function isContentBlocked(error) {
   return /content.?blocked|blocked.{0,40}(?:safety|content)|(?:safety|content).{0,40}blocked|finish.?reason.{0,12}safety|content_filter/i.test(
-    String(error?.message || ''),
+    `${error?.message || ''} ${error?.providerBody || ''}`,
   );
 }
 
@@ -232,7 +250,8 @@ function retryAfterSeconds(error) {
 
 async function providerResponseError(response, provider) {
   const body = await response.text();
-  const error = new Error(`${provider} returned ${response.status}: ${body}`);
+  const error = new Error(`${provider} returned ${response.status}`);
+  error.providerBody = body;
   error.statusCode = response.status;
   error.headers = response.headers;
   error.retryAfterSeconds = retryAfterSeconds(error);
@@ -349,7 +368,7 @@ class KeyPool {
             throw new ApiError('BAD_REQUEST');
           }
 
-          if (status >= 500 || status === 408 || isNetworkError(error)) {
+          if (status >= 500 || isNetworkError(error)) {
             entry.cooldownUntil = Date.now() + 10_000;
             console.warn(`${label} had a transient ${this.prefix} failure: ${detail}`);
             continue;
@@ -404,6 +423,32 @@ const extractionSchema = {
           E: { type: SchemaType.STRING, nullable: true },
         },
       },
+      figures: {
+        type: SchemaType.ARRAY,
+        items: {
+          type: SchemaType.OBJECT,
+          properties: {
+            page: { type: SchemaType.INTEGER },
+            box_2d: {
+              type: SchemaType.ARRAY,
+              items: { type: SchemaType.INTEGER },
+            },
+            caption: { type: SchemaType.STRING, nullable: true },
+            placement: {
+              type: SchemaType.STRING,
+              enum: [
+                'question',
+                'option A',
+                'option B',
+                'option C',
+                'option D',
+                'option E',
+              ],
+            },
+          },
+          required: ['page', 'box_2d', 'placement'],
+        },
+      },
     },
     required: ['questionNumber', 'questionText', 'options'],
   },
@@ -436,7 +481,7 @@ function sanitizeQuestion(raw) {
     const value = raw.options?.[key] ?? null;
     options[key] = typeof value === 'string' ? value.trim() : value;
   }
-  return {
+  const question = {
     questionNumber,
     questionText,
     options,
@@ -446,13 +491,534 @@ function sanitizeQuestion(raw) {
     correctAnswer: raw.correctAnswer,
     regenerate: raw.regenerate === true,
   };
+  if (Array.isArray(raw.figures)) question.figures = raw.figures;
+  return question;
+}
+
+const FIGURE_PLACEMENTS = new Set([
+  'question',
+  'option A',
+  'option B',
+  'option C',
+  'option D',
+  'option E',
+]);
+
+class FigureProcessingError extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+function normalizeFigure(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const box = raw.box_2d;
+  if (
+    !Number.isInteger(raw.page) ||
+    raw.page < 1 ||
+    !Array.isArray(box) ||
+    box.length !== 4 ||
+    !box.every((coordinate) =>
+      Number.isInteger(coordinate) && coordinate >= 0 && coordinate <= 1000,
+    ) ||
+    box[0] >= box[2] ||
+    box[1] >= box[3] ||
+    !FIGURE_PLACEMENTS.has(raw.placement) ||
+    (raw.caption !== null && raw.caption !== undefined && typeof raw.caption !== 'string')
+  ) {
+    return null;
+  }
+  return {
+    page: raw.page,
+    box_2d: box,
+    caption: raw.caption ?? null,
+    placement: raw.placement,
+  };
+}
+
+async function withFigureDeadline(promise, deadline) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw new FigureProcessingError('Figure processing time budget exceeded');
+  }
+
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new FigureProcessingError('Figure processing time budget exceeded')),
+          remaining,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function renderPdfPage(pdf, pageNumber, deadline) {
+  let page;
+  let canvas;
+  try {
+    page = await withFigureDeadline(pdf.getPage(pageNumber), deadline);
+    const viewport = page.getViewport({ scale: 200 / 72 });
+    canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+    const renderTask = page.render({
+      canvasContext: canvas.getContext('2d'),
+      viewport,
+    });
+    try {
+      await withFigureDeadline(renderTask.promise, deadline);
+    } catch (error) {
+      renderTask.cancel();
+      throw error;
+    }
+    return canvas.toBuffer('image/png');
+  } catch (error) {
+    if (error instanceof FigureProcessingError) throw error;
+    throw new FigureProcessingError('PDF page could not be rendered');
+  } finally {
+    page?.cleanup();
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+}
+
+async function uploadFigureBuffer(buffer, deadline) {
+  if (!process.env.CLOUDINARY_URL) {
+    throw new FigureProcessingError('Cloudinary is not configured');
+  }
+
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw new FigureProcessingError('Figure processing time budget exceeded');
+  }
+
+  return new Promise((resolve, reject) => {
+    let uploadStream;
+    let settled = false;
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error || !result?.secure_url) {
+        reject(new FigureProcessingError('Cloudinary upload failed'));
+        return;
+      }
+      resolve({
+        url: result.secure_url,
+        width: result.width,
+        height: result.height,
+      });
+    };
+    const timer = setTimeout(() => {
+      if (uploadStream) {
+        uploadStream.destroy();
+      }
+      finish(new Error('upload_timeout'));
+    }, remaining);
+
+    try {
+      uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'arcada/figures',
+          public_id: randomUUID(),
+          resource_type: 'image',
+          overwrite: false,
+        },
+        finish,
+      );
+      Readable.from([buffer]).pipe(uploadStream);
+    } catch {
+      finish(new FigureProcessingError('Cloudinary upload failed'));
+    }
+  });
+}
+
+function getFigureCrop(pageWidth, pageHeight, figure) {
+  const [ymin, xmin, ymax, xmax] = figure.box_2d;
+  const left = Math.max(0, Math.floor((xmin / 1000) * pageWidth) - 8);
+  const top = Math.max(0, Math.floor((ymin / 1000) * pageHeight) - 8);
+  const right = Math.min(pageWidth, Math.ceil((xmax / 1000) * pageWidth) + 8);
+  const bottom = Math.min(pageHeight, Math.ceil((ymax / 1000) * pageHeight) + 8);
+  const width = right - left;
+  const height = bottom - top;
+
+  if (width < 40 || height < 40) {
+    throw new FigureProcessingError('Figure crop is smaller than 40 by 40 pixels');
+  }
+  if (width * height > pageWidth * pageHeight * 0.95) {
+    throw new FigureProcessingError('Figure crop exceeds 95 percent of the page');
+  }
+  return { left, top, width, height };
+}
+
+async function createFigureOutputs(pageBuffer, figure, deadline) {
+  try {
+    const metadata = await withFigureDeadline(sharp(pageBuffer).metadata(), deadline);
+    if (!metadata.width || !metadata.height) {
+      throw new FigureProcessingError('Page dimensions are unavailable');
+    }
+    const crop = getFigureCrop(metadata.width, metadata.height, figure);
+    const colorImage = await withFigureDeadline(
+      sharp(pageBuffer)
+        .extract(crop)
+        .normalize()
+        .sharpen({ sigma: 0.4 })
+        .flatten({ background: '#ffffff' })
+        .png()
+        .toBuffer({ resolveWithObject: true }),
+      deadline,
+    );
+    if (colorImage.data.length > FIGURE_MAX_BYTES) {
+      throw new FigureProcessingError('Figure crop exceeds the configured byte limit');
+    }
+
+    const colorPixels = await withFigureDeadline(
+      sharp(colorImage.data).ensureAlpha().raw().toBuffer({ resolveWithObject: true }),
+      deadline,
+    );
+    let monochromePixels = 0;
+    for (let index = 0; index < colorPixels.data.length; index += 4) {
+      const red = colorPixels.data[index];
+      const green = colorPixels.data[index + 1];
+      const blue = colorPixels.data[index + 2];
+      if (Math.max(red, green, blue) - Math.min(red, green, blue) <= 18) {
+        monochromePixels += 1;
+      }
+    }
+
+    const outputs = [{
+      variant: 'color',
+      buffer: colorImage.data,
+      width: colorImage.info.width,
+      height: colorImage.info.height,
+    }];
+    const pixelCount = colorPixels.info.width * colorPixels.info.height;
+    if (pixelCount > 0 && monochromePixels / pixelCount >= 0.85) {
+      const inkPixels = await withFigureDeadline(
+        sharp(colorImage.data)
+          .greyscale()
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true }),
+        deadline,
+      );
+      for (let index = 0; index < inkPixels.data.length; index += 4) {
+        const gray = inkPixels.data[index];
+        inkPixels.data[index + 1] = gray;
+        inkPixels.data[index + 2] = gray;
+        inkPixels.data[index + 3] = gray >= 245 ? 0 : 255;
+      }
+      const inkImage = await withFigureDeadline(
+        sharp(inkPixels.data, {
+          raw: {
+            width: inkPixels.info.width,
+            height: inkPixels.info.height,
+            channels: 4,
+          },
+        }).png().toBuffer(),
+        deadline,
+      );
+      outputs.push({
+        variant: 'ink',
+        buffer: inkImage,
+        width: inkPixels.info.width,
+        height: inkPixels.info.height,
+      });
+    }
+
+    return outputs;
+  } catch (error) {
+    if (error instanceof FigureProcessingError) throw error;
+    throw new FigureProcessingError('Figure crop could not be processed');
+  }
+}
+
+async function uploadFigureOutputs(pageBuffer, figure, deadline) {
+  const outputs = await createFigureOutputs(pageBuffer, figure, deadline);
+  const uploaded = [];
+  const failures = [];
+
+  for (const output of outputs) {
+    if (output.buffer.length > FIGURE_MAX_BYTES) {
+      failures.push('Figure crop exceeds the configured byte limit');
+      continue;
+    }
+    try {
+      const uploadedImage = await uploadFigureBuffer(output.buffer, deadline);
+      uploaded.push({
+        ...uploadedImage,
+        alt: figure.caption || `Past paper figure, page ${figure.page}`,
+        placement: figure.placement,
+        page: figure.page,
+        variant: output.variant,
+      });
+    } catch (error) {
+      if (
+        error instanceof FigureProcessingError &&
+        error.reason === 'Figure processing time budget exceeded'
+      ) {
+        throw error;
+      }
+      failures.push(
+        error instanceof FigureProcessingError
+          ? error.reason
+          : 'Cloudinary upload failed',
+      );
+    }
+  }
+  return { uploaded, failures };
+}
+
+function addFigureWarningIfNeeded(question, warnings, hasFigureMetadata) {
+  if (
+    !hasFigureMetadata &&
+    /\b(diagram|figure|graph|table|chart)\b/i.test(question.questionText)
+  ) {
+    warnings.push({ questionNumber: question.questionNumber });
+  }
+}
+
+async function processExtractedFigures(files, questions) {
+  const deadline = Date.now() + FIGURE_PROCESSING_BUDGET_MS;
+  const failedFigures = [];
+  const figureWarnings = [];
+  const figuresByQuestion = new Map();
+  const filePageGroups = new Map();
+  const figureRecords = [];
+  const handledFigureIds = new Set();
+  let figuresDetected = 0;
+  let figuresUploaded = 0;
+  let nextFigureId = 0;
+
+  const addFailure = (questionNumber, page, reason) => {
+    failedFigures.push({ questionNumber, page, reason });
+  };
+  const failRecord = (record, reason) => {
+    handledFigureIds.add(record.id);
+    addFailure(record.question.questionNumber, record.figure.page, reason);
+  };
+
+  for (const question of questions) {
+    const rawFigures = Array.isArray(question.figures) ? question.figures : [];
+    figuresByQuestion.set(question.questionNumber, []);
+    addFigureWarningIfNeeded(question, figureWarnings, rawFigures.length > 0);
+    question.figures = [];
+
+    for (const rawFigure of rawFigures) {
+      figuresDetected += 1;
+      const figure = normalizeFigure(rawFigure);
+      if (!figure) {
+        addFailure(
+          question.questionNumber,
+          Number.isInteger(rawFigure?.page) && rawFigure.page > 0 ? rawFigure.page : null,
+          'Figure metadata is invalid',
+        );
+        continue;
+      }
+      const fileIndex = question._sourceFileIndex;
+      const file = files[fileIndex];
+      if (!file) {
+        addFailure(question.questionNumber, figure.page, 'Source file is unavailable');
+        continue;
+      }
+      if (!filePageGroups.has(fileIndex)) filePageGroups.set(fileIndex, new Map());
+      const pages = filePageGroups.get(fileIndex);
+      if (!pages.has(figure.page)) pages.set(figure.page, []);
+      const record = { id: nextFigureId++, question, figure };
+      figureRecords.push(record);
+      pages.get(figure.page).push(record);
+    }
+  }
+
+  let renderedPages = 0;
+  let pageCapLogged = false;
+  let timeBudgetExhausted = false;
+
+  for (const [fileIndex, pageGroups] of filePageGroups) {
+    const file = files[fileIndex];
+    const isPdf =
+      String(file.mimetype || '').toLowerCase().includes('pdf') ||
+      /\.pdf$/i.test(file.originalname || '');
+    let pdfLoadingTask;
+    let pdf;
+    let pageBuffer;
+
+    try {
+      if (isPdf) {
+        pdfLoadingTask = getDocument({ data: new Uint8Array(file.buffer) });
+        pdf = await withFigureDeadline(pdfLoadingTask.promise, deadline);
+      } else if (pageGroups.size && !pageGroups.has(1)) {
+        for (const figures of pageGroups.values()) {
+          for (const record of figures) {
+            failRecord(record, 'Image uploads only have page 1');
+          }
+        }
+        continue;
+      } else if (pageGroups.size) {
+        const normalized = await withFigureDeadline(
+          sharp(file.buffer).rotate().png().toBuffer({ resolveWithObject: true }),
+          deadline,
+        );
+        pageBuffer = normalized.data;
+      }
+
+      for (const [pageNumber, figures] of [...pageGroups.entries()].sort(
+        ([left], [right]) => left - right,
+      )) {
+        if (isPdf && renderedPages >= MAX_FIGURE_PAGES) {
+          if (!pageCapLogged) {
+            console.warn(
+              `Figure page cap reached; renderedPages=${renderedPages} max=${MAX_FIGURE_PAGES}`,
+            );
+            pageCapLogged = true;
+          }
+          for (const record of figures) {
+            failRecord(record, 'Rendered page cap reached');
+          }
+          continue;
+        }
+
+        if (Date.now() >= deadline) {
+          timeBudgetExhausted = true;
+          for (const record of figures) {
+            failRecord(record, 'Figure processing time budget exceeded');
+          }
+          continue;
+        }
+
+        try {
+          if (isPdf) {
+            renderedPages += 1;
+            pageBuffer = await renderPdfPage(pdf, pageNumber, deadline);
+          } else if (pageNumber !== 1) {
+            throw new FigureProcessingError('Image uploads only have page 1');
+          }
+
+          for (const record of figures) {
+            const { question, figure } = record;
+            try {
+              const { uploaded, failures } = await uploadFigureOutputs(
+                pageBuffer,
+                figure,
+                deadline,
+              );
+              figuresByQuestion.get(question.questionNumber).push(...uploaded);
+              figuresUploaded += uploaded.length;
+              handledFigureIds.add(record.id);
+              for (const reason of failures) {
+                addFailure(question.questionNumber, figure.page, reason);
+              }
+              if (!uploaded.length && failures.length === 0) {
+                addFailure(question.questionNumber, figure.page, 'No figure output was uploaded');
+              }
+            } catch (error) {
+              const reason =
+                error instanceof FigureProcessingError
+                  ? error.reason
+                  : 'Figure crop could not be processed';
+              failRecord(record, reason);
+              if (reason === 'Figure processing time budget exceeded') {
+                timeBudgetExhausted = true;
+                break;
+              }
+            }
+          }
+        } catch (error) {
+          const reason =
+            error instanceof FigureProcessingError
+              ? error.reason
+              : 'Figure page could not be processed';
+          for (const record of figures) {
+            failRecord(record, reason);
+          }
+          if (reason === 'Figure processing time budget exceeded') {
+            timeBudgetExhausted = true;
+          }
+        } finally {
+          if (isPdf) pageBuffer = undefined;
+        }
+
+        if (timeBudgetExhausted) break;
+      }
+    } catch (error) {
+      const reason =
+        error instanceof FigureProcessingError
+          ? error.reason
+          : isPdf
+            ? 'PDF could not be opened for figure rendering'
+            : 'Image could not be opened for figure processing';
+      for (const figures of pageGroups.values()) {
+        for (const record of figures) {
+          failRecord(record, reason);
+        }
+      }
+      if (reason === 'Figure processing time budget exceeded') {
+        timeBudgetExhausted = true;
+      }
+    } finally {
+      if (pdfLoadingTask) {
+        try {
+          await pdfLoadingTask.destroy();
+        } catch {
+          console.warn('Figure PDF cleanup failures=1');
+        }
+      }
+    }
+
+    if (timeBudgetExhausted) break;
+  }
+
+  if (timeBudgetExhausted) {
+    for (const record of figureRecords) {
+      if (!handledFigureIds.has(record.id)) {
+        failRecord(record, 'Figure processing time budget exceeded');
+      }
+    }
+  }
+
+  const outputQuestions = questions.map(({ _sourceFileIndex, ...question }) => ({
+    ...question,
+    figures: figuresByQuestion.get(question.questionNumber) || [],
+  }));
+  const summary = {
+    figuresDetected,
+    figuresUploaded,
+    failedFigures,
+    figureWarnings,
+  };
+  if (figuresDetected > 0 && figuresUploaded === 0) {
+    summary.figureNote =
+      'Figure processing did not complete; extracted questions are returned without figures.';
+  }
+  if (timeBudgetExhausted) {
+    console.warn(
+      `Figure processing time budget reached; figuresDetected=${figuresDetected} figuresUploaded=${figuresUploaded}`,
+    );
+  }
+  return { questions: outputQuestions, summary };
+}
+
+function repairJsonEscapes(text) {
+  return text.replace(/\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, '\\\\');
 }
 
 function parseJsonResponse(text) {
-  if (!text) throw new Error('Empty response from AI model');
+  if (!text) throw new SyntaxError('Empty response from AI model');
   const candidate = text.trim();
   const match = candidate.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
-  return JSON.parse(match ? match[0] : candidate);
+  const jsonText = match ? match[0] : candidate;
+  try {
+    return JSON.parse(jsonText);
+  } catch {
+    return JSON.parse(repairJsonEscapes(jsonText));
+  }
 }
 
 function normalizeQuestions(list) {
@@ -478,18 +1044,34 @@ function toQuestionList(parsed) {
       : null;
 
   if (!list) {
-    const error = new Error('Model returned a non-array question payload');
-    error.retryableOutput = true;
-    throw error;
+    throw new Error('Model returned a non-array question payload');
   }
 
   const questions = normalizeQuestions(list);
   if (questions.length === 0) {
-    const error = new Error('Model returned no questions');
-    error.retryableOutput = true;
-    throw error;
+    throw new ApiError('EXTRACTION_EMPTY');
   }
   return questions;
+}
+
+function parseExtractionResponse(response, label) {
+  const text = typeof response === 'string' ? response : String(response?.text || '');
+  try {
+    return toQuestionList(parseJsonResponse(text));
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'EXTRACTION_EMPTY') {
+      const finishReason =
+        typeof response === 'object' && response !== null
+          ? response.finishReason ?? 'unknown'
+          : 'unknown';
+      console.warn(
+        redactSecrets(
+          `Extraction returned no questions: file=${label} finish_reason=${finishReason} output_length=${text.length} output_preview=${JSON.stringify(text.slice(0, 300))}`,
+        ),
+      );
+    }
+    throw error;
+  }
 }
 
 async function withJsonOutputRetries(pool, request, parse, label, retries = 2) {
@@ -500,8 +1082,15 @@ async function withJsonOutputRetries(pool, request, parse, label, retries = 2) {
       return parse(output);
     } catch (error) {
       lastError = error;
-      if (!(error instanceof SyntaxError) && !error?.retryableOutput) throw error;
-      logServerError(`${label} returned invalid JSON`, error);
+      const isEmptyExtraction =
+        error instanceof ApiError && error.code === 'EXTRACTION_EMPTY';
+      if (!(error instanceof SyntaxError) && !isEmptyExtraction) throw error;
+      const retryLimit = isEmptyExtraction ? Math.min(retries, 1) : retries;
+      if (attempt >= retryLimit) throw error;
+      logServerError(
+        isEmptyExtraction ? `${label} returned no questions` : `${label} returned invalid JSON`,
+        error,
+      );
     }
   }
   throw lastError;
@@ -547,7 +1136,7 @@ function flagQuestionIssues(questions) {
 }
 
 function buildExtractionPrompt(pageRangeText = '') {
-  return `You are extracting exam questions from a scanned PDF or image. Extract every numbered question and all answer options A-E if present. Return only valid JSON. Use this response schema: [{"questionNumber": 1, "questionText": "...", "options": {"A": "...", "B": "...", "C": "...", "D": "...", "E": null}}]. If a question has fewer than five options, set the missing ones to null. Preserve the original wording as closely as possible. ${pageRangeText}`;
+  return `You are extracting exam questions from a scanned PDF or image. Extract every numbered question and all answer options A-E if present. Return only valid JSON. Use this response schema: [{"questionNumber": 1, "questionText": "...", "options": {"A": "...", "B": "...", "C": "...", "D": "...", "E": null}, "figures": [{"page": 1, "box_2d": [ymin, xmin, ymax, xmax], "caption": null, "placement": "question"}]}]. If a question has fewer than five options, set the missing ones to null. Preserve the original wording as closely as possible. For figures, page is the 1-based absolute page in the file, and box_2d coordinates are integers normalized from 0 to 1000 as [ymin, xmin, ymax, xmax]. If a question includes a diagram, graph, table, or figure, return its location as figures with page and box_2d. Include the figure's caption if one exists. Do not describe the figure's contents. Do not invent figures. ${pageRangeText}`;
 }
 
 async function generateGeminiExtraction(key, modelName, fileBuffer, mimeType, pageRangeText) {
@@ -567,7 +1156,10 @@ async function generateGeminiExtraction(key, modelName, fileBuffer, mimeType, pa
       responseSchema: extractionSchema,
     },
   });
-  return result.response.text();
+  return {
+    text: result.response.text(),
+    finishReason: result.response.candidates?.[0]?.finishReason ?? null,
+  };
 }
 
 async function callOpenRouter(prompt, key, options = {}) {
@@ -652,11 +1244,15 @@ async function extractWithOpenRouter(key, fileBuffer, mimeType, pageRangeText = 
     wrapped.statusCode = 502;
     throw wrapped;
   }
-  return completion.choices?.[0]?.message?.content;
+  return {
+    text: completion.choices?.[0]?.message?.content ?? '',
+    finishReason: completion.choices?.[0]?.finish_reason ?? null,
+  };
 }
 
 async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
   let lastError;
+  let emptyError;
   if (!geminiPool.hasEnabledKeys) geminiPool.logUnavailable();
 
   for (const modelName of GEMINI_MODELS) {
@@ -665,7 +1261,7 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
       return await withJsonOutputRetries(
         geminiPool,
         (key) => generateGeminiExtraction(key, modelName, fileBuffer, mimeType, pageRangeText),
-        (text) => toQuestionList(parseJsonResponse(text)),
+        (response) => parseExtractionResponse(response, label),
         `${label} [${modelName}]`,
         MAX_RETRIES_PER_MODEL,
       );
@@ -673,9 +1269,13 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
       if (
         error instanceof ApiError &&
         error.code !== 'AI_BUSY' &&
-        error.code !== 'AI_UNAVAILABLE'
+        error.code !== 'AI_UNAVAILABLE' &&
+        error.code !== 'EXTRACTION_EMPTY'
       ) {
         throw error;
+      }
+      if (error instanceof ApiError && error.code === 'EXTRACTION_EMPTY') {
+        emptyError = error;
       }
       lastError = error;
       console.warn(`${label}: ${modelName} failed; trying the next configured option.`);
@@ -690,16 +1290,26 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
       return await withJsonOutputRetries(
         openRouterPool,
         (key) => extractWithOpenRouter(key, fileBuffer, mimeType, pageRangeText),
-        (text) => toQuestionList(parseJsonResponse(text)),
+        (response) => parseExtractionResponse(response, label),
         `${label} [openrouter:${openRouterVisionModel}]`,
         MAX_RETRIES_PER_MODEL,
       );
     } catch (error) {
-      if (error instanceof ApiError && error.code !== 'AI_BUSY') throw error;
+      if (
+        error instanceof ApiError &&
+        error.code !== 'AI_BUSY' &&
+        error.code !== 'EXTRACTION_EMPTY'
+      ) {
+        throw error;
+      }
+      if (error instanceof ApiError && error.code === 'EXTRACTION_EMPTY') {
+        emptyError = error;
+      }
       lastError = error;
     }
   }
 
+  if (emptyError) throw emptyError;
   const hasVisionFallback = Boolean(openRouterVisionModel && openRouterPool.hasEnabledKeys);
   if (!geminiPool.hasEnabledKeys && !hasVisionFallback) {
     throw new ApiError('AI_UNAVAILABLE');
@@ -795,22 +1405,39 @@ Questions: ${JSON.stringify(batch)}`;
       let limit = THEORY_MAX_TOKENS;
       let lastReason = 'Theory answer failed';
       try {
-        let parsed = null;
-        let retried = false;
-        for (let attempt = 0; attempt < 2; attempt += 1) {
+        let succeeded = false;
+        let lengthRetried = false;
+        let parseRetried = false;
+        let usePlainTextInstruction = false;
+        while (!succeeded) {
+          const result = await openRouterPool.call(
+            (key) => callOpenRouter(theoryPrompt(question), key, {
+              system:
+                usePlainTextInstruction
+                  ? `${theorySystemPrompt}\nWrite formulas in plain text, for example sin(theta) or x^2. Do not use LaTeX or backslashes.`
+                  : theorySystemPrompt,
+              reasoning: { enabled: true },
+              maxTokens: limit,
+            }),
+            `theory answer for question ${question.questionNumber}`,
+          );
+          usePlainTextInstruction = false;
+
+          if (result.finishReason === 'length') {
+            lastReason = 'Response stopped at length';
+            if (!lengthRetried) {
+              lengthRetried = true;
+              limit *= 2;
+              console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
+              continue;
+            }
+            throw new Error(lastReason);
+          }
+
           try {
-            const result = await openRouterPool.call(
-              (key) => callOpenRouter(theoryPrompt(question), key, {
-                system: theorySystemPrompt,
-                reasoning: { enabled: true },
-                maxTokens: limit,
-              }),
-              `theory answer for question ${question.questionNumber}`,
-            );
             const content = String(result.content || '').trim();
             if (!content) throw new Error('Empty answer content');
-            if (result.finishReason === 'length') throw new Error('Response stopped at length');
-            parsed = parseJsonResponse(content);
+            const parsed = parseJsonResponse(content);
             if (!parsed || typeof parsed !== 'object') throw new Error('Invalid theory JSON');
             const modelAnswer = String(parsed.modelAnswer || '').trim();
             const markingPoints = String(parsed.markingPoints || '').trim();
@@ -823,20 +1450,20 @@ Questions: ${JSON.stringify(batch)}`;
               explanation,
               confidence: parsed.confidence === 'low' ? 'low' : 'high',
             });
-            parsed = true;
-            break;
+            succeeded = true;
           } catch (error) {
             lastReason = error?.message || 'Theory answer failed';
-            if (!retried) {
-              retried = true;
-              limit *= 2;
-              console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
+            if (!parseRetried) {
+              parseRetried = true;
+              usePlainTextInstruction = true;
+              console.warn(
+                `Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`,
+              );
               continue;
             }
             throw error;
           }
         }
-        if (parsed !== true) throw new Error(lastReason);
       } catch (error) {
         const reason = error?.message || lastReason;
         failures.push({ questionNumber: question.questionNumber, reason });
@@ -891,6 +1518,7 @@ async function runExtraction(files) {
   const failedChunks = [];
   const chunkResults = [];
   let terminalError;
+  let emptyChunkCount = 0;
 
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
@@ -911,11 +1539,18 @@ async function runExtraction(files) {
 
       try {
         const questions = await extractWithFallback(file.buffer, mimeType, pageRangeText, label);
-        chunkResults.push(...questions);
+        chunkResults.push(
+          ...questions.map((question) => ({
+            ...question,
+            _sourceFileIndex: index,
+          })),
+        );
         chunkProgress.push({ fileName, startPage, endPage, extracted: questions.length });
       } catch (error) {
         logServerError(`Chunk failed: ${label}`, error);
-        if (error instanceof ApiError && error.code !== 'AI_BUSY') {
+        if (error instanceof ApiError && error.code === 'EXTRACTION_EMPTY') {
+          emptyChunkCount += 1;
+        } else if (error instanceof ApiError && error.code !== 'AI_BUSY') {
           terminalError = error;
         }
         failedChunks.push({
@@ -929,19 +1564,75 @@ async function runExtraction(files) {
   }
 
   if (chunkResults.length === 0) {
+    if (failedChunks.length > 0 && emptyChunkCount === failedChunks.length) {
+      throw new ApiError('EXTRACTION_EMPTY');
+    }
     if (terminalError) throw terminalError;
     const error = new AllKeysExhausted();
     error.statusCode = 503;
     throw error;
   }
 
+  const figureSourceByQuestion = new Map();
+  for (const question of chunkResults) {
+    if (!figureSourceByQuestion.has(question.questionNumber)) {
+      figureSourceByQuestion.set(question.questionNumber, question._sourceFileIndex);
+    }
+  }
   const sorted = [...normalizeQuestions(chunkResults)].sort(
     (a, b) => a.questionNumber - b.questionNumber,
   );
   const issueReport = flagQuestionIssues(sorted);
+  const questionsWithSources = issueReport.flaggedQuestions.map((question) => ({
+    ...question,
+    _sourceFileIndex: figureSourceByQuestion.get(question.questionNumber),
+  }));
+  let figureResults;
+  try {
+    figureResults = await processExtractedFigures(files, questionsWithSources);
+  } catch {
+    const figuresDetected = questionsWithSources.reduce(
+      (count, question) => count + (Array.isArray(question.figures) ? question.figures.length : 0),
+      0,
+    );
+    const figureWarnings = questionsWithSources
+      .filter(
+        (question) =>
+          (!Array.isArray(question.figures) || question.figures.length === 0) &&
+          /\b(diagram|figure|graph|table|chart)\b/i.test(question.questionText),
+      )
+      .map((question) => ({ questionNumber: question.questionNumber }));
+    console.warn(
+      `Figure processing failed; figuresDetected=${figuresDetected} figuresUploaded=0`,
+    );
+    figureResults = {
+      questions: questionsWithSources.map(({ _sourceFileIndex, ...question }) => ({
+        ...question,
+        figures: [],
+      })),
+      summary: {
+        figuresDetected,
+        figuresUploaded: 0,
+        failedFigures: questionsWithSources.flatMap((question) =>
+          (Array.isArray(question.figures) ? question.figures : []).map((figure) => ({
+            questionNumber: question.questionNumber,
+            page: Number.isInteger(figure?.page) && figure.page > 0 ? figure.page : null,
+            reason: 'Figure processing failed',
+          })),
+        ),
+        figureWarnings,
+        ...(figuresDetected > 0
+          ? {
+              figureNote:
+                'Figure processing did not complete; extracted questions are returned without figures.',
+            }
+          : {}),
+      },
+    };
+  }
 
   return {
-    questions: issueReport.flaggedQuestions,
+    questions: figureResults.questions,
     summary: {
       totalQuestions: sorted.length,
       duplicates: [...issueReport.duplicates],
@@ -949,6 +1640,7 @@ async function runExtraction(files) {
       chunkProgress,
       failedChunks,
       partial: failedChunks.length > 0,
+      ...figureResults.summary,
     },
   };
 }
