@@ -22,7 +22,9 @@ All authenticated endpoints require `Authorization: Bearer <Firebase ID token>`.
 JSON errors have the shape `{ "error": "Readable message", "errorCode": "CODE" }`.
 The payment API uses `PAYMENT_NOT_FOUND`, `PAYMENT_NOT_SUCCESSFUL`,
 `PAYMENT_MISMATCH`, `PLAN_NOT_FOUND`, `PAYSTACK_UNAVAILABLE`, `BAD_REQUEST`,
-`EMAIL_REQUIRED`, `WEBHOOK_UNAUTHORIZED`, `RATE_LIMITED`, and `SERVER_ERROR`.
+`EMAIL_REQUIRED`, `PAYSTACK_NOT_CONFIGURED`, `PAYSTACK_AUTH_FAILED`,
+`PAYSTACK_REQUEST_REJECTED`, `WEBHOOK_UNAUTHORIZED`, `RATE_LIMITED`, and
+`SERVER_ERROR`.
 
 ### `POST /api/access/start`
 
@@ -191,6 +193,9 @@ Set these backend service variables in Render:
   Firebase project as the app.
 - `PAYSTACK_API_KEY` — Paystack **live secret key** (`sk_live_...`), server
   only. Never use a public key here or expose this value to the frontend.
+- `PAYSTACK_CALLBACK_URL` — frontend return URL, e.g.
+  `https://your-frontend.example.com/activation`; Paystack appends the payment
+  reference so the activation page can verify it automatically.
 - `ALLOWED_ORIGINS` — comma-separated exact frontend origins, e.g.
   `https://arcada.example,https://www.arcada.example`; required in production.
 - `PORT` — normally supplied by Render; otherwise defaults to `5000`.

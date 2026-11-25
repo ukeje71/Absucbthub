@@ -21,6 +21,18 @@ const ERROR_DETAILS = {
     status: 401,
     message: 'The Paystack webhook signature is invalid.',
   },
+  PAYSTACK_NOT_CONFIGURED: {
+    status: 503,
+    message: 'Payments are not configured on the backend. Set PAYSTACK_API_KEY.',
+  },
+  PAYSTACK_AUTH_FAILED: {
+    status: 503,
+    message: 'Paystack rejected the backend credentials. Check the live secret key.',
+  },
+  PAYSTACK_REQUEST_REJECTED: {
+    status: 502,
+    message: 'Paystack rejected the payment setup. Check the account and payment settings.',
+  },
   PAYSTACK_UNAVAILABLE: {
     status: 503,
     message: 'Payments are temporarily unavailable. Please try again.',
@@ -67,31 +79,63 @@ function laterTimestamp(first, second) {
 }
 
 function requirePaystackKey() {
-  if (!process.env.PAYSTACK_API_KEY) throw new PaymentError('PAYSTACK_UNAVAILABLE');
+  if (!process.env.PAYSTACK_API_KEY) {
+    throw new PaymentError('PAYSTACK_NOT_CONFIGURED');
+  }
   return process.env.PAYSTACK_API_KEY;
 }
 
 async function paystackRequest(endpoint, method, body) {
-  const response = await fetch(`https://api.paystack.co/${endpoint}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${requirePaystackKey()}`,
-      'Content-Type': 'application/json',
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let response;
+  try {
+    response = await fetch(`https://api.paystack.co/${endpoint}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${requirePaystackKey()}`,
+        'Content-Type': 'application/json',
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    if (error instanceof PaymentError) throw error;
+    const operation = endpoint.split('/').slice(0, 2).join('/');
+    console.error(`Paystack ${operation} request failed: ${error?.name || 'network error'}`);
+    throw new PaymentError('PAYSTACK_UNAVAILABLE');
+  }
 
   let result;
   try {
     result = await response.json();
   } catch {
+    console.error(`Paystack returned invalid JSON (HTTP ${response.status})`);
     throw new PaymentError('PAYSTACK_UNAVAILABLE');
   }
-  if (!response.ok || result.status !== true || !result.data) {
+
+  const operation = endpoint.split('/').slice(0, 2).join('/');
+  if (!response.ok) {
+    console.error(`Paystack ${operation} rejected request (HTTP ${response.status})`);
+    if (response.status === 401 || response.status === 403) {
+      throw new PaymentError('PAYSTACK_AUTH_FAILED');
+    }
+    if (response.status >= 400 && response.status < 500) {
+      throw new PaymentError('PAYSTACK_REQUEST_REJECTED');
+    }
     throw new PaymentError('PAYSTACK_UNAVAILABLE');
   }
+  if (result.status !== true || !result.data) {
+    console.error(`Paystack ${operation} declined request (HTTP ${response.status})`);
+    throw new PaymentError('PAYSTACK_REQUEST_REJECTED');
+  }
+
   return result.data;
+}
+
+function isValidPaystackInitialization(initialized) {
+  return (
+    typeof initialized.access_code === 'string' &&
+    typeof initialized.authorization_url === 'string'
+  );
 }
 
 async function activatePayment(firestore, reference, verification) {
@@ -219,7 +263,7 @@ function makeWebhookHandler({ firestore }) {
   return async (req, res) => {
     const key = process.env.PAYSTACK_API_KEY;
     const signature = req.get('x-paystack-signature');
-    if (!key) return sendError(res, new PaymentError('PAYSTACK_UNAVAILABLE'));
+    if (!key) return sendError(res, new PaymentError('PAYSTACK_NOT_CONFIGURED'));
     if (!signature || !Buffer.isBuffer(req.body)) {
       return sendError(res, new PaymentError('WEBHOOK_UNAUTHORIZED'));
     }
@@ -298,12 +342,13 @@ function makePaymentRouter({ firestore, authenticateFirebaseToken }) {
         amount: plan.amountKobo,
         currency: 'NGN',
         reference,
+        ...(process.env.PAYSTACK_CALLBACK_URL
+          ? { callback_url: process.env.PAYSTACK_CALLBACK_URL }
+          : {}),
         metadata: { uid: req.firebaseUser.uid, planId },
       });
-      if (
-        typeof initialized.access_code !== 'string' ||
-        typeof initialized.authorization_url !== 'string'
-      ) {
+      if (!isValidPaystackInitialization(initialized)) {
+        console.error('Paystack initialize response was missing checkout details');
         throw new PaymentError('PAYSTACK_UNAVAILABLE');
       }
 

@@ -1,50 +1,132 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import React, { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { Header } from "../components/Header";
 import { Check } from "lucide-react";
 import { BottomNav } from "../components/BottomNav";
-import { appConfig } from "../../config/appConfig";
+import { showAppSuccess, showError } from "../components/AppAlert";
+import {
+  initializePayment,
+  recoverPayments,
+  verifyPayment,
+} from "../../lib/payments";
 
 type Tab = "new" | "existing";
 
 const PLANS = [
   {
-    id: "1year",
-    price: "₦5,000.00",
-    period: "for 1 year",
-    label: "Platinum Activation with full access to all exams and notes.",
-  },
-  {
-    id: "3months",
-    price: "₦3,000.00",
-    period: "for 3 months",
-    label: "Premium Activation with full access to all exams and notes.",
-  },
-  {
-    id: "1month",
+    id: "platinum",
     price: "₦2,000.00",
+    period: "for 1 year",
+    label: "Platinum Activation with full access to all exams Questions.",
+  },
+  {
+    id: "premium",
+    price: "₦1,000.00",
+    period: "for 1 semester (5 months)",
+    label: "Premium Activation with full access to all exams Questions.",
+  },
+  {
+    id: "basic",
+    price: "₦500.00",
     period: "for 1 month",
-    label: "Basic Activation with full access to all exams and notes.",
+    label: "Basic Activation with full access to all exams Questions.",
   },
 ];
 
 export function Activation() {
   const { isAuthenticated } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const [tab, setTab] = useState<Tab>("new");
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [reference, setReference] = useState("");
+  const handledReturnReference = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) navigate("/login");
   }, [isAuthenticated, navigate]);
 
-  const handleConfirm = () => {
-    // Static for now — no Paystack/payment wiring yet. Flips a local
-    // "confirming" state so the button has somewhere to go visually.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const returnedReference = params.get("reference") || params.get("trxref");
+    if (
+      !isAuthenticated ||
+      !returnedReference ||
+      handledReturnReference.current === returnedReference
+    ) {
+      return;
+    }
+
+    handledReturnReference.current = returnedReference;
+    setReference(returnedReference);
+    setTab("existing");
     setConfirming(true);
-    setTimeout(() => setConfirming(false), 1800);
+    void verifyPayment(returnedReference)
+      .then(() => {
+        showAppSuccess(
+          "Payment confirmed",
+          "Your Arcada access is now active.",
+        );
+        navigate("/activation", { replace: true });
+      })
+      .catch((error) => {
+        showError(error, "Verify Paystack payment", "UNKNOWN");
+      })
+      .finally(() => setConfirming(false));
+  }, [isAuthenticated, location.search, navigate]);
+
+  const handleStartPayment = async () => {
+    if (!selectedPlan || confirming) return;
+    setConfirming(true);
+    try {
+      const payment = await initializePayment(selectedPlan);
+      if (!payment.authorization_url) {
+        throw new Error("The payment server did not return a checkout link.");
+      }
+      window.location.assign(payment.authorization_url);
+    } catch (error) {
+      showError(error, "Start Paystack payment", "UNKNOWN");
+      setConfirming(false);
+    }
+  };
+
+  const handleRecoverPayment = async () => {
+    if (confirming) return;
+    setConfirming(true);
+    try {
+      const recovery = await recoverPayments(reference.trim() || undefined);
+      const activated = recovery.results.some(
+        (result) =>
+          result.status === "success" || result.status === "already_processed",
+      );
+      if (activated) {
+        showAppSuccess(
+          "Activation confirmed",
+          "Your Arcada access is now active.",
+        );
+        setReference("");
+        return;
+      }
+
+      const pending = recovery.results.some(
+        (result) => result.status === "pending",
+      );
+      showError(
+        new Error(
+          pending
+            ? "Your payment is still being confirmed. Try again shortly."
+            : "No successful pending payment was found. Check the reference and try again.",
+        ),
+        "Recover payment",
+        "UNKNOWN",
+      );
+    } catch (error) {
+      showError(error, "Recover payment", "UNKNOWN");
+    } finally {
+      setConfirming(false);
+    }
   };
 
   return (
@@ -140,15 +222,15 @@ export function Activation() {
             </div>
 
             <button
-              disabled={!selectedPlan}
-              onClick={handleConfirm}
+              disabled={!selectedPlan || confirming}
+              onClick={handleStartPayment}
               className={`w-full h-14 mt-6 rounded-full font-bold text-white uppercase tracking-wide text-sm transition-all duration-300 ${
                 selectedPlan
                   ? "bg-[#3ecf62] hover:bg-[#33bb7d]"
                   : "bg-[#3ecf62]/40 cursor-not-allowed"
               }`}
             >
-              Continue
+              {confirming ? "Connecting to Paystack..." : "Continue to payment"}
             </button>
           </div>
         ) : (
@@ -157,23 +239,36 @@ export function Activation() {
               Subscription
             </h2>
             <p className="text-[#1B4D5C] leading-relaxed mb-6">
-              If you have already made payment and you have gotten a
-              confirmation (message or call) from us ({appConfig.name} support)
-              that you have been subscribed, please use the button below to
-              confirm your activation.
+              If you already paid, we can check your pending Paystack payments
+              and restore your activation.
             </p>
 
+            <label
+              htmlFor="payment-reference"
+              className="block text-sm font-medium text-[#1B4D5C] mb-2"
+            >
+              Payment reference (optional)
+            </label>
+            <input
+              id="payment-reference"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="Enter your Paystack reference"
+              autoComplete="off"
+              className="w-full h-12 px-4 rounded-xl border border-[#EEF0F2] text-[#1B4D5C] outline-none focus:border-[#3ecf62]"
+            />
             <button
-              onClick={handleConfirm}
-              className="w-full h-14 rounded-full font-bold text-white uppercase tracking-wide text-sm bg-[#3ecf62] hover:bg-[#33bb7d] transition-colors flex items-center justify-center gap-2"
+              onClick={handleRecoverPayment}
+              disabled={confirming}
+              className="w-full h-14 mt-4 rounded-full font-bold text-white uppercase tracking-wide text-sm bg-[#3ecf62] hover:bg-[#33bb7d] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
             >
               {confirming ? (
                 <span className="pop-in flex items-center gap-2">
                   <Check className="w-5 h-5" />
-                  Request sent
+                  Checking payment...
                 </span>
               ) : (
-                "Confirm My Activation"
+                "Check My Payment"
               )}
             </button>
           </div>
