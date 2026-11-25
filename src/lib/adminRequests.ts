@@ -9,8 +9,8 @@ import {
   equalTo,
   type Unsubscribe,
 } from "firebase/database";
-import { doc, setDoc } from "firebase/firestore";
-import { db, realtimeDb } from "./firebase";
+import { realtimeDb } from "./firebase";
+import { requestAuthenticatedApi } from "./account";
 
 export type AdminRequestStatus = "pending" | "approved" | "denied";
 
@@ -71,16 +71,11 @@ export async function resolveAdminRequest(
   request: AdminRequest,
   status: Exclude<AdminRequestStatus, "pending">,
 ) {
-  const resolvedAt = Date.now();
-  const changes: Record<string, string | number> = {
-    [`adminRequests/${request.id}/status`]: status,
-    [`adminRequests/${request.id}/resolvedAt`]: resolvedAt,
-  };
-
-  if (status === "approved") {
-    changes[`users/${request.userId}/role`] = "admin";
-    await setDoc(doc(db, "users", request.userId), { role: "admin" }, { merge: true });
-  }
-
-  await update(ref(realtimeDb), changes);
+  await requestAuthenticatedApi<{ success: true }>(
+    `/api/admin-requests/${encodeURIComponent(request.id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
+  );
 }

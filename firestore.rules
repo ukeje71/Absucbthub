@@ -18,24 +18,6 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accessExpiresAt > request.time;
     }
 
-    function protectedAccessFieldsChanged() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasAny([
-        'trialStartedAt',
-        'trialEndsAt',
-        'subscriptionExpiresAt',
-        'accessExpiresAt',
-        'planId'
-      ]);
-    }
-
-    function facultyMayBeSetByStudent() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['faculty'])
-        || ((resource.data.get('faculty', null) == null
-            || resource.data.get('faculty', '') == '')
-          && request.resource.data.get('faculty', '') is string
-          && request.resource.data.get('faculty', '').size() > 0);
-    }
-
     // Catalogue data: readable by anyone so the signup screen can load
     // faculties and departments before login. Only admins can change it.
     match /faculties/{id} {
@@ -61,7 +43,7 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Users: own record or admin can read; clients cannot change access fields.
+    // Users: clients may edit only their personal profile fields.
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if request.auth.uid == uid
@@ -73,11 +55,16 @@ service cloud.firestore {
           'accessExpiresAt',
           'planId'
         ]);
-      allow update: if !protectedAccessFieldsChanged()
-        && (isAdmin()
-          || (request.auth.uid == uid
-              && request.resource.data.get('role', '') == resource.data.get('role', '')
-              && facultyMayBeSetByStudent()));
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'firstName',
+          'lastName',
+          'gender',
+          'dateOfBirth',
+          'phone',
+          'parentGuardianPhone'
+        ]);
       allow delete: if isAdmin();
     }
 

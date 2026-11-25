@@ -34,9 +34,23 @@ const DEPARTMENTS = [
 ];
 
 export function Home() {
-  const { user, sessions, progress, courses, leaderboard, isAuthenticated } =
-    useApp();
+  const {
+    user,
+    sessions,
+    progress,
+    courses,
+    leaderboard,
+    departments,
+    isAuthenticated,
+  } = useApp();
   const navigate = useNavigate();
+  const departmentLabel =
+    departments.find((department) => department.id === user?.department)?.name ||
+    user?.department ||
+    "Department not set";
+  const levelLabel = user?.level
+    ? `${user.level.replace(/\s+Level$/i, "")} Level`
+    : "Level not set";
 
     useEffect(() => {
     if (!isAuthenticated) {
@@ -82,7 +96,7 @@ export function Home() {
             Welcome back, {user?.name?.split(" ")[0] || "Student"}!
           </h1>
           <p className="text-zinc-400 text-sm mt-1">
-            {user?.department} • {user?.level} Level
+            {departmentLabel} • {levelLabel}
           </p>
         </div>
 

@@ -26,6 +26,34 @@ The payment API uses `PAYMENT_NOT_FOUND`, `PAYMENT_NOT_SUCCESSFUL`,
 `PAYSTACK_REQUEST_REJECTED`, `WEBHOOK_UNAUTHORIZED`, `RATE_LIMITED`, and
 `SERVER_ERROR`.
 
+### `POST /api/account/academic-profile`
+
+Authenticated onboarding endpoint. It accepts `faculty`, `department`, and
+`level` IDs, validates that the department belongs to the faculty, and saves
+them only while the profile has no faculty set. This keeps academic fields
+immutable to client Firestore writes while allowing a new student to complete
+their profile.
+
+### `DELETE /api/account`
+
+Requires a Firebase ID token with a sign-in time within the last five minutes;
+the client must re-authenticate with its password or Google before calling it.
+The backend refuses deletion with `403 SUBSCRIPTION_ACTIVE` while
+`subscriptionExpiresAt` is in the future, regardless of trial status. The
+response includes the expiry date. The endpoint is rate-limited and safe to
+retry after partial cleanup; Firebase Auth is deleted last.
+
+The backend removes the Firestore `users/{uid}` profile, Realtime Database
+`users/{uid}` and `leaderboard/{uid}`, and the user's admin-request records.
+Payment records retain their reference, amount, plan, date, and status but lose
+the UID. The SHA-256 email trial claim remains and loses its UID, so account
+deletion does not grant another trial.
+
+### `PATCH /api/admin-requests/:requestId`
+
+Admin-only endpoint for resolving a student admin-access request. Role changes
+are performed by the Admin SDK rather than a client Firestore write.
+
 ### `POST /api/access/start`
 
 Idempotently claims the account's seven-day trial if there is no prior trial
@@ -143,12 +171,16 @@ not block Paystack and the signature uses the raw body.
 
 ## Firestore data and rules
 
-`users/{uid}` stores `trialStartedAt`, `trialEndsAt`,
-`subscriptionExpiresAt`, `accessExpiresAt`, and `planId`. Only the Admin SDK
-sets those fields. `payments/{reference}` and `trialClaims/{emailHash}` are
-server-only. [firestore.rules](../firestore.rules) preserves public catalogue
-reads and admin question management; question reads require admin status or a
-signed-in account whose `accessExpiresAt` is later than `request.time`.
+`users/{uid}` stores profile fields as well as `trialStartedAt`, `trialEndsAt`,
+`subscriptionExpiresAt`, `accessExpiresAt`, `planId`, and the temporary
+`deletionPendingAt` marker. Only backend/Admin SDK operations set academic,
+access, role, and deletion-marker fields. Clients may update only
+`firstName`, `lastName`, `gender`, `dateOfBirth`, `phone`, and
+`parentGuardianPhone`. `payments/{reference}` and
+`trialClaims/{emailHash}` are server-only. [firestore.rules](../firestore.rules)
+preserves public catalogue reads and admin question management; question reads
+require admin status or a signed-in account whose `accessExpiresAt` is later
+than `request.time`.
 
 ### Question collection readers and denial behavior
 
@@ -278,6 +310,18 @@ backend. The grant command requires a future ISO-8601 date/time.
 - [ ] Confirm client create/update attempts to set or change any protected
       access field fail, including admin-client updates; confirm
       `payments`/`trialClaims` are inaccessible to clients.
+- [ ] Confirm an account can update only its six editable personal fields;
+      attempts to change email, department, level, faculty, UID, role, or any
+      access/trial/subscription field from the client fail.
+- [ ] Complete academic-profile onboarding through the backend, then confirm a
+      second attempt to change the saved faculty, department, or level is
+      rejected.
+- [ ] Delete an account with no plan, a free trial, an expired plan, and an
+      active paid plan. The active plan must be blocked with its expiry date.
+- [ ] Retry deletion after a simulated partial failure. Confirm payment
+      accounting fields and the hashed-email trial claim remain without a UID,
+      while the profile, leaderboard, admin requests, and Auth account are
+      removed.
 - [ ] Confirm the pre-rule dry-run and applied migration counts; grant access
       by email and UID, and verify `accessExpiresAt` is the later expiry.
 - [ ] Verify `CourseDetail`, direct `ExamConfig`, CBT, Analysis, and Result

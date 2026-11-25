@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { rateLimit } from 'express-rate-limit';
 import { getFirebaseAdminServices } from './firebaseAdmin.js';
 import { makeAccessRouter } from './access.js';
+import { makeAccountRouter } from './account.js';
 import {
   makePaymentRouter,
   makeWebhookHandler,
@@ -1716,6 +1717,15 @@ app.use(
   makeAccessRouter({ firestore, authenticateFirebaseToken }),
 );
 app.use(
+  '/api/account',
+  makeAccountRouter({
+    auth: firebaseAuth,
+    firestore,
+    realtimeDb,
+    authenticateFirebaseToken,
+  }),
+);
+app.use(
   '/api/payments',
   makePaymentRouter({ firestore, authenticateFirebaseToken }),
 );
@@ -1733,6 +1743,14 @@ const aiRateLimiter = rateLimit({
     }),
 });
 
+const adminRequestLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: (req) => req.firebaseUser.uid,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
@@ -1740,6 +1758,75 @@ app.get('/health', (_req, res) => {
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+
+app.patch(
+  '/api/admin-requests/:requestId',
+  authenticateFirebaseToken,
+  adminRequestLimiter,
+  requireAdminRole,
+  async (req, res) => {
+    const { requestId } = req.params;
+    const status = req.body?.status;
+    if (
+      !/^[A-Za-z0-9_-]{1,200}$/.test(requestId) ||
+      !['approved', 'denied'].includes(status)
+    ) {
+      return res.status(400).json({
+        error: 'The admin request update is invalid.',
+        errorCode: 'BAD_REQUEST',
+      });
+    }
+
+    try {
+      const requestRef = realtimeDb.ref(`adminRequests/${requestId}`);
+      const requestSnapshot = await requestRef.get();
+      if (!requestSnapshot.exists()) {
+        return res.status(404).json({
+          error: 'The admin request could not be found.',
+          errorCode: 'NOT_FOUND',
+        });
+      }
+
+      const request = requestSnapshot.val();
+      if (request.status !== 'pending' && request.status !== status) {
+        return res.status(409).json({
+          error: 'This admin request has already been resolved.',
+          errorCode: 'REQUEST_ALREADY_RESOLVED',
+        });
+      }
+
+      if (status === 'approved') {
+        if (typeof request.userId !== 'string' || !request.userId) {
+          return res.status(400).json({
+            error: 'The admin request is missing its user.',
+            errorCode: 'BAD_REQUEST',
+          });
+        }
+        await firestore.collection('users').doc(request.userId).set(
+          { role: 'admin' },
+          { merge: true },
+        );
+      }
+      if (request.status === status) return res.json({ success: true });
+
+      const updates = {
+        [`adminRequests/${requestId}/status`]: status,
+        [`adminRequests/${requestId}/resolvedAt`]: Date.now(),
+        ...(status === 'approved'
+          ? { [`users/${request.userId}/role`]: 'admin' }
+          : {}),
+      };
+      await realtimeDb.ref().update(updates);
+      return res.json({ success: true });
+    } catch (error) {
+      logServerError('Admin request resolution failed', error);
+      return res.status(500).json({
+        error: 'The admin request could not be updated. Please retry.',
+        errorCode: 'SERVER_ERROR',
+      });
+    }
+  },
+);
 
 app.get('/', (_req, res) => {
   res.json({ ok: true, message: 'Arcada AI backend is running.' });

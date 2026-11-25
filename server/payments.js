@@ -17,6 +17,10 @@ const ERROR_DETAILS = {
   PAYMENT_NOT_FOUND: { status: 404, message: 'The payment reference was not found.' },
   PAYMENT_NOT_SUCCESSFUL: { status: 409, message: 'This payment has not succeeded.' },
   PAYMENT_MISMATCH: { status: 422, message: 'The payment details could not be verified.' },
+  ACCOUNT_CLOSING: {
+    status: 409,
+    message: 'This account is being deleted, so the payment cannot be activated.',
+  },
   WEBHOOK_UNAUTHORIZED: {
     status: 401,
     message: 'The Paystack webhook signature is invalid.',
@@ -149,6 +153,7 @@ async function activatePayment(firestore, reference, verification) {
   const plan = PLANS[payment.planId];
 
   if (
+    typeof payment.uid !== 'string' ||
     !plan ||
     verification.status !== 'success' ||
     verification.reference !== reference ||
@@ -186,6 +191,9 @@ async function activatePayment(firestore, reference, verification) {
 
     const now = Timestamp.now();
     const user = userSnapshot.exists ? userSnapshot.data() : {};
+    if (user.deletionPendingAt) {
+      throw new PaymentError('ACCOUNT_CLOSING');
+    }
     const existingSubscription = user.subscriptionExpiresAt;
     const baseTime = Math.max(
       now.toMillis(),

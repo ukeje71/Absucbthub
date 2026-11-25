@@ -17,6 +17,7 @@ import { doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
+import { saveAcademicProfile } from "../../lib/account";
 import { showError } from "../components/AppAlert";
 import {
   saveQuestionSetToFirestore,
@@ -57,7 +58,21 @@ export interface User {
   faculty?: string;
   level: string;
   phone?: string;
+  firstName?: string;
+  lastName?: string;
+  gender?: string;
+  dateOfBirth?: string;
+  parentGuardianPhone?: string;
   role: "student" | "admin";
+}
+
+export interface EditableProfile {
+  firstName: string;
+  lastName: string;
+  gender: string;
+  dateOfBirth: string;
+  phone: string;
+  parentGuardianPhone: string;
 }
 
 export interface Course {
@@ -159,7 +174,7 @@ interface AppContextType {
     role?: "student" | "admin",
     phone?: string,
   ) => Promise<void>;
-  logout: () => Promise<void>;
+  logout: (clearUserData?: boolean) => Promise<void>;
 
   completeOnboarding: () => void;
   saveStudentProfile: (profile: {
@@ -167,6 +182,7 @@ interface AppContextType {
     department: string;
     level: string;
   }) => Promise<void>;
+  saveProfileDetails: (profile: EditableProfile) => Promise<void>;
 
   courses: Course[];
   loadingCourses: boolean;
@@ -271,6 +287,20 @@ const normalizeUserRole = (value: unknown): User["role"] =>
   value === "admin" ? "admin" : "student";
 
 const userCacheKey = (uid: string) => `absu_user_${uid}`;
+
+function getProfileName(
+  profile: Record<string, unknown>,
+  fallback: string,
+): string {
+  const firstName =
+    typeof profile.firstName === "string" ? profile.firstName.trim() : "";
+  const lastName =
+    typeof profile.lastName === "string" ? profile.lastName.trim() : "";
+  if (firstName || lastName) return `${firstName} ${lastName}`.trim();
+  return typeof profile.name === "string" && profile.name.trim()
+    ? profile.name.trim()
+    : fallback;
+}
 
 function makeUserFromFirebaseUser(firebaseUser: FirebaseUser): User {
   const fallback: User = {
@@ -505,14 +535,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   const profileData = userDoc.data();
                   const updatedUser: User = {
                     ...cachedUser,
-                    name: profileData.name || cachedUser.name,
+                    name: getProfileName(profileData, cachedUser.name),
                     department: profileData.department || cachedUser.department,
                     faculty:
                       typeof profileData.faculty === "string"
                         ? profileData.faculty
                         : undefined,
                     level: profileData.level || cachedUser.level,
-                    phone: profileData.phone || cachedUser.phone,
+                    phone:
+                      typeof profileData.phone === "string"
+                        ? profileData.phone
+                        : cachedUser.phone,
+                    firstName:
+                      typeof profileData.firstName === "string"
+                        ? profileData.firstName
+                        : cachedUser.firstName,
+                    lastName:
+                      typeof profileData.lastName === "string"
+                        ? profileData.lastName
+                        : cachedUser.lastName,
+                    gender:
+                      typeof profileData.gender === "string"
+                        ? profileData.gender
+                        : cachedUser.gender,
+                    dateOfBirth:
+                      typeof profileData.dateOfBirth === "string"
+                        ? profileData.dateOfBirth
+                        : cachedUser.dateOfBirth,
+                    parentGuardianPhone:
+                      typeof profileData.parentGuardianPhone === "string"
+                        ? profileData.parentGuardianPhone
+                        : cachedUser.parentGuardianPhone,
                     role: normalizeUserRole(profileData.role ?? cachedUser.role),
                   };
                   setUser(updatedUser);
@@ -540,11 +593,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               : {};
             const nextUser: User = {
               ...cachedUser,
-              name:
-                profile.name ||
+              name: getProfileName(
+                profile,
                 firebaseUser.displayName ||
                 firebaseUser.email?.split("@")[0] ||
-                "User",
+                  "User",
+              ),
               department: profile.department || cachedUser.department,
               faculty: profileSnapshot?.exists()
                 ? typeof profile.faculty === "string"
@@ -552,7 +606,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   : undefined
                 : cachedUser.faculty,
               level: profile.level || cachedUser.level,
-              phone: profile.phone || cachedUser.phone,
+              phone:
+                typeof profile.phone === "string"
+                  ? profile.phone
+                  : cachedUser.phone,
+              firstName:
+                typeof profile.firstName === "string"
+                  ? profile.firstName
+                  : cachedUser.firstName,
+              lastName:
+                typeof profile.lastName === "string"
+                  ? profile.lastName
+                  : cachedUser.lastName,
+              gender:
+                typeof profile.gender === "string"
+                  ? profile.gender
+                  : cachedUser.gender,
+              dateOfBirth:
+                typeof profile.dateOfBirth === "string"
+                  ? profile.dateOfBirth
+                  : cachedUser.dateOfBirth,
+              parentGuardianPhone:
+                typeof profile.parentGuardianPhone === "string"
+                  ? profile.parentGuardianPhone
+                  : cachedUser.parentGuardianPhone,
               role: normalizeUserRole(realtimeRole ?? profile.role ?? cachedUser.role),
             };
             setUser(nextUser);
@@ -572,14 +649,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                 const profileData = userDoc.exists() ? userDoc.data() : {};
                 const updatedUser: User = {
                   ...nextUser,
-                  name: profileData.name || nextUser.name,
+                  name: getProfileName(profileData, nextUser.name),
                   department: profileData.department || nextUser.department,
                   faculty:
                     typeof profileData.faculty === "string"
                       ? profileData.faculty
                       : undefined,
                   level: profileData.level || nextUser.level,
-                  phone: profileData.phone || nextUser.phone,
+                  phone:
+                    typeof profileData.phone === "string"
+                      ? profileData.phone
+                      : nextUser.phone,
+                  firstName:
+                    typeof profileData.firstName === "string"
+                      ? profileData.firstName
+                      : nextUser.firstName,
+                  lastName:
+                    typeof profileData.lastName === "string"
+                      ? profileData.lastName
+                      : nextUser.lastName,
+                  gender:
+                    typeof profileData.gender === "string"
+                      ? profileData.gender
+                      : nextUser.gender,
+                  dateOfBirth:
+                    typeof profileData.dateOfBirth === "string"
+                      ? profileData.dateOfBirth
+                      : nextUser.dateOfBirth,
+                  parentGuardianPhone:
+                    typeof profileData.parentGuardianPhone === "string"
+                      ? profileData.parentGuardianPhone
+                      : nextUser.parentGuardianPhone,
                 };
                 setUser(updatedUser);
                 try {
@@ -796,9 +896,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     await signInWithEmailAndPassword(auth, email, password);
   };
 
-  const logout = async () => {
+  const logout = async (clearUserData = false) => {
     setUser(null);
     setHasSeenOnboarding(false);
+    if (clearUserData) {
+      setSessions([]);
+      setProgress({});
+      setSavedQuestions([]);
+      setDownloadedCourses([]);
+      setUploadedMaterials([]);
+      setLeaderboard([]);
+    }
     sessionStorage.removeItem("absu_onboarding");
     await signOut(auth);
   };
@@ -816,10 +924,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     const currentUser = auth.currentUser;
     if (!currentUser) throw new Error("You must be signed in to save your profile.");
 
-    await updateDoc(doc(db, "users", currentUser.uid), profile);
+    await saveAcademicProfile(profile);
     setUser((current) => {
       if (!current) return current;
       const updatedUser = { ...current, ...profile };
+      try {
+        localStorage.setItem(userCacheKey(current.id), JSON.stringify(updatedUser));
+      } catch (error) {
+        showError(error, "Cache user profile", "DB_SAVE_FAILED");
+      }
+      return updatedUser;
+    });
+  };
+
+  const saveProfileDetails = async (profile: EditableProfile) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error("You must be signed in to save your profile.");
+    if (navigator.onLine === false) {
+      throw new Error("Connect to the internet before saving profile changes.");
+    }
+
+    await updateDoc(doc(db, "users", currentUser.uid), profile);
+    setUser((current) => {
+      if (!current) return current;
+      const updatedUser = {
+        ...current,
+        ...profile,
+        name: `${profile.firstName} ${profile.lastName}`.trim(),
+      };
       try {
         localStorage.setItem(userCacheKey(current.id), JSON.stringify(updatedUser));
       } catch (error) {
@@ -1361,6 +1493,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     logout,
     completeOnboarding,
     saveStudentProfile,
+    saveProfileDetails,
     courses,
     loadingCourses,
     sessions,
