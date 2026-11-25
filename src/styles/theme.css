@@ -196,3 +196,8 @@
 .border-zinc-700 {
   border-color: var(--border) !important;
 }
+
+.toaster [data-sonner-toast] [data-description] {
+  color: var(--popover-foreground) !important;
+  opacity: 1 !important;
+}

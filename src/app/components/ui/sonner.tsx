@@ -3,7 +3,8 @@ import { Toaster as Sonner, ToasterProps } from "sonner";
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
+      richColors
       position="top-center"
       className="toaster group"
       style={
