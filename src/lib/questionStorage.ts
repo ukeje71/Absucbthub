@@ -12,6 +12,126 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 
+const OFFLINE_DB_NAME = "arcada-offline";
+const OFFLINE_DB_VERSION = 1;
+const OFFLINE_QUESTIONS_STORE = "questions";
+
+function openOfflineDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("Offline storage is not available in this browser"));
+  }
+
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(OFFLINE_QUESTIONS_STORE)) {
+        database.createObjectStore(OFFLINE_QUESTIONS_STORE);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error || new Error("Could not open offline storage"));
+  });
+}
+
+async function readOfflineQuestionRecord(
+  courseId: string,
+): Promise<StoredQuestion[] | undefined> {
+  const database = await openOfflineDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(
+      OFFLINE_QUESTIONS_STORE,
+      "readonly",
+    );
+    const request = transaction
+      .objectStore(OFFLINE_QUESTIONS_STORE)
+      .get(courseId);
+    request.onsuccess = () =>
+      resolve(request.result as StoredQuestion[] | undefined);
+    request.onerror = () =>
+      reject(request.error || new Error("Could not read offline questions"));
+    transaction.oncomplete = () => database.close();
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not read offline questions"));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Offline question read was aborted"));
+    };
+  });
+}
+
+export async function getOfflineQuestionsForCourse(
+  courseId: string,
+): Promise<StoredQuestion[]> {
+  return (await readOfflineQuestionRecord(courseId)) || [];
+}
+
+export async function saveOfflineQuestionsForCourse(
+  courseId: string,
+  questions: StoredQuestion[],
+): Promise<void> {
+  if (!questions.length) {
+    throw new Error("No questions were found to save for this course");
+  }
+
+  const database = await openOfflineDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(
+      OFFLINE_QUESTIONS_STORE,
+      "readwrite",
+    );
+    transaction.objectStore(OFFLINE_QUESTIONS_STORE).put(questions, courseId);
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not save offline questions"));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Offline question save was aborted"));
+    };
+  });
+
+  const savedQuestions = await getOfflineQuestionsForCourse(courseId);
+  if (
+    savedQuestions.length !== questions.length ||
+    savedQuestions.some((question) => question.courseId !== courseId)
+  ) {
+    throw new Error("Saved questions could not be verified in offline storage");
+  }
+}
+
+export async function removeOfflineQuestionsForCourse(
+  courseId: string,
+): Promise<void> {
+  const database = await openOfflineDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(
+      OFFLINE_QUESTIONS_STORE,
+      "readwrite",
+    );
+    transaction.objectStore(OFFLINE_QUESTIONS_STORE).delete(courseId);
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not remove offline questions"));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Offline question removal was aborted"));
+    };
+  });
+}
+
 // ====================== INTERFACES ======================
 export interface StoredQuestion {
   id: string;
@@ -167,21 +287,45 @@ export async function updateQuestionInFirestore(
 export async function fetchAvailableCourseSessionYearsFromFirestore(
   courseId: string,
 ): Promise<{ year: string; questionCount: number }[]> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return getOfflineSessionYears(courseId);
+  }
+
   const q = query(
     collection(db, "questions"),
     where("courseId", "==", courseId),
   );
 
-  const querySnapshot = await getDocs(q);
+  try {
+    const querySnapshot = await getDocs(q);
+    const yearCounts = new Map<string, number>();
+
+    querySnapshot.docs.forEach((document) => {
+      const data = document.data();
+      const year = String(data.year || "");
+      if (!year) return;
+      yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
+    });
+
+    return Array.from(yearCounts.entries())
+      .map(([year, questionCount]) => ({ year, questionCount }))
+      .sort((a, b) => Number(b.year) - Number(a.year));
+  } catch (error) {
+    const offlineYears = await getOfflineSessionYears(courseId);
+    if (offlineYears.length) return offlineYears;
+    throw error;
+  }
+}
+
+async function getOfflineSessionYears(
+  courseId: string,
+): Promise<{ year: string; questionCount: number }[]> {
+  const questions = await getOfflineQuestionsForCourse(courseId);
   const yearCounts = new Map<string, number>();
-
-  querySnapshot.docs.forEach((doc) => {
-    const data = doc.data();
-    const year = String(data.year || "");
-    if (!year) return;
-    yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
+  questions.forEach((question) => {
+    const year = String(question.year || "");
+    if (year) yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
   });
-
   return Array.from(yearCounts.entries())
     .map(([year, questionCount]) => ({ year, questionCount }))
     .sort((a, b) => Number(b.year) - Number(a.year));

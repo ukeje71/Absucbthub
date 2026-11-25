@@ -42,6 +42,9 @@ import {
   StoredFaculty,
   StoredDepartment,
   StoredAcademicYear,
+  getOfflineQuestionsForCourse,
+  saveOfflineQuestionsForCourse,
+  removeOfflineQuestionsForCourse,
 } from "../../lib/questionStorage";
 
 // ====================== INTERFACES ======================
@@ -173,7 +176,7 @@ interface AppContextType {
   ) => void;
   toggleBookmark: (questionId: string) => void;
   toggleDownload: (courseId: string) => Promise<void>;
-  getOfflineQuestions: (courseId: string) => StoredQuestion[];
+  getOfflineQuestions: (courseId: string) => Promise<StoredQuestion[]>;
 
   uploadedMaterials: UploadedMaterial[];
   uploadMaterial: (courseId: string, year: string, file: File) => Promise<void>;
@@ -258,6 +261,38 @@ export const useApp = () => {
 
 const normalizeUserRole = (value: unknown): User["role"] =>
   value === "admin" ? "admin" : "student";
+
+const userCacheKey = (uid: string) => `absu_user_${uid}`;
+
+function makeUserFromFirebaseUser(firebaseUser: FirebaseUser): User {
+  const fallback: User = {
+    id: firebaseUser.uid,
+    name:
+      firebaseUser.displayName ||
+      firebaseUser.email?.split("@")[0] ||
+      "Student",
+    email: firebaseUser.email || "",
+    department: "",
+    level: "",
+    role: "student",
+  };
+  try {
+    const cachedUser = localStorage.getItem(userCacheKey(firebaseUser.uid));
+    if (!cachedUser) return fallback;
+    const parsed = JSON.parse(cachedUser) as Partial<User>;
+    if (parsed.id !== firebaseUser.uid) return fallback;
+    return {
+      ...fallback,
+      ...parsed,
+      id: firebaseUser.uid,
+      email: firebaseUser.email || parsed.email || "",
+      role: normalizeUserRole(parsed.role),
+    };
+  } catch (error) {
+    console.error("Could not read the cached user profile:", error);
+    return fallback;
+  }
+}
 
 // Mock Courses
 const MOCK_COURSES: Course[] = [
@@ -373,8 +408,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     if (storedSessions) setSessions(JSON.parse(storedSessions));
     if (storedProgress) setProgress(JSON.parse(storedProgress));
     if (storedSaved) setSavedQuestions(JSON.parse(storedSaved));
-    if (storedDownloaded) setDownloadedCourses(JSON.parse(storedDownloaded));
     if (storedMaterials) setUploadedMaterials(JSON.parse(storedMaterials));
+
+    if (storedDownloaded) {
+      const savedCourseIds = JSON.parse(storedDownloaded) as string[];
+      void (async () => {
+        const verifiedCourseIds: string[] = [];
+        for (const courseId of savedCourseIds) {
+          let questions = await getOfflineQuestionsForCourse(courseId);
+          if (!questions.length) {
+            const legacyQuestions = localStorage.getItem(
+              `absu_offline_questions_${courseId}`,
+            );
+            if (legacyQuestions) {
+              const parsedQuestions = JSON.parse(
+                legacyQuestions,
+              ) as StoredQuestion[];
+              await saveOfflineQuestionsForCourse(courseId, parsedQuestions);
+              questions = await getOfflineQuestionsForCourse(courseId);
+              localStorage.removeItem(`absu_offline_questions_${courseId}`);
+            }
+          }
+          if (
+            questions.length > 0 &&
+            questions.every((question) => question.courseId === courseId)
+          ) {
+            verifiedCourseIds.push(courseId);
+          }
+        }
+        setDownloadedCourses(verifiedCourseIds);
+        localStorage.setItem(
+          "absu_downloaded",
+          JSON.stringify(verifiedCourseIds),
+        );
+      })().catch((error) =>
+        showError(error, "Verify offline course downloads", "QUESTIONS_LOAD_FAILED"),
+      );
+    }
   }, []);
 
   // Firebase Auth Listener
@@ -383,80 +453,88 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     let activeUserId: string | null = null;
     const unsubscribe = onAuthStateChanged(
       auth,
-      async (firebaseUser: FirebaseUser | null) => {
+      (firebaseUser: FirebaseUser | null) => {
         unsubscribeProfile();
         unsubscribeProfile = () => {};
         if (firebaseUser) {
           activeUserId = firebaseUser.uid;
-          setLoading(true);
+          const cachedUser = makeUserFromFirebaseUser(firebaseUser);
+          setUser(cachedUser);
+          setLoading(false);
           try {
+            localStorage.setItem(
+              userCacheKey(firebaseUser.uid),
+              JSON.stringify(cachedUser),
+            );
+          } catch (error) {
+            showError(error, "Cache user profile", "DB_SAVE_FAILED");
+          }
+
+          if (navigator.onLine === false) return;
+
+          void (async () => {
             const [roleSnapshot, profileSnapshot] = await Promise.all([
               get(ref(realtimeDb, `users/${firebaseUser.uid}/role`)).catch(
                 () => null,
               ),
               getDoc(doc(db, "users", firebaseUser.uid)).catch(() => null),
             ]);
+            if (activeUserId !== firebaseUser.uid) return;
+
             const realtimeRole = roleSnapshot?.val();
             const profile = profileSnapshot?.exists()
               ? profileSnapshot.data()
               : {};
-            const resolvedRole = normalizeUserRole(
-              realtimeRole ?? profile.role,
-            );
+            const nextUser: User = {
+              ...cachedUser,
+              name:
+                profile.name ||
+                firebaseUser.displayName ||
+                firebaseUser.email?.split("@")[0] ||
+                "User",
+              department: profile.department || cachedUser.department,
+              level: profile.level || cachedUser.level,
+              phone: profile.phone || cachedUser.phone,
+              role: normalizeUserRole(realtimeRole ?? profile.role ?? cachedUser.role),
+            };
+            setUser(nextUser);
+            try {
+              localStorage.setItem(
+                userCacheKey(firebaseUser.uid),
+                JSON.stringify(nextUser),
+              );
+            } catch (error) {
+              showError(error, "Cache user profile", "DB_SAVE_FAILED");
+            }
 
             unsubscribeProfile = onSnapshot(
               doc(db, "users", firebaseUser.uid),
               (userDoc) => {
                 if (activeUserId !== firebaseUser.uid) return;
-                const profile = userDoc.exists() ? userDoc.data() : {};
-                const nextRole = normalizeUserRole(
-                  realtimeRole ?? profile.role,
-                );
-                setUser({
-                  id: firebaseUser.uid,
-                  name:
-                    profile.name ||
-                    firebaseUser.displayName ||
-                    firebaseUser.email?.split("@")[0] ||
-                    "User",
-                  email: firebaseUser.email || "",
-                  department: profile.department || "",
-                  level: profile.level || "",
-                  phone: profile.phone || "",
-                  role: nextRole,
-                });
-                setLoading(false);
+                const profileData = userDoc.exists() ? userDoc.data() : {};
+                const updatedUser: User = {
+                  ...nextUser,
+                  name: profileData.name || nextUser.name,
+                  department: profileData.department || nextUser.department,
+                  level: profileData.level || nextUser.level,
+                  phone: profileData.phone || nextUser.phone,
+                };
+                setUser(updatedUser);
+                try {
+                  localStorage.setItem(
+                    userCacheKey(firebaseUser.uid),
+                    JSON.stringify(updatedUser),
+                  );
+                } catch (error) {
+                  showError(error, "Cache user profile", "DB_SAVE_FAILED");
+                }
               },
-              (error) => {
-                showError(error, "Load user profile", "DB_PERMISSION_DENIED");
-                if (activeUserId !== firebaseUser.uid) return;
-                setUser({
-                  id: firebaseUser.uid,
-                  name: firebaseUser.displayName || "User",
-                  email: firebaseUser.email || "",
-                  department: "",
-                  level: "",
-                  phone: "",
-                  role: resolvedRole,
-                });
-                setLoading(false);
-              },
+              (error) =>
+                showError(error, "Load user profile", "DB_PERMISSION_DENIED"),
             );
-          } catch (err) {
-            showError(err, "Load user profile", "DB_PERMISSION_DENIED");
-            if (activeUserId === firebaseUser.uid) {
-              setUser({
-                id: firebaseUser.uid,
-                name: firebaseUser.displayName || "User",
-                email: firebaseUser.email || "",
-                department: "",
-                level: "",
-                phone: "",
-                role: "student",
-              });
-              setLoading(false);
-            }
-          }
+          })().catch((error) =>
+            showError(error, "Load user profile", "DB_PERMISSION_DENIED"),
+          );
         } else {
           activeUserId = null;
           setUser(null);
@@ -473,29 +551,68 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
   useEffect(() => {
     if (!user?.id) return;
-    return onValue(ref(realtimeDb, `users/${user.id}/role`), (snapshot) => {
-      setUser((current) => {
-        if (!current) return current;
-        return {
-          ...current,
-          role: snapshot.exists()
-            ? normalizeUserRole(snapshot.val())
-            : current.role,
-        };
-      });
-    });
+    let unsubscribeRole: (() => void) | undefined;
+    const subscribeToRole = () => {
+      if (navigator.onLine === false || unsubscribeRole) return;
+      unsubscribeRole = onValue(
+        ref(realtimeDb, `users/${user.id}/role`),
+        (snapshot) => {
+          setUser((current) => {
+            if (!current) return current;
+            return {
+              ...current,
+              role: snapshot.exists()
+                ? normalizeUserRole(snapshot.val())
+                : current.role,
+            };
+          });
+        },
+        (error) => showError(error, "Load user role", "DB_PERMISSION_DENIED"),
+      );
+    };
+    subscribeToRole();
+    window.addEventListener("online", subscribeToRole);
+    return () => {
+      window.removeEventListener("online", subscribeToRole);
+      unsubscribeRole?.();
+    };
   }, [user?.id]);
 
-  // Load courses from Firestore
+  // Load catalogs from the last successful online refresh when offline.
   useEffect(() => {
+    const cachedCourses = localStorage.getItem("absu_catalog_courses");
+    const cachedFaculties = localStorage.getItem("absu_catalog_faculties");
+    const cachedDepartments = localStorage.getItem("absu_catalog_departments");
+    const cachedAcademicYears = localStorage.getItem(
+      "absu_catalog_academic_years",
+    );
+    if (cachedCourses) setCourses(JSON.parse(cachedCourses));
+    if (cachedFaculties) setFaculties(JSON.parse(cachedFaculties));
+    if (cachedDepartments) setDepartments(JSON.parse(cachedDepartments));
+    if (cachedAcademicYears) setAcademicYears(JSON.parse(cachedAcademicYears));
+
+    if (navigator.onLine === false) {
+      if (!cachedCourses) setCourses([]);
+      setLoadingCourses(false);
+      setLoadingAdminEntities(false);
+      return;
+    }
+
     const loadCourses = async () => {
       try {
         const fetchedCourses = await fetchCoursesFromFirestore();
-        setCourses(fetchedCourses.map((c) => ({ ...c, years: [] })));
+        const nextCourses = fetchedCourses.map((course) => ({
+          ...course,
+          years: [],
+        }));
+        setCourses(nextCourses);
+        localStorage.setItem(
+          "absu_catalog_courses",
+          JSON.stringify(nextCourses),
+        );
       } catch (error) {
         showError(error, "Load courses", "CATALOG_LOAD_FAILED");
-        // Fallback to mock courses if Firestore fails
-        setCourses(MOCK_COURSES);
+        if (!cachedCourses) setCourses(MOCK_COURSES);
       } finally {
         setLoadingCourses(false);
       }
@@ -503,8 +620,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     loadCourses();
   }, []);
 
-  // Load admin entities from Firestore
+  // Load admin entities from Firestore  fix: enable offline student exam flow
   useEffect(() => {
+    if (navigator.onLine === false) {
+      setLoadingAdminEntities(false);
+      return;
+    }
+
     const loadAdminEntities = async () => {
       try {
         const [fetchedFaculties, fetchedDepartments, fetchedAcademicYears] =
@@ -517,6 +639,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         setFaculties(fetchedFaculties);
         setDepartments(fetchedDepartments);
         setAcademicYears(fetchedAcademicYears);
+        localStorage.setItem(
+          "absu_catalog_faculties",
+          JSON.stringify(fetchedFaculties),
+        );
+        localStorage.setItem(
+          "absu_catalog_departments",
+          JSON.stringify(fetchedDepartments),
+        );
+        localStorage.setItem(
+          "absu_catalog_academic_years",
+          JSON.stringify(fetchedAcademicYears),
+        );
       } catch (error) {
         showError(error, "Load faculty and department catalog", "CATALOG_LOAD_FAILED");
       } finally {
@@ -629,6 +763,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     );
     setSessions(updatedSessions);
     localStorage.setItem("absu_sessions", JSON.stringify(updatedSessions));
+    const finishedSession = updatedSessions.find((item) => item.id === sessionId);
+    if (finishedSession?.endTime) {
+      const pendingAttempts = JSON.parse(
+        localStorage.getItem("absu_pending_attempts") || "[]",
+      ) as { id: string; endTime: number; score: number }[];
+      const withoutCurrentAttempt = pendingAttempts.filter(
+        (attempt) => attempt.id !== sessionId,
+      );
+      localStorage.setItem(
+        "absu_pending_attempts",
+        JSON.stringify([
+          ...withoutCurrentAttempt,
+          {
+            id: sessionId,
+            endTime: finishedSession.endTime,
+            score,
+          },
+        ]),
+      );
+    }
 
     // Update progress
     const courseProgress = progress[session.courseId] || {
@@ -663,39 +817,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
   const toggleDownload = async (courseId: string) => {
     const isDownloaded = downloadedCourses.includes(courseId);
-    const updated = isDownloaded
-      ? downloadedCourses.filter((id) => id !== courseId)
-      : [...downloadedCourses, courseId];
-    setDownloadedCourses(updated);
-    localStorage.setItem("absu_downloaded", JSON.stringify(updated));
 
     if (isDownloaded) {
-      // Removing from offline storage
+      await removeOfflineQuestionsForCourse(courseId);
       localStorage.removeItem(`absu_offline_questions_${courseId}`);
+      const updated = downloadedCourses.filter((id) => id !== courseId);
+      setDownloadedCourses(updated);
+      localStorage.setItem("absu_downloaded", JSON.stringify(updated));
       return;
     }
 
-    // Downloading: pull every year's questions for this course and cache them
-    try {
-      const questions = await fetchQuestionsForCourseFromFirestore(courseId);
-      localStorage.setItem(
-        `absu_offline_questions_${courseId}`,
-        JSON.stringify(questions),
-      );
-    } catch (error) {
-      // Roll back the "downloaded" flag since the cache actually failed
-      setDownloadedCourses((prev) => prev.filter((id) => id !== courseId));
-      localStorage.setItem(
-        "absu_downloaded",
-        JSON.stringify(downloadedCourses.filter((id) => id !== courseId)),
-      );
-      throw error;
+    if (navigator.onLine === false) {
+      throw new Error("Connect to the internet to download this course");
     }
+
+    const questions = await fetchQuestionsForCourseFromFirestore(courseId);
+    await saveOfflineQuestionsForCourse(courseId, questions);
+    const verifiedQuestions = await getOfflineQuestionsForCourse(courseId);
+    if (
+      verifiedQuestions.length !== questions.length ||
+      verifiedQuestions.some((question) => question.courseId !== courseId)
+    ) {
+      throw new Error("Course questions could not be verified for offline use");
+    }
+
+    const savedCourseIds = JSON.parse(
+      localStorage.getItem("absu_downloaded") || "[]",
+    ) as string[];
+    const updated = savedCourseIds.includes(courseId)
+      ? savedCourseIds
+      : [...savedCourseIds, courseId];
+    localStorage.setItem("absu_downloaded", JSON.stringify(updated));
+    setDownloadedCourses(updated);
   };
 
-  const getOfflineQuestions = (courseId: string): StoredQuestion[] => {
-    const raw = localStorage.getItem(`absu_offline_questions_${courseId}`);
-    return raw ? JSON.parse(raw) : [];
+  const getOfflineQuestions = async (
+    courseId: string,
+  ): Promise<StoredQuestion[]> => {
+    return getOfflineQuestionsForCourse(courseId);
   };
 
   const saveQuestionSet = async (
@@ -753,7 +912,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const fetchQuestionsForCourse = async (courseId: string, year?: string) => {
-    return await fetchQuestionsForCourseFromFirestore(courseId, year);
+    const offlineQuestions = async () =>
+      (await getOfflineQuestionsForCourse(courseId)).filter(
+        (question) => !year || String(question.year) === year,
+      );
+    if (navigator.onLine === false) return offlineQuestions();
+
+    try {
+      return await fetchQuestionsForCourseFromFirestore(courseId, year);
+    } catch (error) {
+      const cachedQuestions = await offlineQuestions();
+      if (cachedQuestions.length) return cachedQuestions;
+      throw error;
+    }
   };
 
   const fetchAllQuestions = async () => {
@@ -954,7 +1125,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  // Sync the signed-in user's finished attempts and rank all published users.
+  // Keep attempts in local storage until their leaderboard update is accepted.
   useEffect(() => {
     if (!user?.id) {
       setLeaderboard([]);
@@ -962,26 +1133,53 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
 
     const boardRef = ref(realtimeDb, "leaderboard");
-    const userAttempts = Object.fromEntries(
-      sessions
-        .filter((session) => session.endTime && session.score !== undefined)
-        .map((session) => [
-          session.id,
-          { endTime: session.endTime, score: session.score },
-        ]),
-    );
-    void update(ref(realtimeDb, `leaderboard/${user.id}`), {
-      userName: user.name,
-      department: user.department,
-      level: user.level,
-      attempts: userAttempts,
-    }).catch((error) =>
-      showError(error, "Sync leaderboard scores", "DB_SAVE_FAILED"),
-    );
+    let unsubscribeBoard: (() => void) | undefined;
+    let isSyncing = false;
 
-    return onValue(
-      boardRef,
-      (snapshot) => {
+    const syncPendingAttempts = async () => {
+      if (navigator.onLine === false || isSyncing) return;
+      const pendingAttempts = JSON.parse(
+        localStorage.getItem("absu_pending_attempts") || "[]",
+      ) as { id: string; endTime: number; score: number }[];
+      if (!pendingAttempts.length) return;
+
+      isSyncing = true;
+      try {
+        const updates: Record<string, unknown> = {
+          userName: user.name,
+          department: user.department,
+          level: user.level,
+        };
+        pendingAttempts.forEach((attempt) => {
+          updates[`attempts/${attempt.id}`] = {
+            endTime: attempt.endTime,
+            score: attempt.score,
+          };
+        });
+        await update(ref(realtimeDb, `leaderboard/${user.id}`), updates);
+
+        const syncedIds = new Set(pendingAttempts.map((attempt) => attempt.id));
+        const remainingAttempts = (
+          JSON.parse(
+            localStorage.getItem("absu_pending_attempts") || "[]",
+          ) as { id: string; endTime: number; score: number }[]
+        ).filter((attempt) => !syncedIds.has(attempt.id));
+        localStorage.setItem(
+          "absu_pending_attempts",
+          JSON.stringify(remainingAttempts),
+        );
+      } catch (error) {
+        showError(error, "Sync offline attempts", "DB_SAVE_FAILED");
+      } finally {
+        isSyncing = false;
+      }
+    };
+
+    const subscribeToLeaderboard = () => {
+      if (navigator.onLine === false || unsubscribeBoard) return;
+      unsubscribeBoard = onValue(
+        boardRef,
+        (snapshot) => {
         const entries = Object.entries(snapshot.val() || {}).map(
           ([userId, profile]: [string, any]) => {
             const attempts = Object.entries(profile.attempts || {}).map(
@@ -1018,8 +1216,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             .map((entry, index) => ({ ...entry, rank: index + 1 })),
         );
       },
-      (error) => showError(error, "Load leaderboard", "QUESTIONS_LOAD_FAILED"),
-    );
+        (error) =>
+          showError(error, "Load leaderboard", "QUESTIONS_LOAD_FAILED"),
+      );
+    };
+    const handleOnline = () => {
+      subscribeToLeaderboard();
+      void syncPendingAttempts();
+    };
+
+    handleOnline();
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      unsubscribeBoard?.();
+    };
   }, [sessions, user]);
 
   const value: AppContextType = {

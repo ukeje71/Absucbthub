@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from "firebase/firestore";
 import { useApp } from "../context/AppContext";
-import { db } from "../../lib/firebase";
 import { StoredQuestion } from "../../lib/questionStorage";
 import {
   ArrowLeft,
@@ -48,8 +40,14 @@ const getTopic = (question: StoredQuestion) => {
 
 export function Result() {
   const { sessionId } = useParams<{ sessionId: string }>();
-  const { sessions, courses, isAuthenticated, user, createCBTSession } =
-    useApp();
+  const {
+    sessions,
+    courses,
+    isAuthenticated,
+    user,
+    createCBTSession,
+    fetchQuestionsForCourse,
+  } = useApp();
   const navigate = useNavigate();
 
   const session = sessions.find((s) => s.id === sessionId);
@@ -76,33 +74,25 @@ export function Result() {
     setLoadingQuestions(true);
     setQuestionsError(null);
 
-    const q = query(
-      collection(db, "questions"),
-      where("courseId", "==", session.courseId),
-      where("year", "==", session.year),
-      orderBy("questionNumber"),
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const questionList = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        })) as StoredQuestion[];
+    let active = true;
+    fetchQuestionsForCourse(session.courseId, session.year)
+      .then((questionList) => {
+        if (!active) return;
         setQuestions(questionList);
         setLoadingQuestions(false);
-      },
-      (error) => {
+      })
+      .catch((error) => {
+        if (!active) return;
         const alert = toAppAlert(error, "QUESTIONS_LOAD_FAILED");
         showError(error, "Load result questions", "QUESTIONS_LOAD_FAILED");
         setQuestionsError(alert.message);
         setLoadingQuestions(false);
-      },
-    );
+      });
 
-    return () => unsubscribe();
-  }, [course, session]);
+    return () => {
+      active = false;
+    };
+  }, [course?.id, session?.id]);
 
   const answers = session?.answers ?? {};
 

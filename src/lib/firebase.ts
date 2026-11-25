@@ -1,6 +1,8 @@
 import { initializeApp } from "firebase/app";
 import { 
-  getAuth, 
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -30,7 +32,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 // Auth
-export const auth = getAuth(app);
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 
 // Google Provider
 export const googleProvider = new GoogleAuthProvider();
