@@ -216,3 +216,17 @@ Admin authorization checks `users/{uid}/role` in Realtime Database first, then
 falls back to the `users/{uid}` Firestore document when the Realtime Database
 role is absent. Current AI features are only called from admin screens, so all
 AI routes require an admin account.
+
+## Admin faculty changes
+
+Student clients can set their faculty once. To correct a student's faculty,
+run the Firebase Admin SDK script from the repository root using the configured
+`FIREBASE_SERVICE_ACCOUNT_JSON`:
+
+```sh
+npm --prefix server run change:faculty -- --uid STUDENT_UID --faculty-id FACULTY_DOCUMENT_ID
+```
+
+You can use `--email STUDENT_EMAIL` instead of `--uid`. The faculty ID is the
+Firestore document ID in `faculties`. This script uses the privileged service
+account, so run it only as a trusted administrator.

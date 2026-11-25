@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import React from "react";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Download, Check, AlertCircle } from "lucide-react";
 import { showAppSuccess, showError } from "../components/AppAlert";
@@ -12,18 +12,29 @@ export function DepartmentCourses() {
     departments,
     downloadedCourses,
     toggleDownload,
-    isAuthenticated,
+    loadingAdminEntities,
   } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const courseFilter =
     (location.state as { level?: string; semester?: string } | null) || {};
-
-  useEffect(() => {
-    if (!isAuthenticated) navigate("/login");
-  }, [isAuthenticated, navigate]);
+  type CourseDownloadStatus = "idle" | "downloading" | "error";
+  const [status, setStatus] = React.useState<
+    Record<string, CourseDownloadStatus>
+  >({});
 
   const department = departments.find((d) => d.id === departmentId);
+  if (loadingAdminEntities) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center text-sm text-zinc-500">
+        Loading departments...
+      </div>
+    );
+  }
+  if (!department || department.facultyId !== user?.faculty) {
+    return <Navigate to="/library" replace />;
+  }
+
   const departmentCourses = courses.filter(
     (c) =>
       (c.department === departmentId ||
@@ -31,13 +42,6 @@ export function DepartmentCourses() {
       (!courseFilter.level || c.level === courseFilter.level) &&
       (!courseFilter.semester || c.semester === courseFilter.semester),
   );
-
-  // Track per-course download status locally (idle | downloading | error)
-  type CourseDownloadStatus = "idle" | "downloading" | "error";
-
-  const [status, setStatus] = React.useState<
-    Record<string, CourseDownloadStatus>
-  >({});
 
   const handleDownloadClick = async (courseId: string) => {
     setStatus((s) => ({ ...s, [courseId]: "downloading" }));

@@ -40,7 +40,7 @@ export function MyProfileDetails() {
     },
     { label: "Email Address", value: user?.email || "Not specified" },
     { label: "Parent/Guardian Phone number", value: "Not specified" },
-    { label: "First Choice", value: "Not specified" },
+    { label: "Faculty", value: user?.faculty || "Not specified" },
     { label: "Second Choice", value: "Not specified" },
     {
       label: "User ID",

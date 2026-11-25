@@ -1,7 +1,5 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { doc, setDoc } from "firebase/firestore";
-import { auth, db } from "../../lib/firebase";
 import { GraduationCap } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Label } from "../components/ui/label";
@@ -12,58 +10,65 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { toast } from "sonner";
+import { useApp } from "../context/AppContext";
 import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
-
-const DEPARTMENTS = [
-  "Banking & Finance",
-  "Management",
-  "Marketing",
-  "Economics",
-  "Accounting",
-];
 
 const LEVELS = ["100", "200", "300", "400", "500"];
 
 export function CompleteProfile() {
+  const {
+    user,
+    faculties,
+    departments,
+    loadingAdminEntities,
+    saveStudentProfile,
+  } = useApp();
+  const [faculty, setFaculty] = useState(user?.faculty || "");
   const [department, setDepartment] = useState("");
   const [level, setLevel] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const departmentsInFaculty = departments.filter(
+    (item) => item.facultyId === faculty,
+  );
 
   const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    if (!department || !level) {
+    if (
+      !faculties.some((item) => item.id === faculty) ||
+      !departmentsInFaculty.some((item) => item.id === department) ||
+      !level
+    ) {
       showCatalogAlert("VALIDATION_REQUIRED");
-      setError("Select both your department and level.");
-      return;
-    }
-
-    const currentUser = auth.currentUser;
-    if (!currentUser) {
-      showCatalogAlert("AUTH_SESSION_EXPIRED");
-      navigate("/login");
+      setError("Select your faculty, department, and level to continue.");
       return;
     }
 
     setIsLoading(true);
     try {
-      await setDoc(doc(db, "users", currentUser.uid), { department, level }, { merge: true });
-      showAppSuccess("Profile completed", "Your department and level are saved. You can now choose courses.");
+      await saveStudentProfile({ faculty, department, level });
+      showAppSuccess(
+        "Profile completed",
+        "Your faculty, department, and level are saved. You can now choose courses.",
+      );
       navigate("/home");
     } catch (err: unknown) {
-      showError(err, "Complete profile", "DB_SAVE_FAILED", () => handleContinue({ preventDefault: () => {} } as React.FormEvent));
+      showError(err, "Complete profile", "DB_SAVE_FAILED", () =>
+        handleContinue({ preventDefault: () => {} } as React.FormEvent),
+      );
       setError("Your profile wasn't saved. Try again after checking your connection.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSkip = () => {
-    navigate("/home");
+  const handleFacultyChange = (nextFaculty: string) => {
+    if (user?.faculty) return;
+    setFaculty(nextFaculty);
+    setDepartment("");
   };
 
   return (
@@ -76,8 +81,8 @@ export function CompleteProfile() {
           <div>
             <h1 className="text-2xl font-bold text-[#1B4D5C]">Almost there!</h1>
             <p className="text-zinc-500 text-sm mt-2 leading-6">
-              Tell us your department and level so we can recommend the right
-              past questions for you.
+              Choose your faculty, department, and level so we can recommend
+              the right past questions for you.
             </p>
           </div>
         </div>
@@ -91,29 +96,77 @@ export function CompleteProfile() {
         <form onSubmit={handleContinue} className="space-y-5">
           <div className="space-y-2">
             <Label className="text-[#1B4D5C] font-semibold text-sm">
-              Department
+              Faculty*
             </Label>
-            <Select value={department} onValueChange={setDepartment}>
+            <Select
+              value={faculty}
+              onValueChange={handleFacultyChange}
+              disabled={loadingAdminEntities || Boolean(user?.faculty)}
+            >
               <SelectTrigger className="h-14 bg-[#F5F6F7] border-[#E5E7EB] text-[#1B4D5C] rounded-sm">
-                <SelectValue placeholder="Select department" />
+                <SelectValue
+                  placeholder={
+                    loadingAdminEntities ? "Loading faculties..." : "Select faculty"
+                  }
+                />
               </SelectTrigger>
               <SelectContent className="bg-white border-[#E5E7EB]">
-                {DEPARTMENTS.map((dept) => (
+                {faculties.map((item) => (
                   <SelectItem
-                    key={dept}
-                    value={dept}
+                    key={item.id}
+                    value={item.id}
                     className="text-[#1B4D5C] focus:bg-[#E9F9F1] h-10"
                   >
-                    {dept}
+                    {item.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            <p className="text-zinc-500 text-sm">
+              You can't change your faculty later.
+            </p>
           </div>
 
           <div className="space-y-2">
             <Label className="text-[#1B4D5C] font-semibold text-sm">
-              Level
+              Department*
+            </Label>
+            <Select
+              value={department}
+              onValueChange={setDepartment}
+              disabled={
+                loadingAdminEntities ||
+                !faculty ||
+                departmentsInFaculty.length === 0
+              }
+            >
+              <SelectTrigger className="h-14 bg-[#F5F6F7] border-[#E5E7EB] text-[#1B4D5C] rounded-sm">
+                <SelectValue placeholder="Select department" />
+              </SelectTrigger>
+              <SelectContent className="bg-white border-[#E5E7EB]">
+                {departmentsInFaculty.map((item) => (
+                  <SelectItem
+                    key={item.id}
+                    value={item.id}
+                    className="text-[#1B4D5C] focus:bg-[#E9F9F1] h-10"
+                  >
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!loadingAdminEntities &&
+              faculty &&
+              departmentsInFaculty.length === 0 && (
+                <p className="text-sm text-zinc-500">
+                  No departments are available for this faculty yet.
+                </p>
+              )}
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-[#1B4D5C] font-semibold text-sm">
+              Level*
             </Label>
             <Select value={level} onValueChange={setLevel}>
               <SelectTrigger className="h-14 bg-[#F5F6F7] border-[#E5E7EB] text-[#1B4D5C] rounded-sm">
@@ -135,19 +188,17 @@ export function CompleteProfile() {
 
           <Button
             type="submit"
-            disabled={isLoading}
+            disabled={
+              isLoading ||
+              loadingAdminEntities ||
+              !faculty ||
+              !department ||
+              !level
+            }
             className="w-full h-14 rounded-sm bg-[#3ecf62] hover:bg-[#33bb7d] text-white text-base font-semibold mt-4"
           >
             {isLoading ? "Saving..." : "CONTINUE"}
           </Button>
-
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="w-full text-center text-zinc-400 text-sm py-2"
-          >
-            Skip for now
-          </button>
         </form>
       </div>
     </div>

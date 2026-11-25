@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { signupWithEmail } from "../../lib/firebase";
+import { useApp } from "../context/AppContext";
 import { appConfig } from "../../config/appConfig";
 import { showAppSuccess, showError, showCatalogAlert } from "../components/AppAlert";
 
@@ -17,6 +17,7 @@ export function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const { signup } = useApp();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +43,7 @@ export function Signup() {
 
     try {
       const fullName = `${firstName.trim()} ${lastName.trim()}`;
-      await signupWithEmail(
+      await signup(
         fullName,
         email.trim(),
         password,

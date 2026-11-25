@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate } from "react-router";
 import { useApp } from "../context/AppContext";
 import { BottomNav } from "../components/BottomNav";
 import { Header } from "../components/Header";
-import { Search, Building2, ArrowLeft, FileText } from "lucide-react";
+import { Search, Building2, FileText } from "lucide-react";
 import { Input } from "../components/ui/input";
 
 export function Library() {
@@ -13,12 +13,10 @@ export function Library() {
     departments,
     courses,
     isAuthenticated,
-    loadingCourses,
     loadingAdminEntities,
   } = useApp();
 
   const navigate = useNavigate();
-  const { facultyId } = useParams<{ facultyId: string }>();
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -29,10 +27,10 @@ export function Library() {
     }
   }, [isAuthenticated, user, navigate]);
 
-  const faculty = faculties.find((f) => f.id === facultyId);
+  const faculty = faculties.find((f) => f.id === user?.faculty);
 
   const departmentsInFaculty = departments.filter(
-    (dept) => dept.facultyId === facultyId,
+    (dept) => dept.facultyId === user?.faculty,
   );
 
   const filteredDepartments = departmentsInFaculty.filter((dept) =>
@@ -48,7 +46,7 @@ export function Library() {
   const showUserDept =
     userDept && !searchQuery && departmentsInFaculty.some((d) => d.id === userDept.id);
 
-  const loading = loadingCourses || loadingAdminEntities;
+  const loading = loadingAdminEntities;
 
   return (
     <div className="min-h-screen bg-white pb-24">
@@ -56,15 +54,8 @@ export function Library() {
 
       <div className="max-w-screen-sm mx-auto">
         <div className="px-5 pt-2 pb-4">
-          <button
-            onClick={() => navigate("/library")}
-            className="flex items-center gap-1 text-[#3ecf62] text-sm font-semibold mb-3"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            All Exams
-          </button>
           <h1 className="text-2xl font-bold text-[#1B4D5C] mb-1">
-            {faculty?.name || "Departments"}
+            {faculty?.name || "Your Faculty"}
           </h1>
           <p className="text-zinc-400 text-sm mb-4">
             Select a department to see its courses
@@ -91,7 +82,7 @@ export function Library() {
                 name={userDept!.name}
                 courseCount={courseCountByDept[userDept!.id] || 0}
                 onClick={() =>
-                  navigate(`/library/faculty/${facultyId}/${userDept!.id}`)
+                  navigate(`/library/${userDept!.id}`)
                 }
                 highlighted
               />
@@ -117,9 +108,7 @@ export function Library() {
                   key={dept.id}
                   name={dept.name}
                   courseCount={courseCountByDept[dept.id] || 0}
-                  onClick={() =>
-                    navigate(`/library/faculty/${facultyId}/${dept.id}`)
-                  }
+                  onClick={() => navigate(`/library/${dept.id}`)}
                 />
               ))}
             </div>
@@ -131,9 +120,15 @@ export function Library() {
                 <Building2 className="w-10 h-10 text-zinc-300" />
               </div>
               <h3 className="text-lg font-bold text-[#1B4D5C] mb-2">
-                No departments found
+                {departmentsInFaculty.length === 0
+                  ? "No departments yet"
+                  : "No departments found"}
               </h3>
-              <p className="text-zinc-400 text-sm">Try a different search term</p>
+              <p className="text-zinc-400 text-sm">
+                {departmentsInFaculty.length === 0
+                  ? "There are no departments available for your faculty yet."
+                  : "Try a different search term"}
+              </p>
             </div>
           )}
         </div>

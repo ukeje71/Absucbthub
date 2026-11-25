@@ -28,6 +28,14 @@ service cloud.firestore {
       ]);
     }
 
+    function facultyMayBeSetByStudent() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['faculty'])
+        || ((resource.data.get('faculty', null) == null
+            || resource.data.get('faculty', '') == '')
+          && request.resource.data.get('faculty', '') is string
+          && request.resource.data.get('faculty', '').size() > 0);
+    }
+
     // Catalogue data: readable by anyone so the signup screen can load
     // faculties and departments before login. Only admins can change it.
     match /faculties/{id} {
@@ -68,7 +76,8 @@ service cloud.firestore {
       allow update: if !protectedAccessFieldsChanged()
         && (isAdmin()
           || (request.auth.uid == uid
-              && request.resource.data.get('role', '') == resource.data.get('role', '')));
+              && request.resource.data.get('role', '') == resource.data.get('role', '')
+              && facultyMayBeSetByStudent()));
       allow delete: if isAdmin();
     }
 

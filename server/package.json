@@ -7,7 +7,8 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "migrate:trials": "node scripts/migrate-trials.js",
-    "grant:access": "node scripts/grant-access.js"
+    "grant:access": "node scripts/grant-access.js",
+    "change:faculty": "node scripts/change-faculty.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

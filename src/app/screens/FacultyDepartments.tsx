@@ -7,6 +7,7 @@ import { ArrowLeft, FileText, Building2 } from "lucide-react";
 export function FacultyDepartments() {
   const { facultyId } = useParams<{ facultyId: string }>();
   const {
+    user,
     faculties,
     departments,
     courses,
@@ -17,11 +18,14 @@ export function FacultyDepartments() {
 
   useEffect(() => {
     if (!isAuthenticated) navigate("/login");
-  }, [isAuthenticated, navigate]);
+    else if (facultyId !== user?.faculty) {
+      navigate("/library", { replace: true });
+    }
+  }, [facultyId, isAuthenticated, navigate, user?.faculty]);
 
-  const faculty = faculties.find((f) => f.id === facultyId);
+  const faculty = faculties.find((f) => f.id === user?.faculty);
   const departmentsInFaculty = departments.filter(
-    (d) => d.facultyId === facultyId,
+    (d) => d.facultyId === user?.faculty,
   );
 
   const courseCountByDept = courses.reduce<Record<string, number>>((acc, c) => {

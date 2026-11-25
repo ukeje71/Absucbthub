@@ -3,6 +3,7 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useRef,
   ReactNode,
 } from "react";
 import {
@@ -12,7 +13,7 @@ import {
   onAuthStateChanged,
   User as FirebaseUser,
 } from "firebase/auth";
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
@@ -53,6 +54,7 @@ export interface User {
   name: string;
   email: string;
   department: string;
+  faculty?: string;
   level: string;
   phone?: string;
   role: "student" | "admin";
@@ -155,10 +157,16 @@ interface AppContextType {
     department: string,
     level: string,
     role?: "student" | "admin",
+    phone?: string,
   ) => Promise<void>;
   logout: () => Promise<void>;
 
   completeOnboarding: () => void;
+  saveStudentProfile: (profile: {
+    faculty: string;
+    department: string;
+    level: string;
+  }) => Promise<void>;
 
   courses: Course[];
   loadingCourses: boolean;
@@ -375,7 +383,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
+  const pendingSignupProfile = useRef(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
+    () => sessionStorage.getItem("absu_onboarding") === "true",
+  );
 
   const [sessions, setSessions] = useState<CBTSession[]>([]);
   const [progress, setProgress] = useState<Record<string, StudyProgress>>({});
@@ -395,16 +406,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [loadingAdminEntities, setLoadingAdminEntities] = useState(true);
 
-  // Load data from localStorage
+  // Load locally persisted study data.
   useEffect(() => {
-    const storedOnboarding = localStorage.getItem("absu_onboarding");
     const storedSessions = localStorage.getItem("absu_sessions");
     const storedProgress = localStorage.getItem("absu_progress");
     const storedSaved = localStorage.getItem("absu_saved");
     const storedDownloaded = localStorage.getItem("absu_downloaded");
     const storedMaterials = localStorage.getItem("absu_materials");
 
-    if (storedOnboarding) setHasSeenOnboarding(JSON.parse(storedOnboarding));
     if (storedSessions) setSessions(JSON.parse(storedSessions));
     if (storedProgress) setProgress(JSON.parse(storedProgress));
     if (storedSaved) setSavedQuestions(JSON.parse(storedSaved));
@@ -457,10 +466,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         unsubscribeProfile();
         unsubscribeProfile = () => {};
         if (firebaseUser) {
+          setLoading(true);
           activeUserId = firebaseUser.uid;
           const cachedUser = makeUserFromFirebaseUser(firebaseUser);
           setUser(cachedUser);
-          setLoading(false);
           try {
             localStorage.setItem(
               userCacheKey(firebaseUser.uid),
@@ -470,7 +479,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             showError(error, "Cache user profile", "DB_SAVE_FAILED");
           }
 
-          if (navigator.onLine === false) return;
+          if (navigator.onLine === false) {
+            setLoading(false);
+            return;
+          }
 
           void (async () => {
             const [roleSnapshot, profileSnapshot] = await Promise.all([
@@ -480,6 +492,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               getDoc(doc(db, "users", firebaseUser.uid)).catch(() => null),
             ]);
             if (activeUserId !== firebaseUser.uid) return;
+            if (!profileSnapshot?.exists() && pendingSignupProfile.current) {
+              unsubscribeProfile = onSnapshot(
+                doc(db, "users", firebaseUser.uid),
+                (userDoc) => {
+                  if (
+                    activeUserId !== firebaseUser.uid ||
+                    !userDoc.exists()
+                  ) {
+                    return;
+                  }
+                  const profileData = userDoc.data();
+                  const updatedUser: User = {
+                    ...cachedUser,
+                    name: profileData.name || cachedUser.name,
+                    department: profileData.department || cachedUser.department,
+                    faculty:
+                      typeof profileData.faculty === "string"
+                        ? profileData.faculty
+                        : undefined,
+                    level: profileData.level || cachedUser.level,
+                    phone: profileData.phone || cachedUser.phone,
+                    role: normalizeUserRole(profileData.role ?? cachedUser.role),
+                  };
+                  setUser(updatedUser);
+                  try {
+                    localStorage.setItem(
+                      userCacheKey(firebaseUser.uid),
+                      JSON.stringify(updatedUser),
+                    );
+                  } catch (error) {
+                    showError(error, "Cache user profile", "DB_SAVE_FAILED");
+                  }
+                  setLoading(false);
+                },
+                (error) => {
+                  showError(error, "Load user profile", "DB_PERMISSION_DENIED");
+                  if (activeUserId === firebaseUser.uid) setLoading(false);
+                },
+              );
+              return;
+            }
 
             const realtimeRole = roleSnapshot?.val();
             const profile = profileSnapshot?.exists()
@@ -493,6 +546,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                 firebaseUser.email?.split("@")[0] ||
                 "User",
               department: profile.department || cachedUser.department,
+              faculty: profileSnapshot?.exists()
+                ? typeof profile.faculty === "string"
+                  ? profile.faculty
+                  : undefined
+                : cachedUser.faculty,
               level: profile.level || cachedUser.level,
               phone: profile.phone || cachedUser.phone,
               role: normalizeUserRole(realtimeRole ?? profile.role ?? cachedUser.role),
@@ -516,6 +574,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
                   ...nextUser,
                   name: profileData.name || nextUser.name,
                   department: profileData.department || nextUser.department,
+                  faculty:
+                    typeof profileData.faculty === "string"
+                      ? profileData.faculty
+                      : undefined,
                   level: profileData.level || nextUser.level,
                   phone: profileData.phone || nextUser.phone,
                 };
@@ -532,9 +594,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
               (error) =>
                 showError(error, "Load user profile", "DB_PERMISSION_DENIED"),
             );
-          })().catch((error) =>
-            showError(error, "Load user profile", "DB_PERMISSION_DENIED"),
-          );
+            setLoading(false);
+          })().catch((error) => {
+            showError(error, "Load user profile", "DB_PERMISSION_DENIED");
+            if (activeUserId === firebaseUser.uid) setLoading(false);
+          });
         } else {
           activeUserId = null;
           setUser(null);
@@ -675,26 +739,57 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     department: string,
     level: string,
     role: "student" | "admin" = "student",
+    phone = "",
   ) => {
-    const userCredential = await createUserWithEmailAndPassword(
-      auth,
-      email,
-      password,
-    );
-    const firebaseUser = userCredential.user;
-    const profile = {
-      name,
-      email,
-      department,
-      level,
-      role,
-      createdAt: Date.now(),
-    };
+    pendingSignupProfile.current = true;
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password,
+      );
+      const firebaseUser = userCredential.user;
+      const profile = {
+        uid: firebaseUser.uid,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        department,
+        level,
+        phone: phone.trim(),
+        role,
+        createdAt: Date.now(),
+      };
 
-    await Promise.all([
-      setDoc(doc(db, "users", firebaseUser.uid), profile),
-      update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role }),
-    ]);
+      await Promise.all([
+        setDoc(doc(db, "users", firebaseUser.uid), profile),
+        update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role }),
+      ]);
+      const newUser: User = {
+        id: firebaseUser.uid,
+        name: profile.name,
+        email: profile.email,
+        department,
+        level,
+        phone: profile.phone,
+        role,
+      };
+      setUser(newUser);
+      try {
+        localStorage.setItem(
+          userCacheKey(firebaseUser.uid),
+          JSON.stringify(newUser),
+        );
+      } catch (error) {
+        showError(error, "Cache user profile", "DB_SAVE_FAILED");
+      }
+    } catch (error) {
+      pendingSignupProfile.current = false;
+      setLoading(false);
+      throw error;
+    } finally {
+      pendingSignupProfile.current = false;
+      setLoading(false);
+    }
   };
 
   const login = async (email: string, password: string) => {
@@ -703,12 +798,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 
   const logout = async () => {
     setUser(null);
+    setHasSeenOnboarding(false);
+    sessionStorage.removeItem("absu_onboarding");
     await signOut(auth);
   };
 
   const completeOnboarding = () => {
     setHasSeenOnboarding(true);
-    localStorage.setItem("absu_onboarding", JSON.stringify(true));
+    sessionStorage.setItem("absu_onboarding", "true");
+  };
+
+  const saveStudentProfile = async (profile: {
+    faculty: string;
+    department: string;
+    level: string;
+  }) => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error("You must be signed in to save your profile.");
+
+    await updateDoc(doc(db, "users", currentUser.uid), profile);
+    setUser((current) => {
+      if (!current) return current;
+      const updatedUser = { ...current, ...profile };
+      try {
+        localStorage.setItem(userCacheKey(current.id), JSON.stringify(updatedUser));
+      } catch (error) {
+        showError(error, "Cache user profile", "DB_SAVE_FAILED");
+      }
+      return updatedUser;
+    });
   };
 
   // ====================== CBT & OTHER FUNCTIONS ======================
@@ -1242,6 +1360,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     signup,
     logout,
     completeOnboarding,
+    saveStudentProfile,
     courses,
     loadingCourses,
     sessions,

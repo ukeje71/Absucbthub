@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import { Splash } from "./screens/Splash";
 import { Onboarding } from "./screens/Onboarding";
 import { Login } from "./screens/Login";
@@ -22,7 +22,6 @@ import { AdminAcademicYearsPage } from "./screens/AdminAcademicYearsPage";
 import { Leaderboard } from "./screens/Leaderboard";
 import { CompleteProfile } from "./screens/CompleteProfile";
 import { DepartmentCourses } from "./screens/DepartmentCourses";
-import { Faculties } from "./screens/Faculties";
 import { FacultyDepartments } from "./screens/FacultyDepartments";
 import { ExamConfig } from "./screens/ExamConfig";
 import { ExamInstructions } from "./screens/ExamInstructions";
@@ -34,142 +33,51 @@ import { About } from "./screens/About";
 import { AdminRequestsPage } from "./screens/AdminRequestsPage";
 import { History } from "./screens/History";
 import { Analysis } from "./screens/Analysis";
+import { AuthFlowGate } from "./components/AuthFlowGate";
 
 export const router = createBrowserRouter([
   {
     path: "/",
-    Component: Splash,
-  },
-  {
-    path: "/onboarding",
-    Component: Onboarding,
-  },
-  {
-    path: "/login",
-    Component: Login,
-  },
-  {
-    path: "/signup",
-    Component: Signup,
-  },
-  {
-    path: "/complete-profile",
-    Component: CompleteProfile,
-  },
-  {
-    path: "/forgot-password",
-    Component: ForgotPassword,
-  },
-  {
-    path: "/home",
-    Component: Home,
-  },
-  {
-    path: "/library",
-    Component: Faculties,
-  },
-  {
-    path: "/library/faculty/:facultyId",
-    Component: FacultyDepartments,
-  },
-  {
-    path: "/library/:departmentId",
-    Component: DepartmentCourses,
-  },
-  {
-    path: "/course/:courseId",
-    Component: CourseDetail,
-  },
-  {
-    path: "/course/:courseId/configure",
-    Component: ExamConfig,
-  },
-  {
-    path: "/course/:courseId/instructions",
-    Component: ExamInstructions,
-  },
-  {
-    path: "/cbt/:sessionId",
-    Component: CBTPractice,
-  },
-  {
-    path: "/result/:sessionId",
-    Component: Result,
-  },
-  {
-    path: "/saved",
-    Component: Saved,
-  },
-  {
-    path: "/profile",
-    Component: Profile,
-  },
-  {
-    path: "/profile/details",
-    Component: MyProfileDetails,
-  },
-  {
-    path: "/notifications",
-    Component: Notifications,
-  },
-  {
-    path: "/profile/change-password",
-    Component: ChangePassword,
-  },
-  {
-    path: "/activation",
-    Component: Activation,
-  },
-  {
-    path: "/about",
-    Component: About,
-  },
-  {
-    path: "/admin",
-    Component: AdminDashboard,
-  },
-  {
-    path: "/admin/upload-questions",
-    Component: AdminUploadQuestionsPage,
-  },
-  {
-    path: "/admin/faculties",
-    Component: AdminFacultiesPage,
-  },
-  {
-    path: "/admin/departments",
-    Component: AdminDepartmentsPage,
-  },
-  {
-    path: "/admin/courses",
-    Component: AdminCoursesPage,
-  },
-  {
-    path: "/admin/edit-questions",
-    Component: AdminEditQuestionsPage,
-  },
-  {
-    path: "/admin/academic-years",
-    Component: AdminAcademicYearsPage,
-  },
-  {
-    path: "/admin/requests",
-    Component: AdminRequestsPage,
-  },
-  {
-    path: "/leaderboard",
-    Component: Leaderboard,
-  },
-  {
-    path: "/history",
-    Component: History,
-  },
-  {
-    path: "/analysis",
-    Component: Analysis,
-  },
-  {
-    path: "/analysis/:sessionId",
-    Component: Analysis,
+    Component: AuthFlowGate,
+    children: [
+      { index: true, Component: Splash },
+      { path: "onboarding", Component: Onboarding },
+      { path: "login", Component: Login },
+      { path: "signup", Component: Signup },
+      { path: "complete-profile", Component: CompleteProfile },
+      {
+        path: "select-faculty",
+        element: <Navigate to="/complete-profile" replace />,
+      },
+      { path: "forgot-password", Component: ForgotPassword },
+      { path: "home", Component: Home },
+      { path: "library", Component: Library },
+      { path: "library/faculty/:facultyId", Component: FacultyDepartments },
+      { path: "library/:departmentId", Component: DepartmentCourses },
+      { path: "course/:courseId", Component: CourseDetail },
+      { path: "course/:courseId/configure", Component: ExamConfig },
+      { path: "course/:courseId/instructions", Component: ExamInstructions },
+      { path: "cbt/:sessionId", Component: CBTPractice },
+      { path: "result/:sessionId", Component: Result },
+      { path: "saved", Component: Saved },
+      { path: "profile", Component: Profile },
+      { path: "profile/details", Component: MyProfileDetails },
+      { path: "notifications", Component: Notifications },
+      { path: "profile/change-password", Component: ChangePassword },
+      { path: "activation", Component: Activation },
+      { path: "about", Component: About },
+      { path: "admin", Component: AdminDashboard },
+      { path: "admin/upload-questions", Component: AdminUploadQuestionsPage },
+      { path: "admin/faculties", Component: AdminFacultiesPage },
+      { path: "admin/departments", Component: AdminDepartmentsPage },
+      { path: "admin/courses", Component: AdminCoursesPage },
+      { path: "admin/edit-questions", Component: AdminEditQuestionsPage },
+      { path: "admin/academic-years", Component: AdminAcademicYearsPage },
+      { path: "admin/requests", Component: AdminRequestsPage },
+      { path: "leaderboard", Component: Leaderboard },
+      { path: "history", Component: History },
+      { path: "analysis", Component: Analysis },
+      { path: "analysis/:sessionId", Component: Analysis },
+    ],
   },
 ]);
