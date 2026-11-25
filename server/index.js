@@ -11,11 +11,14 @@ import { createCanvas } from '@napi-rs/canvas';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { v2 as cloudinary } from 'cloudinary';
 import sharp from 'sharp';
-import { initializeApp, cert } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getDatabase } from 'firebase-admin/database';
-import { getFirestore } from 'firebase-admin/firestore';
 import { rateLimit } from 'express-rate-limit';
+import { getFirebaseAdminServices } from './firebaseAdmin.js';
+import { makeAccessRouter } from './access.js';
+import {
+  makePaymentRouter,
+  makeWebhookHandler,
+  webhookLimiter,
+} from './payments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../.env'), override: true });
@@ -29,27 +32,8 @@ if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
   throw new Error('ALLOWED_ORIGINS must be configured in production.');
 }
 
-const firebaseServiceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-if (!firebaseServiceAccountJson) {
-  throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON must be configured.');
-}
-
-let firebaseServiceAccount;
-try {
-  firebaseServiceAccount = JSON.parse(firebaseServiceAccountJson);
-} catch {
-  throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON.');
-}
-
-const firebaseApp = initializeApp({
-  credential: cert(firebaseServiceAccount),
-  databaseURL:
-    process.env.VITE_FIREBASE_DATABASE_URL ||
-    `https://${firebaseServiceAccount.project_id}-default-rtdb.firebaseio.com`,
-});
-const firebaseAuth = getAuth(firebaseApp);
-const realtimeDb = getDatabase(firebaseApp);
-const firestore = getFirestore(firebaseApp);
+const { auth: firebaseAuth, database: realtimeDb, firestore } =
+  getFirebaseAdminServices();
 
 const app = express();
 app.set('trust proxy', 1);
@@ -1702,6 +1686,13 @@ const AI_ROUTE_PATHS = new Set([
   '/api/ai/status',
 ]);
 
+app.post(
+  '/api/payments/webhook',
+  express.raw({ type: '*/*', limit: '1mb' }),
+  webhookLimiter,
+  makeWebhookHandler({ firestore }),
+);
+
 app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : true }));
 
 const ipRateLimiter = rateLimit({
@@ -1719,6 +1710,15 @@ const ipRateLimiter = rateLimit({
 
 app.use(ipRateLimiter);
 app.use(express.json({ limit: '10mb' }));
+
+app.use(
+  '/api/access',
+  makeAccessRouter({ firestore, authenticateFirebaseToken }),
+);
+app.use(
+  '/api/payments',
+  makePaymentRouter({ firestore, authenticateFirebaseToken }),
+);
 
 const aiRateLimiter = rateLimit({
   windowMs: 60_000,
