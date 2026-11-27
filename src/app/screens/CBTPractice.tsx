@@ -1,7 +1,7 @@
 import React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
-import { useNavigate, useParams } from "react-router";
+import { useBlocker, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { StoredQuestion } from "../../lib/questionStorage";
 import {
@@ -22,20 +22,12 @@ import { Card } from "../components/ui/card";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "../components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "../components/ui/alert-dialog";
 import { showError } from "../components/AppAlert";
 
 export function CBTPractice() {
@@ -52,6 +44,16 @@ export function CBTPractice() {
   const navigate = useNavigate();
 
   const session = sessions.find((s) => s.id === sessionId);
+  const isSubmittingRef = useRef(false);
+  const answerLockRef = useRef(false);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      Boolean(
+        session &&
+          !isSubmittingRef.current &&
+          currentLocation.pathname !== nextLocation.pathname,
+      ),
+  );
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<
@@ -62,7 +64,8 @@ export function CBTPractice() {
   const [showQuestionGrid, setShowQuestionGrid] = useState(false);
   const [questions, setQuestions] = useState<StoredQuestion[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
-  const [showSubmitDialog, setShowSubmitDialog] = useState(false);
+  const [showFinishDialog, setShowFinishDialog] = useState(false);
+  const [answerPending, setAnswerPending] = useState(false);
   const [revealedAnswers, setRevealedAnswers] = useState<number[]>([]);
 
   // Auth redirect
@@ -208,15 +211,36 @@ export function CBTPractice() {
   };
 
   const handleNext = () => {
-    if (currentQuestionIndex < questions.length - 1) {
+    if (!answerLockRef.current && currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
     }
   };
 
   const handlePrevious = () => {
-    if (currentQuestionIndex > 0) {
+    if (!answerLockRef.current && currentQuestionIndex > 0) {
       setCurrentQuestionIndex((prev) => prev - 1);
     }
+  };
+
+  const handleTheoryAnswer = (answer: number) => {
+    if (answerLockRef.current) return;
+
+    answerLockRef.current = true;
+    setAnswerPending(true);
+    setSelectedAnswers((previous) => ({
+      ...previous,
+      [currentQuestionIndex]: answer,
+    }));
+
+    window.setTimeout(() => {
+      if (currentQuestionIndex === questions.length - 1) {
+        setShowFinishDialog(true);
+      } else {
+        setCurrentQuestionIndex((previous) => previous + 1);
+      }
+      answerLockRef.current = false;
+      setAnswerPending(false);
+    }, 350);
   };
 
   const toggleBookmark = () => {
@@ -229,6 +253,7 @@ export function CBTPractice() {
 
   const handleSubmit = () => {
     if (!sessionId) return;
+    isSubmittingRef.current = true;
     const correctAnswers = questions.reduce(
       (total, question, index) => {
         const answer = selectedAnswers[index];
@@ -245,6 +270,23 @@ export function CBTPractice() {
     navigate(`/result/${sessionId}`, { replace: true });
   };
 
+  const handleConfirmLeave = () => {
+    if (sessionId) {
+      updateCBTSession(sessionId, {
+        currentQuestion: currentQuestionIndex,
+        answers: selectedAnswers,
+        bookmarked,
+      });
+    }
+    if (blocker.state === "blocked") blocker.proceed();
+  };
+
+  const handleConfirmationOpenChange = (open: boolean) => {
+    if (open) return;
+    setShowFinishDialog(false);
+    if (blocker.state === "blocked") blocker.reset();
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 flex flex-col">
       {/* Header - same as before */}
@@ -253,9 +295,11 @@ export function CBTPractice() {
           <div className="flex items-center justify-between mb-3">
             <button
               onClick={handleBackToDepartment}
+              aria-label="Exit exam"
               className="flex items-center gap-2 text-zinc-400 hover:text-white"
             >
               <ArrowLeft className="w-5 h-5" />
+              <span className="text-xs font-semibold tracking-wide">EXIT</span>
             </button>
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 bg-zinc-800 px-3 py-1.5 rounded-sm">
@@ -275,6 +319,7 @@ export function CBTPractice() {
                   <Button
                     size="sm"
                     variant="outline"
+                    disabled={answerPending}
                     className="bg-zinc-800 border-zinc-700 hover:bg-zinc-700"
                   >
                     <Grid3x3 className="w-4 h-4 text-white" />
@@ -296,9 +341,11 @@ export function CBTPractice() {
                         <button
                           key={index}
                           onClick={() => {
+                            if (answerLockRef.current) return;
                             setCurrentQuestionIndex(index);
                             setShowQuestionGrid(false);
                           }}
+                          disabled={answerPending}
                           className={`h-12 rounded-sm font-medium text-sm relative ${
                             isCurrent
                               ? "bg-primary text-white"
@@ -329,7 +376,10 @@ export function CBTPractice() {
 
       {/* Rest of your UI (Question Content + Bottom Controls) - unchanged */}
       <div className="flex-1 overflow-y-auto pb-24">
-        <div className="max-w-screen-sm mx-auto p-6">
+        <div
+          key={currentQuestionIndex}
+          className="max-w-screen-sm mx-auto p-6 cbt-question-transition"
+        >
           <div className="flex items-start justify-between mb-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-zinc-400">
@@ -449,10 +499,29 @@ export function CBTPractice() {
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <Button onClick={() => handleAnswerSelect(1)} aria-pressed={selectedAnswers[currentQuestionIndex] === 1}>
+                    <Button
+                      disabled={answerPending}
+                      onClick={() => handleTheoryAnswer(1)}
+                      aria-pressed={selectedAnswers[currentQuestionIndex] === 1}
+                      className={
+                        selectedAnswers[currentQuestionIndex] === 1
+                          ? "ring-2 ring-primary ring-offset-2"
+                          : ""
+                      }
+                    >
                       Got it
                     </Button>
-                    <Button variant="outline" onClick={() => handleAnswerSelect(0)} aria-pressed={selectedAnswers[currentQuestionIndex] === 0}>
+                    <Button
+                      variant="outline"
+                      disabled={answerPending}
+                      onClick={() => handleTheoryAnswer(0)}
+                      aria-pressed={selectedAnswers[currentQuestionIndex] === 0}
+                      className={
+                        selectedAnswers[currentQuestionIndex] === 0
+                          ? "border-primary bg-primary/10 text-primary"
+                          : ""
+                      }
+                    >
                       Missed it
                     </Button>
                   </div>
@@ -491,7 +560,7 @@ export function CBTPractice() {
           <div className="flex items-center gap-3">
             <Button
               onClick={handlePrevious}
-              disabled={currentQuestionIndex === 0}
+              disabled={currentQuestionIndex === 0 || answerPending}
               variant="outline"
               className="flex-1 border-zinc-700 hover:bg-zinc-800"
             >
@@ -499,42 +568,16 @@ export function CBTPractice() {
             </Button>
 
             {currentQuestionIndex === questions.length - 1 ? (
-              <AlertDialog
-                open={showSubmitDialog}
-                onOpenChange={setShowSubmitDialog}
+              <Button
+                onClick={() => setShowFinishDialog(true)}
+                className="flex-1 bg-primary hover:bg-primary text-white"
               >
-                <Button
-                  onClick={() => setShowSubmitDialog(true)}
-                  className="flex-1 bg-primary hover:bg-primary text-white"
-                >
-                  <Flag className="w-5 h-5 mr-2" /> Submit
-                </Button>
-                <AlertDialogContent className="bg-zinc-900 border-zinc-800">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="text-white">
-                      Submit Test?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription className="text-zinc-400">
-                      You have answered {answeredCount} out of{" "}
-                      {questions.length} questions. Are you sure?
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="bg-zinc-800 border-zinc-700 text-white hover:bg-zinc-700">
-                      Cancel
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={handleSubmit}
-                      className="bg-primary hover:bg-primary text-white"
-                    >
-                      Submit
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                <Flag className="w-5 h-5 mr-2" /> Submit
+              </Button>
             ) : (
               <Button
                 onClick={handleNext}
+                disabled={answerPending}
                 className="flex-1 bg-primary hover:bg-primary text-white"
               >
                 Next <ChevronRight className="w-5 h-5 ml-2" />
@@ -543,6 +586,55 @@ export function CBTPractice() {
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={blocker.state === "blocked" || showFinishDialog}
+        onOpenChange={handleConfirmationOpenChange}
+      >
+        <DialogContent
+          className="cbt-confirm-content"
+          overlayClassName="cbt-confirm-overlay"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              {showFinishDialog ? "Submit exam?" : "Leave this exam?"}
+            </DialogTitle>
+            <DialogDescription>
+              {showFinishDialog ? (
+                <>
+                  {answeredCount} answered, {questions.length - answeredCount}{" "}
+                  unanswered.
+                </>
+              ) : (
+                <>
+                  {answeredCount} of {questions.length} answered.{" "}
+                  {formatTime(timeRemaining)} remaining.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            {showFinishDialog ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowFinishDialog(false)}
+                >
+                  Review
+                </Button>
+                <Button onClick={handleSubmit}>Submit</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={handleConfirmLeave}>
+                  Leave
+                </Button>
+                <Button onClick={() => blocker.reset()}>Stay</Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
