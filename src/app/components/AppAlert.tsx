@@ -1,24 +1,49 @@
 import { toast } from "sonner";
 import type { AppAlertEntry, ErrorCode } from "../../lib/errors/errorCatalog";
+import { AppToast, type ToastVariant } from "./ui/AppToast";
 import {
   getCatalogEntry,
   logTechnicalError,
   toAppAlert,
 } from "../../lib/errors/errorHandler";
 
+type ToastAction = {
+  label: string;
+  onClick: () => void;
+};
+
+export function showAppToast(
+  variant: ToastVariant,
+  title: string,
+  description: string,
+  action?: ToastAction,
+) {
+  toast.custom(
+    (id) => (
+      <AppToast
+        variant={variant}
+        title={title}
+        description={description}
+        action={action}
+        onDismiss={() => toast.dismiss(id)}
+      />
+    ),
+    { duration: 6000 },
+  );
+}
+
 export function showAppAlert(entry: AppAlertEntry, retry?: () => void) {
-  toast.error(entry.title, {
-    description: entry.message,
-    action:
-      entry.action?.retry && retry
-        ? { label: entry.action.label, onClick: retry }
-        : entry.action?.href
-          ? {
-              label: entry.action.label,
-              onClick: () => window.location.assign(entry.action!.href!),
-            }
-          : undefined,
-  });
+  const action =
+    entry.action?.retry && retry
+      ? { label: entry.action.label, onClick: retry }
+      : entry.action?.href
+        ? {
+            label: entry.action.label,
+            onClick: () => window.location.assign(entry.action!.href!),
+          }
+        : undefined;
+
+  showAppToast("error", entry.title, entry.message, action);
 }
 
 export function showAppSuccess(
@@ -27,13 +52,12 @@ export function showAppSuccess(
   actionLabel?: string,
   action?: () => void,
 ) {
-  toast.success(title, {
-    description: message,
-    action:
-      actionLabel && action
-        ? { label: actionLabel, onClick: action }
-        : undefined,
-  });
+  showAppToast(
+    "success",
+    title,
+    message,
+    actionLabel && action ? { label: actionLabel, onClick: action } : undefined,
+  );
 }
 
 export function showCatalogAlert(code: ErrorCode, retry?: () => void) {

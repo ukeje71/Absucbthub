@@ -9,8 +9,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       className="toaster group"
       style={
         {
-          "--normal-bg": "white",
-          "--normal-text": "black",
+          "--width": "min(420px, calc(100vw - 24px))",
+          "--normal-bg": "var(--card)",
+          "--normal-text": "var(--card-foreground)",
           "--normal-border": "var(--border)",
         } as React.CSSProperties
       }
