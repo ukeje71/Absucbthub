@@ -277,6 +277,8 @@ export interface StoredQuestion {
   createdBy?: string;
   updatedAt?: any;
   updatedBy?: string;
+  copyGroupId?: string;
+  sourceQuestionId?: string;
   createdAt: any;
 }
 
@@ -307,6 +309,7 @@ export interface StoredCourse {
   department: string;
   questionCount?: number;
   borrowedDepartments?: string[];
+  copiedFrom?: string;
   createdAt: any;
 }
 
@@ -546,6 +549,18 @@ export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]
   return querySnapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
+  })) as StoredQuestion[];
+}
+
+export async function fetchQuestionsInCopyGroup(
+  copyGroupId: string,
+): Promise<StoredQuestion[]> {
+  const snapshot = await getDocs(
+    query(collection(db, "questions"), where("copyGroupId", "==", copyGroupId)),
+  );
+  return snapshot.docs.map((document) => ({
+    id: document.id,
+    ...document.data(),
   })) as StoredQuestion[];
 }
 

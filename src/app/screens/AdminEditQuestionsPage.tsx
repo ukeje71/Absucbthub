@@ -27,8 +27,21 @@ import {
 import { AdminPageShell } from "../components/AdminPageShell";
 import { showAppSuccess, showError } from "../components/AppAlert";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "../components/ui/sheet";
+import {
+  syncQuestionChanges,
+  type QuestionSyncResult,
+} from "../../lib/adminContent";
+import {
   createQuestionInFirestore,
   deleteQuestionInFirestore,
+  fetchQuestionsInCopyGroup,
   fetchQuestionCountForCourse,
   fetchQuestionPageForCourse,
   updateQuestionInFirestore,
@@ -40,6 +53,13 @@ import type {
 } from "../../lib/questionStorage";
 
 const PAGE_SIZE = 20;
+const SYNCABLE_FIELDS = [
+  "question",
+  "options",
+  "correctAnswer",
+  "explanation",
+] as const;
+type SyncableField = (typeof SYNCABLE_FIELDS)[number];
 
 function answerLabel(correctAnswer: number): string {
   return String.fromCharCode(65 + correctAnswer);
@@ -62,6 +82,51 @@ function sortQuestions(questions: StoredQuestion[]): StoredQuestion[] {
 
 function figureSource(figure: StoredQuestionFigure): string {
   return figure.url || figure.secure_url || "";
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => sameValue(value, right[index]))
+    );
+  }
+  return left === right;
+}
+
+function getSyncChanges(
+  original: StoredQuestion,
+  updated: StoredQuestion,
+): {
+  changedFields: Record<string, string | number | string[]>;
+  previousValues: Record<string, string | number | string[] | null>;
+} {
+  const changedFields: Record<string, string | number | string[]> = {};
+  const previousValues: Record<string, string | number | string[] | null> = {};
+  SYNCABLE_FIELDS.forEach((field: SyncableField) => {
+    const visibleUpdatedValue =
+      field === "explanation" ? updated.explanation || "" : updated[field];
+    const visiblePreviousValue =
+      field === "explanation" ? original.explanation || "" : original[field];
+    if (!sameValue(visibleUpdatedValue, visiblePreviousValue)) {
+      const savedValue =
+        field === "options"
+          ? updated.options.map((option) => option.trim())
+          : field === "question"
+            ? updated.question.trim()
+            : field === "explanation"
+              ? (updated.explanation || "").trim()
+              : updated.correctAnswer;
+      changedFields[field] = savedValue;
+      previousValues[field] =
+        field === "explanation"
+          ? original.explanation ?? null
+          : (original[field] as string | number | string[] | null);
+    }
+  });
+  return { changedFields, previousValues };
 }
 
 export function AdminEditQuestionsPage() {
@@ -94,6 +159,25 @@ export function AdminEditQuestionsPage() {
   const [draft, setDraft] = useState<StoredQuestion | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [baselineQuestion, setBaselineQuestion] =
+    useState<StoredQuestion | null>(null);
+  const [syncCopies, setSyncCopies] = useState<StoredQuestion[]>([]);
+  const [syncEnabled, setSyncEnabled] = useState(false);
+  const [syncSelectedIds, setSyncSelectedIds] = useState<string[]>([]);
+  const [syncLoading, setSyncLoading] = useState(false);
+  const [syncSheetOpen, setSyncSheetOpen] = useState(false);
+  const [syncSheetMode, setSyncSheetMode] = useState<"select" | "results">(
+    "select",
+  );
+  const [syncResults, setSyncResults] = useState<QuestionSyncResult | null>(
+    null,
+  );
+  const [syncBusyTargetId, setSyncBusyTargetId] = useState<string | null>(null);
+  const [lastSyncChanges, setLastSyncChanges] = useState<{
+    questionId: string;
+    changedFields: Record<string, string | number | string[]>;
+    previousValues: Record<string, string | number | string[] | null>;
+  } | null>(null);
   const requestGeneration = useRef(0);
 
   const selectedFaculty = faculties.find(
@@ -125,6 +209,12 @@ export function AdminEditQuestionsPage() {
         String(question.questionNumber).includes(term),
     );
   }, [questions, search]);
+  const currentSyncChanges = useMemo(() => {
+    if (!draft || !baselineQuestion) {
+      return { changedFields: {}, previousValues: {} };
+    }
+    return getSyncChanges(baselineQuestion, draft);
+  }, [baselineQuestion, draft]);
 
   useEffect(() => {
     const requestId = ++requestGeneration.current;
@@ -216,11 +306,17 @@ export function AdminEditQuestionsPage() {
       figures: [],
       createdAt: null,
     });
+    setBaselineQuestion(null);
+    setSyncCopies([]);
+    setSyncEnabled(false);
+    setSyncSelectedIds([]);
+    setSyncResults(null);
+    setLastSyncChanges(null);
     setEditorOpen(true);
   };
 
   const openExistingQuestion = (question: StoredQuestion) => {
-    setDraft({
+    const openedQuestion = {
       ...question,
       options: [...(question.options || [])],
       figures: Array.isArray(question.figures)
@@ -229,8 +325,28 @@ export function AdminEditQuestionsPage() {
               Boolean(figure) && typeof figure === "object",
           )
         : [],
-    });
+    };
+    setDraft(openedQuestion);
+    setBaselineQuestion(openedQuestion);
+    setSyncCopies([]);
+    setSyncEnabled(false);
+    setSyncSelectedIds([]);
+    setSyncResults(null);
+    setLastSyncChanges(null);
+    setSyncSheetMode("select");
+    setSyncSheetOpen(false);
     setEditorOpen(true);
+    if (question.copyGroupId) {
+      setSyncLoading(true);
+      void fetchQuestionsInCopyGroup(question.copyGroupId)
+        .then((members) => {
+          setSyncCopies(members.filter((member) => member.id !== question.id));
+        })
+        .catch((error) =>
+          showError(error, "Load question copies", "QUESTIONS_LOAD_FAILED"),
+        )
+        .finally(() => setSyncLoading(false));
+    }
   };
 
   const handleLoadMore = async () => {
@@ -280,7 +396,7 @@ export function AdminEditQuestionsPage() {
     });
   };
 
-  const handleSave = async (addAnother = false) => {
+  const handleSave = async (addAnother = false, syncConfirmed = false) => {
     if (!draft || !selectedCourse || saving || deleting) return;
     if (!selectedFacultyId || !selectedDepartmentId) {
       showError(
@@ -330,6 +446,12 @@ export function AdminEditQuestionsPage() {
       return;
     }
 
+    if (draft.id && syncEnabled && !syncConfirmed) {
+      setSyncSheetMode("select");
+      setSyncSheetOpen(true);
+      return;
+    }
+
     setSaving(true);
     try {
       const normalizedQuestion = {
@@ -340,6 +462,9 @@ export function AdminEditQuestionsPage() {
         explanation: (draft.explanation || "").trim(),
       };
       if (draft.id) {
+        const syncChanges = baselineQuestion
+          ? getSyncChanges(baselineQuestion, draft)
+          : { changedFields: {}, previousValues: {} };
         await updateQuestionInFirestore(
           draft.id,
           {
@@ -372,8 +497,44 @@ export function AdminEditQuestionsPage() {
           );
         }
         setDraft(normalizedQuestion);
-        showAppSuccess("Question updated", "Your changes have been saved.");
-        setEditorOpen(false);
+        if (
+          syncConfirmed &&
+          syncSelectedIds.length > 0 &&
+          Object.keys(syncChanges.changedFields).length > 0
+        ) {
+          setLastSyncChanges({
+            questionId: draft.id,
+            ...syncChanges,
+          });
+          try {
+            const result = await syncQuestionChanges(draft.id, {
+              ...syncChanges,
+              targetQuestionIds: syncSelectedIds,
+            });
+            setSyncResults(result);
+            setSyncSheetMode("results");
+            setSyncSheetOpen(true);
+            setBaselineQuestion(normalizedQuestion);
+            setSyncEnabled(false);
+            showAppSuccess(
+              "Question updated",
+              "Your changes were saved and copy sync completed.",
+            );
+            setEditorOpen(false);
+          } catch (syncError) {
+            showAppSuccess(
+              "Question updated",
+              "Saved here. Copy sync did not finish; retry the save to resume.",
+            );
+            showError(syncError, "Sync question copies", "QUESTIONS_SAVE_FAILED");
+          }
+        } else {
+          showAppSuccess("Question updated", "Your changes have been saved.");
+          setBaselineQuestion(normalizedQuestion);
+          setSyncEnabled(false);
+          setSyncSheetOpen(false);
+          setEditorOpen(false);
+        }
       } else {
         const { id: _draftId, createdAt: _createdAt, ...questionData } =
           normalizedQuestion;
@@ -464,6 +625,83 @@ export function AdminEditQuestionsPage() {
     } finally {
       setDeleting(false);
     }
+  };
+
+  const handleSyncToggle = (enabled: boolean) => {
+    setSyncEnabled(enabled);
+    if (enabled) {
+      setSyncSelectedIds(syncCopies.map((question) => question.id));
+      setSyncSheetMode("select");
+      setSyncSheetOpen(true);
+    } else {
+      setSyncSheetOpen(false);
+      setSyncSelectedIds([]);
+    }
+  };
+
+  const handleOverwriteSkippedCopy = async (targetQuestionId: string) => {
+    const skipped = syncResults?.skipped.find(
+      (item) => item.targetQuestionId === targetQuestionId,
+    );
+    if (
+      !skipped ||
+      skipped.status !== "value_changed" ||
+      !lastSyncChanges ||
+      syncBusyTargetId
+    ) {
+      return;
+    }
+    const departmentName =
+      departments.find((item) => item.id === skipped.departmentId)?.name ||
+      "this department";
+    if (
+      !window.confirm(
+        `Overwrite the customised question in ${departmentName}? This replaces the changed fields in that copy.`,
+      )
+    ) {
+      return;
+    }
+
+    setSyncBusyTargetId(targetQuestionId);
+    try {
+      const result = await syncQuestionChanges(lastSyncChanges.questionId, {
+        changedFields: lastSyncChanges.changedFields,
+        previousValues: lastSyncChanges.previousValues,
+        targetQuestionIds: [targetQuestionId],
+        overwriteTargetQuestionIds: [targetQuestionId],
+      });
+      setSyncResults((current) =>
+        current
+          ? {
+              applied: [
+                ...current.applied,
+                ...result.applied.filter(
+                  (item) =>
+                    !current.applied.some(
+                      (existing) =>
+                        existing.targetQuestionId === item.targetQuestionId,
+                    ),
+                ),
+              ],
+              skipped: current.skipped.filter(
+                (item) => item.targetQuestionId !== targetQuestionId,
+              ),
+            }
+          : result,
+      );
+    } catch (error) {
+      showError(error, "Overwrite copied question", "QUESTIONS_SAVE_FAILED");
+    } finally {
+      setSyncBusyTargetId(null);
+    }
+  };
+
+  const toggleSyncTarget = (targetQuestionId: string) => {
+    setSyncSelectedIds((current) =>
+      current.includes(targetQuestionId)
+        ? current.filter((id) => id !== targetQuestionId)
+        : [...current, targetQuestionId],
+    );
   };
 
   const rootLoading = loadingCourses || loadingAdminEntities;
@@ -1011,6 +1249,39 @@ export function AdminEditQuestionsPage() {
                 />
               </div>
 
+              {draft.id && draft.copyGroupId && (
+                <section className="rounded-md border border-[#E7E9EC] bg-[#F8FBF9] p-3">
+                  {syncLoading ? (
+                    <p className="flex items-center gap-2 text-sm text-zinc-500">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Checking for other copies...
+                    </p>
+                  ) : (
+                    syncCopies.length > 0 && (
+                      <label className="flex min-h-11 cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={syncEnabled}
+                          onChange={(event) =>
+                            handleSyncToggle(event.target.checked)
+                          }
+                          disabled={saving || deleting}
+                          className="mt-1 h-5 w-5 shrink-0 accent-[#3ecf62]"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium text-[#1B4D5C]">
+                            Apply this change to the same question in other copies
+                          </span>
+                          <span className="mt-1 block text-xs text-zinc-500">
+                            Each department can be selected separately.
+                          </span>
+                        </span>
+                      </label>
+                    )
+                  )}
+                </section>
+              )}
+
               <section className="space-y-3" aria-labelledby="figures-heading">
                 <div>
                   <h3
@@ -1189,6 +1460,191 @@ export function AdminEditQuestionsPage() {
           </div>
         </div>
       )}
+
+      <Sheet
+        open={syncSheetOpen}
+        onOpenChange={(open) => {
+          setSyncSheetOpen(open);
+          if (!open && syncSheetMode === "select") {
+            setSyncEnabled(false);
+            setSyncSelectedIds([]);
+          }
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          className="z-[70] mx-auto max-h-[88dvh] w-full max-w-xl rounded-t-2xl p-0"
+        >
+          <SheetHeader className="border-b border-[#E7E9EC] pr-12">
+            <SheetTitle className="text-lg text-[#1B4D5C]">
+              {syncSheetMode === "select"
+                ? "Apply to other copies"
+                : "Copy sync results"}
+            </SheetTitle>
+            <SheetDescription>
+              {syncSheetMode === "select"
+                ? "Choose which department copies to update."
+                : "Only changed question fields were considered."}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="max-h-[58dvh] space-y-3 overflow-y-auto px-4 py-4">
+            {syncSheetMode === "select" ? (
+              <>
+                <p className="text-sm text-zinc-600">
+                  Changed fields:{" "}
+                  {Object.keys(currentSyncChanges.changedFields).length
+                    ? Object.keys(currentSyncChanges.changedFields).join(", ")
+                    : "none"}
+                </p>
+                {syncCopies.map((copy) => {
+                  const targetCourse = courses.find(
+                    (course) => course.id === copy.courseId,
+                  );
+                  const targetDepartment = departments.find(
+                    (item) =>
+                      item.id === (targetCourse?.department || copy.department),
+                  );
+                  return (
+                    <label
+                      key={copy.id}
+                      className="flex min-h-14 cursor-pointer items-center gap-3 rounded-md border border-[#E7E9EC] px-3 py-2"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={syncSelectedIds.includes(copy.id)}
+                        onChange={() => toggleSyncTarget(copy.id)}
+                        disabled={saving || deleting}
+                        className="h-5 w-5 shrink-0 accent-[#3ecf62]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-[#1B4D5C]">
+                          {targetDepartment?.name || "Department"}
+                        </span>
+                        <span className="block truncate text-xs text-zinc-500">
+                          {targetCourse
+                            ? `${targetCourse.code} — ${targetCourse.title}`
+                            : "Course copy"}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-[#1B4D5C]">
+                  Updated in {syncResults?.applied.length || 0}{" "}
+                  {(syncResults?.applied.length || 0) === 1 ? "copy" : "copies"}.
+                </p>
+                {!!syncResults?.skipped.length && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-amber-800">
+                      Skipped {syncResults.skipped.length} (already different):
+                    </p>
+                    {syncResults.skipped.map((item) => {
+                      const skippedQuestion = syncCopies.find(
+                        (copy) => copy.id === item.targetQuestionId,
+                      );
+                      const skippedCourse = courses.find(
+                        (course) => course.id === item.courseId,
+                      );
+                      const skippedDepartment = departments.find(
+                        (target) =>
+                          target.id ===
+                          (item.departmentId || skippedCourse?.department),
+                      );
+                      return (
+                        <Card
+                          key={item.targetQuestionId}
+                          className="space-y-2 border border-amber-200 p-3"
+                        >
+                          <div>
+                            <p className="text-sm font-medium text-[#1B4D5C]">
+                              {skippedDepartment?.name || "Department"}
+                            </p>
+                            <p className="text-xs text-zinc-500">
+                              {skippedCourse
+                                ? `${skippedCourse.code} — ${skippedCourse.title}`
+                                : skippedQuestion?.courseId || "Course copy"}
+                              {item.differingFields?.length
+                                ? ` · Different: ${item.differingFields.join(", ")}`
+                                : ""}
+                            </p>
+                          </div>
+                          {item.status === "value_changed" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() =>
+                                void handleOverwriteSkippedCopy(
+                                  item.targetQuestionId,
+                                )
+                              }
+                              disabled={syncBusyTargetId !== null}
+                              className="min-h-11 border-amber-300 text-amber-900"
+                            >
+                              {syncBusyTargetId === item.targetQuestionId && (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                              )}
+                              Overwrite this copy
+                            </Button>
+                          )}
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <SheetFooter className="border-t border-[#E7E9EC] bg-white">
+            {syncSheetMode === "select" ? (
+              <>
+                {syncSelectedIds.length > 0 &&
+                  Object.keys(currentSyncChanges.changedFields).length > 0 && (
+                    <Button
+                      type="button"
+                      onClick={() => void handleSave(false, true)}
+                      disabled={saving || deleting}
+                      className="min-h-12 bg-[#3ecf62] text-white hover:bg-[#2bbd52]"
+                    >
+                      {saving && (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      )}
+                      Save and apply to {syncSelectedIds.length}{" "}
+                      {syncSelectedIds.length === 1 ? "copy" : "copies"}
+                    </Button>
+                  )}
+                {(syncSelectedIds.length === 0 ||
+                  Object.keys(currentSyncChanges.changedFields).length === 0) && (
+                  <Button
+                    type="button"
+                    onClick={() => void handleSave(false, true)}
+                    disabled={saving || deleting}
+                    variant="outline"
+                    className="min-h-12 border-[#D7E4E8] text-[#1B4D5C]"
+                  >
+                    {saving && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    Save question only
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => setSyncSheetOpen(false)}
+                className="min-h-12 bg-[#3ecf62] text-white hover:bg-[#2bbd52]"
+              >
+                Done
+              </Button>
+            )}
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </AdminPageShell>
   );
 }

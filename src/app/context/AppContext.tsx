@@ -100,6 +100,8 @@ export interface Course {
   level: string;
   years: string[];
   borrowedDepartments?: string[];
+  questionCount?: number;
+  copiedFrom?: string;
 }
 
 export interface Faculty extends StoredFaculty {}
@@ -205,6 +207,7 @@ interface AppContextType {
 
   courses: Course[];
   loadingCourses: boolean;
+  refreshCourses: () => Promise<void>;
   sessions: CBTSession[];
   progress: Record<string, StudyProgress>;
   savedQuestions: string[];
@@ -1758,6 +1761,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
+  const refreshCourses = async () => {
+    const fetchedCourses = await fetchCoursesFromFirestore();
+    const nextCourses = fetchedCourses.map((course) => ({
+      ...course,
+      years: [],
+    }));
+    setCourses(nextCourses);
+    localStorage.setItem("absu_catalog_courses", JSON.stringify(nextCourses));
+  };
+
   const updateCourse = async (courseId: string, updates: Partial<Course>) => {
     try {
       await updateCourseInFirestore(courseId, updates);
@@ -1904,6 +1917,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     saveProfileDetails,
     courses,
     loadingCourses,
+    refreshCourses,
     sessions,
     progress,
     savedQuestions,

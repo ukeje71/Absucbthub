@@ -16,6 +16,7 @@ import { getFirebaseAdminServices } from './firebaseAdmin.js';
 import { makeAccessRouter } from './access.js';
 import { makeAccountRouter } from './account.js';
 import { makeSessionRouter } from './session.js';
+import { makeAdminContentRouter } from './adminContent.js';
 import {
   makePaymentRouter,
   makeWebhookHandler,
@@ -1764,6 +1765,16 @@ const adminRequestLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
 });
+
+app.use(
+  '/api/admin',
+  makeAdminContentRouter({
+    firestore,
+    authenticateFirebaseToken,
+    requireAdminRole,
+    adminRequestLimiter,
+  }),
+);
 
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
