@@ -13,7 +13,9 @@ import {
   ChevronRight,
   ChevronDown,
   Flag,
+  Check,
 } from "lucide-react";
+import { Calculator } from "../components/Calculator";
 import { Button } from "../components/ui/button";
 import { Progress } from "../components/ui/progress";
 import { Card } from "../components/ui/card";
@@ -315,6 +317,7 @@ export function CBTPractice() {
                   </div>
                 </DialogContent>
               </Dialog>
+              <Calculator />
             </div>
           </div>
           <Progress value={progressPercentage} className="h-1.5" />
@@ -404,33 +407,37 @@ export function CBTPractice() {
                 </Button>
               ) : (
                 <>
-                  <div className="max-w-full space-y-5 text-sm leading-7 text-zinc-200 [overflow-wrap:anywhere]">
-                    <div className="overflow-x-auto rounded-sm border border-primary/15 bg-black/10 p-4">
+                  <div className="max-w-full space-y-5 text-sm leading-7 text-muted-foreground [overflow-wrap:anywhere]">
+                    <div className="overflow-x-auto rounded-sm border border-primary/30 bg-primary/10 p-4 text-foreground">
+                      <p className="mb-3 flex items-center gap-2 font-semibold text-foreground">
+                        <Check className="h-4 w-4 text-primary" aria-hidden="true" />
+                        Model answer
+                      </p>
                       <ReactMarkdown
                         components={{
-                          h1: ({ children }) => <h1 className="mb-3 mt-5 text-xl font-bold text-white first:mt-0">{children}</h1>,
-                          h2: ({ children }) => <h2 className="mb-3 mt-5 text-lg font-bold text-white first:mt-0">{children}</h2>,
-                          h3: ({ children }) => <h3 className="mb-2 mt-4 font-bold text-white first:mt-0">{children}</h3>,
-                          p: ({ children }) => <p className="mb-3 leading-7">{children}</p>,
+                          h1: ({ children }) => <h1 className="mb-3 mt-5 text-xl font-semibold text-foreground first:mt-0">{children}</h1>,
+                          h2: ({ children }) => <h2 className="mb-3 mt-5 text-lg font-semibold text-foreground first:mt-0">{children}</h2>,
+                          h3: ({ children }) => <h3 className="mb-2 mt-4 font-semibold text-foreground first:mt-0">{children}</h3>,
+                          p: ({ children }) => <p className="mb-3 leading-7 font-medium text-foreground">{children}</p>,
                           ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
                           ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
-                          strong: ({ children }) => <strong className="font-bold text-white">{children}</strong>,
-                          pre: ({ children }) => <pre className="my-3 max-w-full overflow-x-auto rounded-sm bg-black/30 p-3">{children}</pre>,
-                          code: ({ children }) => <code className="break-words rounded bg-black/30 px-1 py-0.5">{children}</code>,
+                          strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+                          pre: ({ children }) => <pre className="my-3 max-w-full overflow-x-auto rounded-sm bg-muted p-3">{children}</pre>,
+                          code: ({ children }) => <code className="break-words rounded bg-muted px-1 py-0.5">{children}</code>,
                         }}
                       >
                         {currentQuestion.modelAnswer || "No model answer available."}
                       </ReactMarkdown>
                     </div>
                     {currentQuestion.markingPoints && (
-                      <div className="overflow-x-auto rounded-sm border border-primary/15 bg-primary/[0.04] p-4">
-                        <p className="mb-2 font-semibold text-white">Marking points</p>
+                      <div className="overflow-x-auto rounded-sm border border-border bg-card p-4">
+                        <p className="mb-2 font-semibold text-foreground">Marking points</p>
                         <ReactMarkdown
                           components={{
                             ul: ({ children }) => <ul className="ml-5 list-disc space-y-1">{children}</ul>,
                             ol: ({ children }) => <ol className="ml-5 list-decimal space-y-1">{children}</ol>,
-                            p: ({ children }) => <p className="mb-2 leading-7">{children}</p>,
-                            strong: ({ children }) => <strong className="font-bold text-white">{children}</strong>,
+                            p: ({ children }) => <p className="mb-2 leading-7 text-muted-foreground">{children}</p>,
+                            strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
                           }}
                         >
                           {currentQuestion.markingPoints}
@@ -438,7 +445,7 @@ export function CBTPractice() {
                       </div>
                     )}
                     {currentQuestion.explanation && (
-                      <p className="text-zinc-300">{currentQuestion.explanation}</p>
+                      <p className="text-muted-foreground">{currentQuestion.explanation}</p>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -458,11 +465,14 @@ export function CBTPractice() {
               <span>View AI analysis &amp; detailed answer</span>
               <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
             </summary>
-            <div className="space-y-3 border-t border-primary/15 px-4 py-4 text-sm leading-6 text-zinc-300">
-              <p className="font-medium text-white">
-                Correct answer: {" "}
-                {String.fromCharCode(65 + currentQuestion.correctAnswer)}. {" "}
-                {currentQuestion.options[currentQuestion.correctAnswer]}
+            <div className="space-y-3 border-t border-primary/30 px-4 py-4 text-sm leading-6 text-muted-foreground">
+              <p className="flex items-start gap-2 font-semibold text-foreground">
+                <Check className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <span>
+                  Correct answer: {" "}
+                  {String.fromCharCode(65 + currentQuestion.correctAnswer)}. {" "}
+                  {currentQuestion.options[currentQuestion.correctAnswer]}
+                </span>
               </p>
               {currentQuestion.explanation?.trim() ? (
                 <p>{currentQuestion.explanation}</p>
