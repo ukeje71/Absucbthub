@@ -35,6 +35,7 @@ import {
   answerQuestionsFromExtraction,
   extractQuestionsFromDocument,
   generateAnswerForQuestion,
+  type AiAnswerModelOption,
   type ExtractedQuestion,
   type QuestionOptionKey,
 } from "../../lib/ai";
@@ -92,6 +93,8 @@ export function AdminUploadQuestionsPage() {
   const [examFormat, setExamFormat] = useState<"objective" | "theory">(
     "objective",
   );
+  const [aiModelOption, setAiModelOption] =
+    useState<AiAnswerModelOption>("default");
   const [isGeneratingAnswers, setIsGeneratingAnswers] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessingDocument, setIsProcessingDocument] = useState(false);
@@ -254,7 +257,10 @@ export function AdminUploadQuestionsPage() {
         type: question.type as "objective" | "theory",
       }));
 
-      const response = await answerQuestionsFromExtraction(extractedPayload);
+      const response = await answerQuestionsFromExtraction(
+        extractedPayload,
+        aiModelOption,
+      );
       const aiAnswers = response.answers;
       setFailedQuestionNumbers(response.failures.map((failure) => failure.questionNumber));
 
@@ -312,7 +318,7 @@ export function AdminUploadQuestionsPage() {
         correctAnswer: undefined,
         explanation: "",
         regenerate: true,
-      }]);
+      }], aiModelOption);
       const match = response.answers[0];
       if (!match) throw new Error(response.failures[0]?.reason || "Question failed to regenerate");
       setAiReviewQuestions((previous) =>
@@ -578,7 +584,10 @@ export function AdminUploadQuestionsPage() {
           explanation: q.explanation,
         }));
         try {
-          const response = await answerQuestionsFromExtraction(payload);
+          const response = await answerQuestionsFromExtraction(
+            payload,
+            aiModelOption,
+          );
           setQuestions((previous) =>
             previous.map((q) => {
               const match = response.answers.find((answer) => answer.questionNumber === q.number);
@@ -612,7 +621,7 @@ export function AdminUploadQuestionsPage() {
               questionText: q.text,
               options: { A: null, B: null, C: null, D: null, E: null },
               type: "theory",
-            }]);
+            }], aiModelOption);
             const match = response.answers[0];
             if (match) {
               setQuestions((previous) =>
@@ -682,7 +691,7 @@ export function AdminUploadQuestionsPage() {
         correctAnswer: undefined,
         explanation: "",
         regenerate: true,
-      }]);
+      }], aiModelOption);
       const match = response.answers[0];
       if (!match) {
         const failure = response.failures[0];
@@ -944,6 +953,30 @@ export function AdminUploadQuestionsPage() {
                     <SelectItem value="objective">Objective</SelectItem>
                     <SelectItem value="theory">Theory</SelectItem>
                     <SelectItem value="later">Decide later</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="mt-3 max-w-sm space-y-2">
+                <Label htmlFor="ai-answer-model" className="text-[#1B4D5C]">
+                  AI model
+                </Label>
+                <Select
+                  value={aiModelOption}
+                  onValueChange={(value) =>
+                    setAiModelOption(value as AiAnswerModelOption)
+                  }
+                >
+                  <SelectTrigger
+                    id="ai-answer-model"
+                    className="h-11 border-[#D7E4E8] bg-white text-[#1B4D5C]"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">Default (current)</SelectItem>
+                    <SelectItem value="gemini-3-8-flash">
+                      Gemini 3.8 Flash (better for Igbo and other languages)
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>

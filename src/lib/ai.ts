@@ -36,6 +36,8 @@ export interface AnswerGenerationResponse {
   skipped: number[];
 }
 
+export type AiAnswerModelOption = "default" | "gemini-3-8-flash";
+
 function getAiApiBaseUrl(): string {
   const defaultBaseUrl = import.meta.env.DEV
     ? "http://localhost:5000"
@@ -237,9 +239,11 @@ export async function answerQuestionsFromExtraction(
     explanation?: string;
     regenerate?: boolean;
   }>,
+  modelOptionId: AiAnswerModelOption = "default",
 ): Promise<AnswerGenerationResponse> {
   const payload = {
     questions,
+    modelOptionId,
   };
 
   const data = await callAiProxy<unknown>("/questions/answer", {

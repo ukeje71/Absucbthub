@@ -387,6 +387,9 @@ const geminiPool = new KeyPool('GEMINI_API_KEY', geminiKeys);
 const openRouterPool = new KeyPool('OPENROUTER_API_KEY', openRouterKeys);
 const openRouterModel = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const openRouterVisionModel = process.env.OPENROUTER_VISION_MODEL || '';
+const answerModelOptions = new Map([
+  ['gemini-3-8-flash', { provider: 'gemini', model: 'gemini-3.8-flash' }],
+]);
 const geminiClientCache = new Map();
 const extractionJobLimit = Math.min(
   Math.max(geminiKeys.length, 1),
@@ -1197,6 +1200,53 @@ async function callOpenRouter(prompt, key, options = {}) {
   };
 }
 
+async function callGeminiAnswer(prompt, key, modelName, options = {}) {
+  const requestBody = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      thinkingConfig: { thinkingLevel: 'HIGH' },
+    },
+  };
+  if (options.system) {
+    requestBody.systemInstruction = {
+      parts: [{ text: options.system }],
+    };
+  }
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': key.value,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    },
+  );
+  if (!response.ok) throw await providerResponseError(response, 'Gemini');
+
+  let completion;
+  try {
+    completion = await response.json();
+  } catch (error) {
+    const wrapped = new Error(`Gemini returned invalid response JSON: ${error.message}`);
+    wrapped.statusCode = 502;
+    throw wrapped;
+  }
+  const candidate = completion.candidates?.[0];
+  const finishReason = candidate?.finishReason ?? null;
+  console.info(
+    `Gemini call: model=${modelName} finish_reason=${finishReason ?? 'unknown'}`,
+  );
+  return {
+    content: (candidate?.content?.parts || [])
+      .map((part) => part.text || '')
+      .join(''),
+    finishReason: finishReason === 'MAX_TOKENS' ? 'length' : finishReason,
+  };
+}
+
 async function extractWithOpenRouter(key, fileBuffer, mimeType, pageRangeText = '') {
   const dataUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
   const filePart = mimeType.includes('pdf')
@@ -1305,10 +1355,20 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
   throw new AllKeysExhausted();
 }
 
-async function answerWithOpenRouter(questions) {
+async function answerWithOpenRouter(questions, modelOptionId = 'default') {
   const answers = [];
   const failures = [];
   const skipped = [];
+  const selectedModel = answerModelOptions.get(modelOptionId) || {
+    provider: 'openrouter',
+    model: openRouterModel,
+  };
+  const answerPool =
+    selectedModel.provider === 'gemini' ? geminiPool : openRouterPool;
+  const callAnswerModel = (prompt, key, options) =>
+    selectedModel.provider === 'gemini'
+      ? callGeminiAnswer(prompt, key, selectedModel.model, options)
+      : callOpenRouter(prompt, key, options);
 
   const objectiveQuestions = questions.filter((question) => question.type === 'objective');
   const theoryQuestions = questions.filter((question) => question.type === 'theory');
@@ -1339,11 +1399,15 @@ Questions: ${JSON.stringify(batch)}`;
   for (let offset = 0; offset < pendingObjectives.length; offset += 10) {
     const batch = pendingObjectives.slice(offset, offset + 10);
     try {
-      const result = await openRouterPool.call(
-        (key) => callOpenRouter(objectivePrompt(batch), key, {
+      const batchLabel = `${batch[0].questionNumber}-${batch[batch.length - 1].questionNumber}`;
+      const result = await answerPool.call(
+        (key) => callAnswerModel(objectivePrompt(batch), key, {
           reasoning: { enabled: false },
         }),
-        `objective answer batch ${batch[0].questionNumber}-${batch[batch.length - 1].questionNumber}`,
+        `${selectedModel.model} objective answer batch ${batchLabel}`,
+      );
+      console.info(
+        `Answer model handled: model=${selectedModel.model} type=objective batch=${batchLabel}`,
       );
       const content = result.content;
       if (!String(content || '').trim()) throw new Error('Empty answer content');
@@ -1397,8 +1461,8 @@ Questions: ${JSON.stringify(batch)}`;
         let parseRetried = false;
         let usePlainTextInstruction = false;
         while (!succeeded) {
-          const result = await openRouterPool.call(
-            (key) => callOpenRouter(theoryPrompt(question), key, {
+          const result = await answerPool.call(
+            (key) => callAnswerModel(theoryPrompt(question), key, {
               system:
                 usePlainTextInstruction
                   ? `${theorySystemPrompt}\nWrite formulas in plain text, for example sin(theta) or x^2. Do not use LaTeX or backslashes.`
@@ -1406,7 +1470,10 @@ Questions: ${JSON.stringify(batch)}`;
               reasoning: { enabled: true },
               maxTokens: limit,
             }),
-            `theory answer for question ${question.questionNumber}`,
+            `${selectedModel.model} theory answer for question ${question.questionNumber}`,
+          );
+          console.info(
+            `Answer model handled: model=${selectedModel.model} type=theory question=${question.questionNumber}`,
           );
           usePlainTextInstruction = false;
 
@@ -1414,8 +1481,14 @@ Questions: ${JSON.stringify(batch)}`;
             lastReason = 'Response stopped at length';
             if (!lengthRetried) {
               lengthRetried = true;
-              limit *= 2;
-              console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
+              if (selectedModel.provider === 'openrouter') {
+                limit *= 2;
+                console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
+              } else {
+                console.warn(
+                  `Retrying theory question ${question.questionNumber} with ${selectedModel.model}: ${lastReason}`,
+                );
+              }
               continue;
             }
             throw new Error(lastReason);
@@ -1903,7 +1976,9 @@ async function handleAnswerRequest(req, res) {
       })
       .filter(Boolean);
 
-    return res.json(await answerWithOpenRouter(sanitized));
+    return res.json(
+      await answerWithOpenRouter(sanitized, req.body?.modelOptionId),
+    );
   } catch (error) {
     logServerError('Answer generation failed', error);
     return sendApiError(res, error);
