@@ -44,6 +44,13 @@ export function toAppAlert(error: unknown, fallback: ErrorCode = "UNKNOWN"): App
   const { code, message, name, status } = getErrorDetails(error);
   const diagnostic = `${code} ${message}`.toLowerCase();
 
+  if (name === "CATALOG_DUPLICATE") {
+    return { title: "Name already exists", message };
+  }
+  if (name === "CATALOG_NAME_REQUIRED") {
+    return { title: "Enter a name", message };
+  }
+
   const aiProxyTitles: Record<string, string> = {
     AI_BUSY: "AI is busy",
     AI_UNAVAILABLE: "AI service unavailable",

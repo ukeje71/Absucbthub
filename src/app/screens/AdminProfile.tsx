@@ -551,7 +551,17 @@ export function AdminProfile() {
                 return (
                   <button
                     key={tab.value}
-                    onClick={() => setActiveAdminTab(tab.value as any)}
+                    onClick={() => {
+                      if (tab.value === "faculties") {
+                        navigate("/admin/faculties");
+                      } else if (tab.value === "departments") {
+                        navigate("/admin/departments");
+                      } else if (tab.value === "years") {
+                        navigate("/admin/academic-years");
+                      } else {
+                        setActiveAdminTab("courses-questions");
+                      }
+                    }}
                     className={`group relative p-4 rounded-sm transition-all duration-200 text-left ${
                       isActive
                         ? "bg-primary/10 border border-primary/20 shadow-lg shadow-primary/10"

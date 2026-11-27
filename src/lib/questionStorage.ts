@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getCountFromServer,
   getDocs,
   addDoc,
@@ -19,6 +20,7 @@ import type {
   DocumentData,
   QueryConstraint,
   QueryDocumentSnapshot,
+  WriteBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
 
@@ -311,6 +313,7 @@ export interface StoredCourse {
 export interface StoredFaculty {
   id: string;
   name: string;
+  order?: number;
   createdAt: any;
 }
 
@@ -318,6 +321,7 @@ export interface StoredDepartment {
   id: string;
   name: string;
   facultyId: string;
+  order?: number;
   createdAt: any;
 }
 
@@ -325,7 +329,18 @@ export interface StoredAcademicYear {
   id: string;
   year: string;
   isActive: boolean;
+  order?: number;
   createdAt: any;
+}
+
+export interface CatalogDeleteImpact {
+  departments: number;
+  courses: number;
+  questions: number;
+}
+
+export interface DepartmentMoveImpact {
+  affectedStudents: number;
 }
 
 // ====================== QUESTION MANAGEMENT ======================
@@ -683,6 +698,198 @@ export async function deleteCourseFromFirestore(courseId: string): Promise<void>
 }
 
 // ====================== FACULTY MANAGEMENT ======================
+type CatalogCollection = "faculties" | "departments" | "academicYears";
+
+function normalizedCatalogName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function assertCatalogName(value: string): string {
+  const name = value.trim();
+  if (!name) {
+    const error = new Error("Names cannot be empty.");
+    error.name = "CATALOG_NAME_REQUIRED";
+    throw error;
+  }
+  return name;
+}
+
+async function assertUniqueCatalogName(
+  collectionName: CatalogCollection,
+  name: string,
+  options: {
+    parentField?: string;
+    parentId?: string;
+    excludeId?: string;
+  } = {},
+): Promise<void> {
+  const snapshot = await getDocs(collection(db, collectionName));
+  const duplicate = snapshot.docs.some((document) => {
+    if (document.id === options.excludeId) return false;
+    const data = document.data();
+    if (
+      options.parentField &&
+      data[options.parentField] !== options.parentId
+    ) {
+      return false;
+    }
+    return (
+      typeof data.name === "string" &&
+      normalizedCatalogName(data.name) === normalizedCatalogName(name)
+    );
+  });
+  if (duplicate) {
+    const error = new Error(
+      `"${name}" is already in use in this ${options.parentField ? "faculty" : "catalog"}.`,
+    );
+    error.name = "CATALOG_DUPLICATE";
+    throw error;
+  }
+}
+
+async function nextCatalogOrder(collectionName: CatalogCollection): Promise<number> {
+  const snapshot = await getDocs(collection(db, collectionName));
+  const highestOrder = snapshot.docs.reduce((highest, document) => {
+    const value = document.data().order;
+    return typeof value === "number" ? Math.max(highest, value) : highest;
+  }, snapshot.size - 1);
+  return highestOrder + 1;
+}
+
+async function getQuestionsForCourses(
+  courseIds: string[],
+): Promise<QueryDocumentSnapshot<DocumentData>[]> {
+  const documents: QueryDocumentSnapshot<DocumentData>[] = [];
+  for (let index = 0; index < courseIds.length; index += 30) {
+    const courseIdChunk = courseIds.slice(index, index + 30);
+    const snapshot = await getDocs(
+      query(
+        collection(db, "questions"),
+        where("courseId", "in", courseIdChunk),
+      ),
+    );
+    documents.push(...snapshot.docs);
+  }
+  return documents;
+}
+
+async function commitCatalogChunks<T>(
+  items: T[],
+  writeItem: (batch: WriteBatch, item: T, index: number) => void,
+): Promise<void> {
+  for (let index = 0; index < items.length; index += 400) {
+    const batch = writeBatch(db);
+    items
+      .slice(index, index + 400)
+      .forEach((item, offset) => writeItem(batch, item, index + offset));
+    await batch.commit();
+  }
+}
+
+function departmentIdsFromCourses(
+  courses: QueryDocumentSnapshot<DocumentData>[],
+  departmentIds: Set<string>,
+): QueryDocumentSnapshot<DocumentData>[] {
+  return courses.filter((course) =>
+    departmentIds.has(String(course.data().department || "")),
+  );
+}
+
+async function getDeleteImpactForDepartments(
+  departments: QueryDocumentSnapshot<DocumentData>[],
+): Promise<CatalogDeleteImpact> {
+  const departmentIds = new Set(departments.map((department) => department.id));
+  const allCourses = await getDocs(collection(db, "courses"));
+  const courses = departmentIdsFromCourses(allCourses.docs, departmentIds);
+  const questions = await getQuestionsForCourses(
+    courses.map((course) => course.id),
+  );
+  return {
+    departments: departments.length,
+    courses: courses.length,
+    questions: questions.length,
+  };
+}
+
+async function deleteCoursesAndQuestions(
+  courses: QueryDocumentSnapshot<DocumentData>[],
+  departmentIdsToRemove: Set<string>,
+): Promise<void> {
+  const questions = await getQuestionsForCourses(
+    courses.map((course) => course.id),
+  );
+  await commitCatalogChunks(questions, (batch, question) =>
+    batch.delete(question.ref),
+  );
+  await commitCatalogChunks(courses, (batch, course) =>
+    batch.delete(course.ref),
+  );
+
+  const allCourses = await getDocs(collection(db, "courses"));
+  const deletedCourseIds = new Set(courses.map((course) => course.id));
+  const borrowedCourses = allCourses.docs.filter((course) => {
+    if (deletedCourseIds.has(course.id)) return false;
+    const borrowedDepartments = course.data().borrowedDepartments;
+    return (
+      Array.isArray(borrowedDepartments) &&
+      borrowedDepartments.some((id) => departmentIdsToRemove.has(String(id)))
+    );
+  });
+  await commitCatalogChunks(borrowedCourses, (batch, course) => {
+    const borrowedDepartments = course.data().borrowedDepartments as unknown[];
+    batch.update(course.ref, {
+      borrowedDepartments: borrowedDepartments.filter(
+        (id) => !departmentIdsToRemove.has(String(id)),
+      ),
+    });
+  });
+}
+
+export async function getFacultyDeleteImpactFromFirestore(
+  facultyId: string,
+): Promise<CatalogDeleteImpact> {
+  const departments = await getDocs(
+    query(collection(db, "departments"), where("facultyId", "==", facultyId)),
+  );
+  return getDeleteImpactForDepartments(departments.docs);
+}
+
+export async function getDepartmentDeleteImpactFromFirestore(
+  departmentId: string,
+): Promise<CatalogDeleteImpact> {
+  const department = await getDoc(doc(db, "departments", departmentId));
+  const departments = department.exists() ? [department] : [];
+  const allCourses = await getDocs(collection(db, "courses"));
+  const courses = departmentIdsFromCourses(
+    allCourses.docs,
+    new Set([departmentId]),
+  );
+  const questions = await getQuestionsForCourses(
+    courses.map((course) => course.id),
+  );
+  return {
+    departments: departments.length,
+    courses: courses.length,
+    questions: questions.length,
+  };
+}
+
+export async function getAcademicYearDeleteImpactFromFirestore(
+  yearId: string,
+): Promise<CatalogDeleteImpact> {
+  const yearDocument = await getDoc(doc(db, "academicYears", yearId));
+  if (!yearDocument.exists()) {
+    return { departments: 0, courses: 0, questions: 0 };
+  }
+  const questions = await getDocs(
+    query(
+      collection(db, "questions"),
+      where("year", "==", String(yearDocument.data().year || "")),
+    ),
+  );
+  return { departments: 0, courses: 0, questions: questions.size };
+}
+
 export async function fetchFacultiesFromFirestore(): Promise<StoredFaculty[]> {
   const querySnapshot = await getDocs(collection(db, "faculties"));
   return querySnapshot.docs.map((doc) => ({
@@ -692,15 +899,54 @@ export async function fetchFacultiesFromFirestore(): Promise<StoredFaculty[]> {
 }
 
 export async function addFacultyToFirestore(name: string): Promise<string> {
+  const normalizedName = assertCatalogName(name);
+  await assertUniqueCatalogName("faculties", normalizedName);
   const docRef = await addDoc(collection(db, "faculties"), {
-    name: name.trim(),
+    name: normalizedName,
+    order: await nextCatalogOrder("faculties"),
     createdAt: serverTimestamp(),
   });
   return docRef.id;
 }
 
-export async function deleteFacultyFromFirestore(facultyId: string): Promise<void> {
+export async function updateFacultyInFirestore(
+  facultyId: string,
+  updates: { name?: string; order?: number },
+): Promise<void> {
+  if (updates.name !== undefined) {
+    const name = assertCatalogName(updates.name);
+    await assertUniqueCatalogName("faculties", name, { excludeId: facultyId });
+    updates = { ...updates, name };
+  }
+  await updateDoc(doc(db, "faculties", facultyId), updates);
+}
+
+export async function reorderCatalogItemsInFirestore(
+  collectionName: CatalogCollection,
+  itemIds: string[],
+): Promise<void> {
+  await commitCatalogChunks(itemIds, (batch, itemId, order) => {
+    batch.update(doc(db, collectionName, itemId), { order });
+  });
+}
+
+export async function deleteFacultyFromFirestore(
+  facultyId: string,
+): Promise<string[]> {
+  const departments = await getDocs(
+    query(collection(db, "departments"), where("facultyId", "==", facultyId)),
+  );
+  const departmentIds = new Set(
+    departments.docs.map((department) => department.id),
+  );
+  const allCourses = await getDocs(collection(db, "courses"));
+  const courses = departmentIdsFromCourses(allCourses.docs, departmentIds);
+  await deleteCoursesAndQuestions(courses, departmentIds);
+  await commitCatalogChunks(departments.docs, (batch, department) =>
+    batch.delete(department.ref),
+  );
   await deleteDoc(doc(db, "faculties", facultyId));
+  return courses.map((course) => course.id);
 }
 
 // ====================== DEPARTMENT MANAGEMENT ======================
@@ -730,16 +976,82 @@ export async function addDepartmentToFirestore(
   name: string,
   facultyId: string,
 ): Promise<string> {
+  const normalizedName = assertCatalogName(name);
+  if (!(await getDoc(doc(db, "faculties", facultyId))).exists()) {
+    throw new Error("Choose an existing faculty.");
+  }
+  await assertUniqueCatalogName("departments", normalizedName, {
+    parentField: "facultyId",
+    parentId: facultyId,
+  });
   const docRef = await addDoc(collection(db, "departments"), {
-    name: name.trim(),
+    name: normalizedName,
     facultyId,
+    order: await nextCatalogOrder("departments"),
     createdAt: serverTimestamp(),
   });
   return docRef.id;
 }
 
-export async function deleteDepartmentFromFirestore(departmentId: string): Promise<void> {
+export async function updateDepartmentInFirestore(
+  departmentId: string,
+  updates: { name?: string; facultyId?: string; order?: number },
+): Promise<void> {
+  const departmentSnapshot = await getDoc(doc(db, "departments", departmentId));
+  if (!departmentSnapshot.exists()) {
+    throw new Error("The department no longer exists.");
+  }
+  const currentFacultyId = String(departmentSnapshot.data().facultyId || "");
+  const facultyId = updates.facultyId ?? currentFacultyId;
+  if (!(await getDoc(doc(db, "faculties", facultyId))).exists()) {
+    throw new Error("Choose an existing faculty.");
+  }
+  if (updates.name !== undefined || facultyId !== currentFacultyId) {
+    const name = assertCatalogName(updates.name ?? String(departmentSnapshot.data().name || ""));
+    await assertUniqueCatalogName("departments", name, {
+      parentField: "facultyId",
+      parentId: facultyId,
+      excludeId: departmentId,
+    });
+    updates = { ...updates, ...(updates.name !== undefined ? { name } : {}) };
+  }
+  await updateDoc(doc(db, "departments", departmentId), updates);
+}
+
+export async function getDepartmentMoveImpactFromFirestore(
+  departmentId: string,
+  nextFacultyId: string,
+): Promise<DepartmentMoveImpact> {
+  const departmentSnapshot = await getDoc(doc(db, "departments", departmentId));
+  if (!departmentSnapshot.exists()) {
+    throw new Error("The department no longer exists.");
+  }
+  const currentFacultyId = String(departmentSnapshot.data().facultyId || "");
+  if (currentFacultyId === nextFacultyId) return { affectedStudents: 0 };
+  const users = await getDocs(
+    query(collection(db, "users"), where("faculty", "==", currentFacultyId)),
+  );
+  return {
+    affectedStudents: users.docs.filter(
+      (user) => user.data().department === departmentId,
+    ).length,
+  };
+}
+
+export async function deleteDepartmentFromFirestore(
+  departmentId: string,
+): Promise<string[]> {
+  const departmentSnapshot = await getDoc(doc(db, "departments", departmentId));
+  const departments = departmentSnapshot.exists() ? [departmentSnapshot] : [];
+  const departmentIds = new Set(departments.map((department) => department.id));
+  const allCourses = await getDocs(collection(db, "courses"));
+  const courses = departmentIdsFromCourses(allCourses.docs, departmentIds);
+  await deleteCoursesAndQuestions(courses, departmentIds);
+  await commitCatalogChunks(departments, (batch, department) =>
+    batch.delete(department.ref),
+  );
   await deleteDoc(doc(db, "departments", departmentId));
+  return courses.map((course) => course.id);
 }
 
 // ====================== ACADEMIC YEAR MANAGEMENT ======================
@@ -755,9 +1067,22 @@ export async function addAcademicYearToFirestore(
   year: string,
   isActive: boolean = false,
 ): Promise<string> {
+  const normalizedYear = assertCatalogName(year);
+  const snapshot = await getDocs(collection(db, "academicYears"));
+  const duplicate = snapshot.docs.some(
+    (document) =>
+      normalizedCatalogName(String(document.data().year || "")) ===
+      normalizedCatalogName(normalizedYear),
+  );
+  if (duplicate) {
+    const error = new Error(`"${normalizedYear}" is already in use.`);
+    error.name = "CATALOG_DUPLICATE";
+    throw error;
+  }
   const docRef = await addDoc(collection(db, "academicYears"), {
-    year: year.trim(),
+    year: normalizedYear,
     isActive,
+    order: await nextCatalogOrder("academicYears"),
     createdAt: serverTimestamp(),
   });
   return docRef.id;
@@ -765,11 +1090,50 @@ export async function addAcademicYearToFirestore(
 
 export async function updateAcademicYearInFirestore(
   yearId: string,
-  updates: { year?: string; isActive?: boolean },
+  updates: { year?: string; isActive?: boolean; order?: number },
 ): Promise<void> {
+  if (updates.year !== undefined) {
+    const year = assertCatalogName(updates.year);
+    const snapshot = await getDocs(collection(db, "academicYears"));
+    const duplicate = snapshot.docs.some(
+      (document) =>
+        document.id !== yearId &&
+        normalizedCatalogName(String(document.data().year || "")) ===
+          normalizedCatalogName(year),
+    );
+    if (duplicate) {
+      const error = new Error(`"${year}" is already in use.`);
+      error.name = "CATALOG_DUPLICATE";
+      throw error;
+    }
+    const currentYear = await getDoc(doc(db, "academicYears", yearId));
+    if (!currentYear.exists()) {
+      throw new Error("The academic year no longer exists.");
+    }
+    const previousYear = String(currentYear.data().year || "");
+    if (previousYear !== year) {
+      const questions = await getDocs(
+        query(collection(db, "questions"), where("year", "==", previousYear)),
+      );
+      await commitCatalogChunks(questions.docs, (batch, question) =>
+        batch.update(question.ref, { year }),
+      );
+    }
+    updates = { ...updates, year };
+  }
   await updateDoc(doc(db, "academicYears", yearId), updates);
 }
 
 export async function deleteAcademicYearFromFirestore(yearId: string): Promise<void> {
+  const yearDocument = await getDoc(doc(db, "academicYears", yearId));
+  if (yearDocument.exists()) {
+    const year = String(yearDocument.data().year || "");
+    const questions = await getDocs(
+      query(collection(db, "questions"), where("year", "==", year)),
+    );
+    await commitCatalogChunks(questions.docs, (batch, question) =>
+      batch.delete(question.ref),
+    );
+  }
   await deleteDoc(doc(db, "academicYears", yearId));
 }

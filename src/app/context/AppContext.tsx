@@ -42,6 +42,13 @@ import {
   deleteDepartmentFromFirestore,
   deleteAcademicYearFromFirestore,
   updateAcademicYearInFirestore,
+  updateFacultyInFirestore,
+  updateDepartmentInFirestore,
+  reorderCatalogItemsInFirestore,
+  getFacultyDeleteImpactFromFirestore,
+  getDepartmentDeleteImpactFromFirestore,
+  getAcademicYearDeleteImpactFromFirestore,
+  getDepartmentMoveImpactFromFirestore,
   addCourseToFirestore,
   updateCourseInFirestore,
   deleteCourseFromFirestore,
@@ -51,6 +58,8 @@ import {
   StoredFaculty,
   StoredDepartment,
   StoredAcademicYear,
+  CatalogDeleteImpact,
+  DepartmentMoveImpact,
   getOfflineQuestionsForCourse,
   saveOfflineQuestionsForCourse,
   removeOfflineQuestionsForCourse,
@@ -258,15 +267,37 @@ interface AppContextType {
 
   // Faculty management
   addFaculty: (name: string) => Promise<void>;
+  updateFaculty: (
+    facultyId: string,
+    updates: { name?: string; order?: number },
+  ) => Promise<void>;
+  reorderFaculties: (facultyIds: string[]) => Promise<void>;
+  getFacultyDeleteImpact: (facultyId: string) => Promise<CatalogDeleteImpact>;
   deleteFaculty: (facultyId: string) => Promise<void>;
 
   // Department management
   addDepartment: (name: string, facultyId: string) => Promise<void>;
+  updateDepartment: (
+    departmentId: string,
+    updates: { name?: string; facultyId?: string; order?: number },
+  ) => Promise<void>;
+  reorderDepartments: (departmentIds: string[]) => Promise<void>;
+  getDepartmentDeleteImpact: (
+    departmentId: string,
+  ) => Promise<CatalogDeleteImpact>;
+  getDepartmentMoveImpact: (
+    departmentId: string,
+    nextFacultyId: string,
+  ) => Promise<DepartmentMoveImpact>;
   deleteDepartment: (departmentId: string) => Promise<void>;
   getDepartmentsByFaculty: (facultyId: string) => Promise<Department[]>;
 
   // Academic year management
   addAcademicYear: (year: string, isActive: boolean) => Promise<void>;
+  reorderAcademicYears: (yearIds: string[]) => Promise<void>;
+  getAcademicYearDeleteImpact: (
+    yearId: string,
+  ) => Promise<CatalogDeleteImpact>;
   deleteAcademicYear: (yearId: string) => Promise<void>;
   updateAcademicYear: (
     yearId: string,
@@ -300,6 +331,25 @@ const normalizeUserRole = (value: unknown): User["role"] =>
   value === "admin" ? "admin" : "student";
 
 const userCacheKey = (uid: string) => `absu_user_${uid}`;
+
+function sortCatalogByOrder<T extends { id: string; order?: number }>(
+  items: T[],
+): T[] {
+  return [...items].sort(
+    (left, right) =>
+      (left.order ?? Number.MAX_SAFE_INTEGER) -
+        (right.order ?? Number.MAX_SAFE_INTEGER) ||
+      left.id.localeCompare(right.id),
+  );
+}
+
+function nextLocalCatalogOrder(items: { order?: number }[]): number {
+  return items.reduce(
+    (highest, item) =>
+      typeof item.order === "number" ? Math.max(highest, item.order) : highest,
+    items.length - 1,
+  ) + 1;
+}
 
 function getProfileName(
   profile: Record<string, unknown>,
@@ -899,9 +949,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       "absu_catalog_academic_years",
     );
     if (cachedCourses) setCourses(JSON.parse(cachedCourses));
-    if (cachedFaculties) setFaculties(JSON.parse(cachedFaculties));
-    if (cachedDepartments) setDepartments(JSON.parse(cachedDepartments));
-    if (cachedAcademicYears) setAcademicYears(JSON.parse(cachedAcademicYears));
+    if (cachedFaculties) {
+      setFaculties(sortCatalogByOrder(JSON.parse(cachedFaculties)));
+    }
+    if (cachedDepartments) {
+      setDepartments(sortCatalogByOrder(JSON.parse(cachedDepartments)));
+    }
+    if (cachedAcademicYears) {
+      setAcademicYears(sortCatalogByOrder(JSON.parse(cachedAcademicYears)));
+    }
 
     if (navigator.onLine === false) {
       if (!cachedCourses) setCourses([]);
@@ -948,20 +1004,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             fetchAcademicYearsFromFirestore(),
           ]);
 
-        setFaculties(fetchedFaculties);
-        setDepartments(fetchedDepartments);
-        setAcademicYears(fetchedAcademicYears);
+        const sortedFaculties = sortCatalogByOrder(fetchedFaculties);
+        const sortedDepartments = sortCatalogByOrder(fetchedDepartments);
+        const sortedAcademicYears = sortCatalogByOrder(fetchedAcademicYears);
+        setFaculties(sortedFaculties);
+        setDepartments(sortedDepartments);
+        setAcademicYears(sortedAcademicYears);
         localStorage.setItem(
           "absu_catalog_faculties",
-          JSON.stringify(fetchedFaculties),
+          JSON.stringify(sortedFaculties),
         );
         localStorage.setItem(
           "absu_catalog_departments",
-          JSON.stringify(fetchedDepartments),
+          JSON.stringify(sortedDepartments),
         );
         localStorage.setItem(
           "absu_catalog_academic_years",
-          JSON.stringify(fetchedAcademicYears),
+          JSON.stringify(sortedAcademicYears),
         );
       } catch (error) {
         showError(error, "Load faculty and department catalog", "CATALOG_LOAD_FAILED");
@@ -1378,19 +1437,84 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       const newFaculty: Faculty = {
         id: facultyId,
         name: name.trim(),
+        order: nextLocalCatalogOrder(faculties),
         createdAt: Date.now(),
       };
-      setFaculties((prev) => [...prev, newFaculty]);
+      setFaculties((prev) => sortCatalogByOrder([...prev, newFaculty]));
     } catch (error) {
       console.error("Error adding faculty:", error);
       throw error;
     }
   };
 
+  const updateFaculty = async (
+    facultyId: string,
+    updates: { name?: string; order?: number },
+  ) => {
+    try {
+      await updateFacultyInFirestore(facultyId, updates);
+      setFaculties((prev) =>
+        sortCatalogByOrder(
+          prev.map((faculty) =>
+            faculty.id === facultyId ? { ...faculty, ...updates } : faculty,
+          ),
+        ),
+      );
+    } catch (error) {
+      console.error("Error updating faculty:", error);
+      throw error;
+    }
+  };
+
+  const reorderFaculties = async (facultyIds: string[]) => {
+    try {
+      await reorderCatalogItemsInFirestore("faculties", facultyIds);
+      const orders = new Map(facultyIds.map((id, order) => [id, order]));
+      setFaculties((prev) =>
+        sortCatalogByOrder(
+          prev.map((faculty) => ({
+            ...faculty,
+            order: orders.get(faculty.id) ?? faculty.order,
+          })),
+        ),
+      );
+    } catch (error) {
+      console.error("Error reordering faculties:", error);
+      throw error;
+    }
+  };
+
+  const getFacultyDeleteImpact = async (facultyId: string) => {
+    try {
+      return await getFacultyDeleteImpactFromFirestore(facultyId);
+    } catch (error) {
+      console.error("Error checking faculty delete impact:", error);
+      throw error;
+    }
+  };
+
   const deleteFaculty = async (facultyId: string) => {
     try {
-      await deleteFacultyFromFirestore(facultyId);
+      const deletedDepartmentIds = new Set(
+        departments
+          .filter((department) => department.facultyId === facultyId)
+          .map((department) => department.id),
+      );
+      const deletedCourseIds = await deleteFacultyFromFirestore(facultyId);
       setFaculties((prev) => prev.filter((f) => f.id !== facultyId));
+      setDepartments((prev) =>
+        prev.filter((department) => department.facultyId !== facultyId),
+      );
+      setCourses((prev) =>
+        prev
+          .filter((course) => !deletedCourseIds.includes(course.id))
+          .map((course) => ({
+            ...course,
+            borrowedDepartments: course.borrowedDepartments?.filter(
+              (departmentId) => !deletedDepartmentIds.has(departmentId),
+            ),
+          })),
+      );
     } catch (error) {
       console.error("Error deleting faculty:", error);
       throw error;
@@ -1405,19 +1529,94 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         id: departmentId,
         name: name.trim(),
         facultyId,
+        order: nextLocalCatalogOrder(departments),
         createdAt: Date.now(),
       };
-      setDepartments((prev) => [...prev, newDepartment]);
+      setDepartments((prev) => sortCatalogByOrder([...prev, newDepartment]));
     } catch (error) {
       console.error("Error adding department:", error);
       throw error;
     }
   };
 
+  const updateDepartment = async (
+    departmentId: string,
+    updates: { name?: string; facultyId?: string; order?: number },
+  ) => {
+    try {
+      await updateDepartmentInFirestore(departmentId, updates);
+      setDepartments((prev) =>
+        sortCatalogByOrder(
+          prev.map((department) =>
+            department.id === departmentId
+              ? { ...department, ...updates }
+              : department,
+          ),
+        ),
+      );
+    } catch (error) {
+      console.error("Error updating department:", error);
+      throw error;
+    }
+  };
+
+  const reorderDepartments = async (departmentIds: string[]) => {
+    try {
+      await reorderCatalogItemsInFirestore("departments", departmentIds);
+      const orders = new Map(departmentIds.map((id, order) => [id, order]));
+      setDepartments((prev) =>
+        sortCatalogByOrder(
+          prev.map((department) => ({
+            ...department,
+            order: orders.get(department.id) ?? department.order,
+          })),
+        ),
+      );
+    } catch (error) {
+      console.error("Error reordering departments:", error);
+      throw error;
+    }
+  };
+
+  const getDepartmentDeleteImpact = async (departmentId: string) => {
+    try {
+      return await getDepartmentDeleteImpactFromFirestore(departmentId);
+    } catch (error) {
+      console.error("Error checking department delete impact:", error);
+      throw error;
+    }
+  };
+
+  const getDepartmentMoveImpact = async (
+    departmentId: string,
+    nextFacultyId: string,
+  ) => {
+    try {
+      return await getDepartmentMoveImpactFromFirestore(
+        departmentId,
+        nextFacultyId,
+      );
+    } catch (error) {
+      console.error("Error checking department move impact:", error);
+      throw error;
+    }
+  };
+
   const deleteDepartment = async (departmentId: string) => {
     try {
-      await deleteDepartmentFromFirestore(departmentId);
+      const deletedCourseIds =
+        await deleteDepartmentFromFirestore(departmentId);
       setDepartments((prev) => prev.filter((d) => d.id !== departmentId));
+      setCourses((prev) =>
+        prev
+          .filter((course) => !deletedCourseIds.includes(course.id))
+          .map((course) => ({
+            ...course,
+            borrowedDepartments: course.borrowedDepartments?.filter(
+              (id) => id !== departmentId,
+            ),
+          })),
+      );
     } catch (error) {
       console.error("Error deleting department:", error);
       throw error;
@@ -1443,9 +1642,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
         id: yearId,
         year: year.trim(),
         isActive,
+        order: nextLocalCatalogOrder(academicYears),
         createdAt: Date.now(),
       };
-      setAcademicYears((prev) => [...prev, newYear]);
+      setAcademicYears((prev) => sortCatalogByOrder([...prev, newYear]));
     } catch (error) {
       console.error("Error adding academic year:", error);
       throw error;
@@ -1462,14 +1662,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
+  const reorderAcademicYears = async (yearIds: string[]) => {
+    try {
+      await reorderCatalogItemsInFirestore("academicYears", yearIds);
+      const orders = new Map(yearIds.map((id, order) => [id, order]));
+      setAcademicYears((prev) =>
+        sortCatalogByOrder(
+          prev.map((year) => ({
+            ...year,
+            order: orders.get(year.id) ?? year.order,
+          })),
+        ),
+      );
+    } catch (error) {
+      console.error("Error reordering academic years:", error);
+      throw error;
+    }
+  };
+
+  const getAcademicYearDeleteImpact = async (yearId: string) => {
+    try {
+      return await getAcademicYearDeleteImpactFromFirestore(yearId);
+    } catch (error) {
+      console.error("Error checking year delete impact:", error);
+      throw error;
+    }
+  };
+
   const updateAcademicYear = async (
     yearId: string,
-    updates: { year?: string; isActive?: boolean },
+    updates: { year?: string; isActive?: boolean; order?: number },
   ) => {
     try {
       await updateAcademicYearInFirestore(yearId, updates);
       setAcademicYears((prev) =>
-        prev.map((y) => (y.id === yearId ? { ...y, ...updates } : y)),
+        sortCatalogByOrder(
+          prev.map((y) => (y.id === yearId ? { ...y, ...updates } : y)),
+        ),
       );
     } catch (error) {
       console.error("Error updating academic year:", error);
@@ -1699,11 +1928,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     loadingAdminEntities,
     // Admin functions
     addFaculty,
+    updateFaculty,
+    reorderFaculties,
+    getFacultyDeleteImpact,
     deleteFaculty,
     addDepartment,
+    updateDepartment,
+    reorderDepartments,
+    getDepartmentDeleteImpact,
+    getDepartmentMoveImpact,
     deleteDepartment,
     getDepartmentsByFaculty,
     addAcademicYear,
+    reorderAcademicYears,
+    getAcademicYearDeleteImpact,
     deleteAcademicYear,
     updateAcademicYear,
     addCourse,
