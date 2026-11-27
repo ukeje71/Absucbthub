@@ -48,6 +48,7 @@ service cloud.firestore {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if request.auth.uid == uid
         && request.resource.data.get('role', 'student') == 'student'
+        && !request.resource.data.keys().hasAny(['activeDevice'])
         && !request.resource.data.keys().hasAny([
           'trialStartedAt',
           'trialEndsAt',
@@ -57,6 +58,9 @@ service cloud.firestore {
         ]);
       allow update: if isSignedIn()
         && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'activeDevice'
+        ])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'firstName',
           'lastName',

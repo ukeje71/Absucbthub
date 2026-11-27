@@ -7,6 +7,7 @@ import {
   Files,
   LayoutDashboard,
   LogOut,
+  Smartphone,
   PencilLine,
   Shield,
   User,
@@ -24,6 +25,7 @@ const MENU_ITEMS = [
   { label: "Edit Questions", icon: PencilLine, path: "/admin/edit-questions" },
   { label: "Academic Years", icon: BarChart3, path: "/admin/academic-years" },
   { label: "Admin Requests", icon: User, path: "/admin/requests" },
+  { label: "Reset device", icon: Smartphone, path: "/admin/devices" },
 ];
 
 export function AdminSidebar({

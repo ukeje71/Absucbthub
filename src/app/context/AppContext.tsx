@@ -18,7 +18,14 @@ import { get, onValue, ref, update } from "firebase/database";
 
 import { auth, db, realtimeDb } from "../../lib/firebase";
 import { saveAcademicProfile } from "../../lib/account";
-import { showError } from "../components/AppAlert";
+import { showAppSuccess, showError } from "../components/AppAlert";
+import {
+  claimDeviceSession,
+  getOfflineCheckInStatus,
+  heartbeatDeviceSession,
+  isSessionNetworkError,
+  releaseDeviceSession,
+} from "../../lib/deviceSession";
 import {
   saveQuestionSetToFirestore,
   fetchQuestionsForCourse as fetchQuestionsForCourseFromFirestore,
@@ -162,9 +169,12 @@ interface AppContextType {
   user: User | null;
   isAuthenticated: boolean;
   loading: boolean;
+  deviceLockMessage: string | null;
+  offlineAccessExpired: boolean;
   hasSeenOnboarding: boolean;
 
   login: (email: string, password: string) => Promise<void>;
+  clearDeviceLockMessage: () => void;
   signup: (
     name: string,
     email: string,
@@ -276,6 +286,9 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+const DEVICE_LOCK_MESSAGE =
+  "This account is active on another device. Log out there first, or contact support.";
 
 export const useApp = () => {
   const context = useContext(AppContext);
@@ -413,6 +426,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deviceLockMessage, setDeviceLockMessage] = useState<string | null>(
+    null,
+  );
+  const [offlineAccessExpired, setOfflineAccessExpired] = useState(false);
   const pendingSignupProfile = useRef(false);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
     () => sessionStorage.getItem("absu_onboarding") === "true",
@@ -509,12 +526,70 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
             showError(error, "Cache user profile", "DB_SAVE_FAILED");
           }
 
-          if (navigator.onLine === false) {
-            setLoading(false);
-            return;
-          }
-
           void (async () => {
+            let sessionAllowed = true;
+            if (navigator.onLine === false) {
+              try {
+                sessionAllowed = getOfflineCheckInStatus(
+                  firebaseUser.uid,
+                ).allowed;
+                setOfflineAccessExpired(!sessionAllowed);
+              } catch (error) {
+                showError(error, "Check offline session age", "AUTH_NETWORK");
+                setOfflineAccessExpired(true);
+                sessionAllowed = false;
+              }
+            } else {
+              try {
+                await claimDeviceSession();
+                setDeviceLockMessage(null);
+                setOfflineAccessExpired(false);
+              } catch (error) {
+                if (error instanceof Error && error.name === "DEVICE_LOCKED") {
+                  setDeviceLockMessage(DEVICE_LOCK_MESSAGE);
+                  setUser(null);
+                  setLoading(false);
+                  activeUserId = null;
+                  await signOut(auth).catch((signOutError) =>
+                    showError(signOutError, "Sign out locked session", "AUTH_NETWORK"),
+                  );
+                  return;
+                }
+
+                if (isSessionNetworkError(error)) {
+                  try {
+                    sessionAllowed = getOfflineCheckInStatus(
+                      firebaseUser.uid,
+                    ).allowed;
+                    setOfflineAccessExpired(!sessionAllowed);
+                  } catch (checkInError) {
+                    showError(
+                      checkInError,
+                      "Check offline session age",
+                      "AUTH_NETWORK",
+                    );
+                    setOfflineAccessExpired(true);
+                    sessionAllowed = false;
+                  }
+                } else {
+                  showError(error, "Claim device session", "AUTH_NETWORK");
+                  sessionAllowed = false;
+                  setUser(null);
+                  setLoading(false);
+                  activeUserId = null;
+                  await signOut(auth).catch((signOutError) =>
+                    showError(signOutError, "Sign out after session error", "AUTH_NETWORK"),
+                  );
+                  return;
+                }
+              }
+            }
+
+            if (!sessionAllowed) {
+              setLoading(false);
+              return;
+            }
+
             const [roleSnapshot, profileSnapshot] = await Promise.all([
               get(ref(realtimeDb, `users/${firebaseUser.uid}/role`)).catch(
                 () => null,
@@ -742,6 +817,79 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    let requestInFlight = false;
+
+    const enforceOfflineLimit = () => {
+      try {
+        setOfflineAccessExpired(!getOfflineCheckInStatus(user.id).allowed);
+      } catch (error) {
+        showError(error, "Check offline session age", "AUTH_NETWORK");
+        setOfflineAccessExpired(true);
+      }
+    };
+
+    const checkDeviceSession = async () => {
+      if (!active || requestInFlight) return;
+      if (navigator.onLine === false) {
+        enforceOfflineLimit();
+        return;
+      }
+      if (document.visibilityState !== "visible") return;
+
+      requestInFlight = true;
+      try {
+        await heartbeatDeviceSession();
+        if (active) {
+          setDeviceLockMessage(null);
+          setOfflineAccessExpired(false);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === "DEVICE_LOCKED") {
+          setDeviceLockMessage(DEVICE_LOCK_MESSAGE);
+          setUser(null);
+          setLoading(false);
+          await signOut(auth).catch((signOutError) =>
+            showError(signOutError, "Sign out locked session", "AUTH_NETWORK"),
+          );
+        } else if (isSessionNetworkError(error)) {
+          enforceOfflineLimit();
+        } else {
+          showError(error, "Refresh device session", "AUTH_NETWORK");
+        }
+      } finally {
+        requestInFlight = false;
+      }
+    };
+
+    const onOnline = () => void checkDeviceSession();
+    const onOffline = () => enforceOfflineLimit();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void checkDeviceSession();
+      }
+    };
+
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    const intervalId = window.setInterval(
+      () => void checkDeviceSession(),
+      3 * 60 * 1000,
+    );
+    void checkDeviceSession();
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [user?.id]);
+
   // Load catalogs from the last successful online refresh when offline.
   useEffect(() => {
     const cachedCourses = localStorage.getItem("absu_catalog_courses");
@@ -861,7 +1009,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       };
 
       await Promise.all([
-        setDoc(doc(db, "users", firebaseUser.uid), profile),
+        setDoc(doc(db, "users", firebaseUser.uid), profile, { merge: true }),
         update(ref(realtimeDb, `users/${firebaseUser.uid}`), { role }),
       ]);
       const newUser: User = {
@@ -893,11 +1041,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const login = async (email: string, password: string) => {
+    setDeviceLockMessage(null);
+    setOfflineAccessExpired(false);
     await signInWithEmailAndPassword(auth, email, password);
   };
 
   const logout = async (clearUserData = false) => {
+    let releaseUnavailable = navigator.onLine === false;
+    let releaseError: unknown = null;
+    if (!releaseUnavailable && auth.currentUser) {
+      try {
+        await releaseDeviceSession();
+      } catch (error) {
+        if (isSessionNetworkError(error) || navigator.onLine === false) {
+          releaseUnavailable = true;
+        } else {
+          releaseError = error;
+        }
+      }
+    }
+
     setUser(null);
+    setDeviceLockMessage(null);
+    setOfflineAccessExpired(false);
     setHasSeenOnboarding(false);
     if (clearUserData) {
       setSessions([]);
@@ -909,7 +1075,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     }
     sessionStorage.removeItem("absu_onboarding");
     await signOut(auth);
+    if (releaseUnavailable) {
+      showAppSuccess(
+        "Logged out",
+        "Your account stays tied to this phone until it reconnects.",
+      );
+    } else if (releaseError) {
+      showError(releaseError, "Release device session", "AUTH_NETWORK");
+    }
   };
+
+  const clearDeviceLockMessage = () => setDeviceLockMessage(null);
 
   const completeOnboarding = () => {
     setHasSeenOnboarding(true);
@@ -950,7 +1126,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       const updatedUser = {
         ...current,
         ...profile,
-        name: `${profile.firstName} ${profile.lastName}`.trim(),
+        name: `${profile.firstName} ${profile.lastName}`.trim()   ,
       };
       try {
         localStorage.setItem(userCacheKey(current.id), JSON.stringify(updatedUser));
@@ -1487,8 +1663,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
     user,
     isAuthenticated: !!user,
     loading,
+    deviceLockMessage,
+    offlineAccessExpired,
     hasSeenOnboarding,
     login,
+    clearDeviceLockMessage,
     signup,
     logout,
     completeOnboarding,

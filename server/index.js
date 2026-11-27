@@ -15,6 +15,7 @@ import { rateLimit } from 'express-rate-limit';
 import { getFirebaseAdminServices } from './firebaseAdmin.js';
 import { makeAccessRouter } from './access.js';
 import { makeAccountRouter } from './account.js';
+import { makeSessionRouter } from './session.js';
 import {
   makePaymentRouter,
   makeWebhookHandler,
@@ -1652,21 +1653,25 @@ async function authenticateFirebaseToken(req, res, next) {
   }
 }
 
+async function resolveFirebaseUserRole(uid) {
+  let role = null;
+  try {
+    const roleSnapshot = await realtimeDb.ref(`users/${uid}/role`).get();
+    role = roleSnapshot.exists() ? roleSnapshot.val() : null;
+  } catch (error) {
+    logServerError('Realtime Database role lookup failed', error);
+  }
+
+  if (role === null) {
+    const profile = await firestore.collection('users').doc(uid).get();
+    role = profile.exists ? profile.data()?.role : null;
+  }
+  return role;
+}
+
 async function requireAdminRole(req, res, next) {
   try {
-    let role = null;
-    try {
-      const roleSnapshot = await realtimeDb.ref(`users/${req.firebaseUser.uid}/role`).get();
-      role = roleSnapshot.exists() ? roleSnapshot.val() : null;
-    } catch (error) {
-      logServerError('Realtime Database role lookup failed', error);
-    }
-
-    if (role === null) {
-      const profile = await firestore.collection('users').doc(req.firebaseUser.uid).get();
-      role = profile.exists ? profile.data()?.role : null;
-    }
-
+    const role = await resolveFirebaseUserRole(req.firebaseUser.uid);
     if (role !== 'admin') return sendApiError(res, new ApiError('FORBIDDEN'));
     return next();
   } catch (error) {
@@ -1723,6 +1728,15 @@ app.use(
     firestore,
     realtimeDb,
     authenticateFirebaseToken,
+  }),
+);
+app.use(
+  '/api/session',
+  makeSessionRouter({
+    firestore,
+    authenticateFirebaseToken,
+    requireAdminRole,
+    resolveUserRole: resolveFirebaseUserRole,
   }),
 );
 app.use(

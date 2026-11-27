@@ -15,7 +15,13 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const { login, user, isAuthenticated } = useApp();
+  const {
+    login,
+    user,
+    isAuthenticated,
+    loading,
+    clearDeviceLockMessage,
+  } = useApp();
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -27,6 +33,10 @@ export function Login() {
       }
     }
   }, [isAuthenticated, user, navigate]);
+
+  useEffect(() => {
+    if (!loading && !isAuthenticated) setIsLoading(false);
+  }, [loading, isAuthenticated]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +54,7 @@ export function Login() {
 
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
+    clearDeviceLockMessage();
 
     try {
       await signInWithGoogle();

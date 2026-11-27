@@ -53,9 +53,11 @@ export async function requestAuthenticatedApi<T>(
       signal: AbortSignal.timeout(path === "/api/account" ? 120_000 : 30_000),
     });
   } catch {
-    throw new Error(
+    const error = new Error(
       "Couldn't reach the account server. Check your connection and try again.",
     );
+    error.name = "API_NETWORK_ERROR";
+    throw error;
   }
 
   let payload: ApiErrorPayload & Record<string, unknown>;

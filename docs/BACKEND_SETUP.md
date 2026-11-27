@@ -217,6 +217,22 @@ falls back to the `users/{uid}` Firestore document when the Realtime Database
 role is absent. Current AI features are only called from admin screens, so all
 AI routes require an admin account.
 
+## Student device sessions
+
+The authenticated `/api/session` routes enforce one active device per student.
+They store `activeDevice` on the student's Firestore user document using
+server-side transactions. The lock is refreshed by visible, online clients and
+expires after 30 days without a heartbeat. Students can release their lock by
+logging out; admins can inspect a student's rough platform and last-seen time
+and reset the lock from **Reset device** in the admin menu.
+
+The client stores a random device ID in IndexedDB with a localStorage backup.
+Offline use is allowed for up to seven days after the last successful server
+check-in. Clearing app data or reinstalling creates a new device ID, so this is
+a casual-sharing deterrent rather than tamper-proof device binding. Firestore
+rules prohibit clients from writing `activeDevice`; only the Admin SDK routes
+can change it.
+
 ## Admin faculty changes
 
 Student clients can set their faculty once. To correct a student's faculty,

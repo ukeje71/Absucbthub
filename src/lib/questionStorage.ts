@@ -13,8 +13,12 @@ import {
 import { db } from "./firebase";
 
 const OFFLINE_DB_NAME = "arcada-offline";
-const OFFLINE_DB_VERSION = 1;
+const OFFLINE_DB_VERSION = 2;
 const OFFLINE_QUESTIONS_STORE = "questions";
+const DEVICE_IDS_STORE = "deviceIds";
+const DEVICE_ID_STORAGE_KEY = "arcada-device-id";
+const DEVICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function openOfflineDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
@@ -28,11 +32,116 @@ function openOfflineDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(OFFLINE_QUESTIONS_STORE)) {
         database.createObjectStore(OFFLINE_QUESTIONS_STORE);
       }
+      if (!database.objectStoreNames.contains(DEVICE_IDS_STORE)) {
+        database.createObjectStore(DEVICE_IDS_STORE);
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () =>
       reject(request.error || new Error("Could not open offline storage"));
   });
+}
+
+function createDeviceId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
+  return [
+    hex.slice(0, 4).join(""),
+    hex.slice(4, 6).join(""),
+    hex.slice(6, 8).join(""),
+    hex.slice(8, 10).join(""),
+    hex.slice(10, 16).join(""),
+  ].join("-");
+}
+
+async function readDeviceIdFromIndexedDb(): Promise<string | null> {
+  const database = await openOfflineDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(DEVICE_IDS_STORE, "readonly");
+    const request = transaction.objectStore(DEVICE_IDS_STORE).get("device-id");
+    request.onsuccess = () => {
+      const value = request.result;
+      resolve(
+        typeof value === "string" && DEVICE_ID_PATTERN.test(value)
+          ? value
+          : null,
+      );
+    };
+    request.onerror = () =>
+      reject(request.error || new Error("Could not read the device ID"));
+    transaction.oncomplete = () => database.close();
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not read the device ID"));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Device ID read was aborted"));
+    };
+  });
+}
+
+async function saveDeviceIdToIndexedDb(deviceId: string): Promise<void> {
+  const database = await openOfflineDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(DEVICE_IDS_STORE, "readwrite");
+    transaction.objectStore(DEVICE_IDS_STORE).put(deviceId, "device-id");
+    transaction.oncomplete = () => {
+      database.close();
+      resolve();
+    };
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error || new Error("Could not save the device ID"));
+    };
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error || new Error("Device ID save was aborted"));
+    };
+  });
+}
+
+export async function getOrCreateDeviceId(): Promise<string> {
+  let localStorageId: string | null = null;
+  try {
+    const value = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (value && DEVICE_ID_PATTERN.test(value)) localStorageId = value;
+  } catch (error) {
+    console.warn("Could not read the local device ID backup:", error);
+  }
+
+  let indexedDbId: string | null = null;
+  try {
+    indexedDbId = await readDeviceIdFromIndexedDb();
+  } catch (error) {
+    console.warn("Could not read the device ID from IndexedDB:", error);
+  }
+
+  const deviceId = indexedDbId || localStorageId || createDeviceId();
+  let localStorageSaved = false;
+  try {
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, deviceId);
+    localStorageSaved = true;
+  } catch (error) {
+    console.warn("Could not save the local device ID backup:", error);
+  }
+
+  let indexedDbSaved = false;
+  try {
+    await saveDeviceIdToIndexedDb(deviceId);
+    indexedDbSaved = true;
+  } catch (error) {
+    console.warn("Could not save the device ID to IndexedDB:", error);
+  }
+
+  if (!localStorageSaved && !indexedDbSaved) {
+    throw new Error("This device could not save its sign-in ID.");
+  }
+  return deviceId;
 }
 
 async function readOfflineQuestionRecord(

@@ -31,6 +31,7 @@ import { ChangePassword } from "./screens/ChangePassword";
 import { Activation } from "./screens/Activation";
 import { About } from "./screens/About";
 import { AdminRequestsPage } from "./screens/AdminRequestsPage";
+import { AdminDeviceResetPage } from "./screens/AdminDeviceResetPage";
 import { History } from "./screens/History";
 import { Analysis } from "./screens/Analysis";
 import { AuthFlowGate } from "./components/AuthFlowGate";
@@ -74,6 +75,7 @@ export const router = createBrowserRouter([
       { path: "admin/edit-questions", Component: AdminEditQuestionsPage },
       { path: "admin/academic-years", Component: AdminAcademicYearsPage },
       { path: "admin/requests", Component: AdminRequestsPage },
+      { path: "admin/devices", Component: AdminDeviceResetPage },
       { path: "leaderboard", Component: Leaderboard },
       { path: "history", Component: History },
       { path: "analysis", Component: Analysis },

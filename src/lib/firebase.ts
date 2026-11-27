@@ -82,7 +82,7 @@ export const signupWithEmail = async (
   };
 
   await Promise.all([
-    setDoc(doc(db, "users", user.uid), profile),
+    setDoc(doc(db, "users", user.uid), profile, { merge: true }),
     update(ref(realtimeDb, `users/${user.uid}`), { role }),
   ]);
 
@@ -121,7 +121,7 @@ export const signInWithGoogle = async () => {
     };
 
     await Promise.all([
-      setDoc(doc(db, "users", user.uid), profile),
+      setDoc(doc(db, "users", user.uid), profile, { merge: true }),
       update(ref(realtimeDb, `users/${user.uid}`), { role: "student" }),
     ]);
   }
