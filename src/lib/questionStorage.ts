@@ -1,14 +1,24 @@
 import {
   collection,
   doc,
+  getCountFromServer,
   getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
   query,
   where,
-  orderBy,
   serverTimestamp,
+  limit,
+  runTransaction,
+  startAfter,
+  writeBatch,
+  increment,
+} from "firebase/firestore";
+import type {
+  DocumentData,
+  QueryConstraint,
+  QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
 
@@ -258,11 +268,32 @@ export interface StoredQuestion {
   needsReview?: boolean;
   typeAssumed?: boolean;
   category?: string;
+  figures?: StoredQuestionFigure[];
   examFormat?: "objective" | "theory";
   faculty?: string;
   department?: string;
   createdBy?: string;
+  updatedAt?: any;
+  updatedBy?: string;
   createdAt: any;
+}
+
+export interface StoredQuestionFigure {
+  url?: string;
+  secure_url?: string;
+  public_id?: string;
+  alt?: string;
+  placement?: string;
+  page?: number;
+  variant?: string;
+  [key: string]: unknown;
+}
+
+export type NewStoredQuestion = Omit<StoredQuestion, "id" | "createdAt">;
+
+export interface StoredQuestionPage {
+  questions: StoredQuestion[];
+  lastDocument: QueryDocumentSnapshot<DocumentData> | null;
 }
 
 export interface StoredCourse {
@@ -272,6 +303,7 @@ export interface StoredCourse {
   semester: string;
   level: string;
   department: string;
+  questionCount?: number;
   borrowedDepartments?: string[];
   createdAt: any;
 }
@@ -319,31 +351,153 @@ export async function saveQuestionSetToFirestore(
   }[],
   createdBy?: string,
 ): Promise<void> {
-  const batch = questions.map((q) =>
-    addDoc(collection(db, "questions"), {
-      courseId,
-      courseCode: q.courseCode,
-      year,
-      questionNumber: q.questionNumber,
-      question: q.question.trim(),
-      options: q.options.map((opt) => opt.trim()),
-      correctAnswer: q.correctAnswer,
-      explanation: q.explanation.trim(),
-      type: q.type ?? q.examFormat ?? "objective",
-      modelAnswer: q.modelAnswer?.trim() || "",
-      markingPoints: q.markingPoints?.trim() || "",
-      needsReview: q.needsReview ?? false,
-      typeAssumed: q.typeAssumed ?? false,
-      category: q.category?.trim(),
-      examFormat: q.type ?? q.examFormat ?? "objective",
-      faculty: q.faculty,
-      department: q.department,
+  if (!questions.length) return;
+
+  const courseRef = doc(db, "courses", courseId);
+  const questionRefs = questions.map(() => doc(collection(db, "questions")));
+  const chunks: number[][] = [];
+  for (let index = 0; index < questions.length; index += 499) {
+    chunks.push(
+      Array.from(
+        { length: Math.min(499, questions.length - index) },
+        (_, offset) => index + offset,
+      ),
+    );
+  }
+
+  for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+    const chunk = chunks[chunkIndex];
+    if (chunkIndex === 0) {
+      await runTransaction(db, async (transaction) => {
+        const courseSnapshot = await transaction.get(courseRef);
+        if (!courseSnapshot.exists()) {
+          throw new Error("The selected course no longer exists");
+        }
+
+        const storedCount = courseSnapshot.data().questionCount;
+        const countUpdate =
+          typeof storedCount === "number" && storedCount > 0
+            ? increment(chunk.length)
+            : (await fetchQuestionCountForCourse(courseId)) + chunk.length;
+        chunk.forEach((questionIndex) => {
+          const question = questions[questionIndex];
+          transaction.set(questionRefs[questionIndex], {
+            ...question,
+            courseId,
+            year,
+            question: question.question.trim(),
+            options: question.options.map((option) => option.trim()),
+            explanation: question.explanation.trim(),
+            type: question.type ?? question.examFormat ?? "objective",
+            modelAnswer: question.modelAnswer?.trim() || "",
+            markingPoints: question.markingPoints?.trim() || "",
+            needsReview: question.needsReview ?? false,
+            typeAssumed: question.typeAssumed ?? false,
+            category: question.category?.trim(),
+            examFormat: question.type ?? question.examFormat ?? "objective",
+            createdBy,
+            createdAt: serverTimestamp(),
+          });
+        });
+        transaction.update(courseRef, { questionCount: countUpdate });
+      });
+      continue;
+    }
+
+    const batch = writeBatch(db);
+    chunk.forEach((questionIndex) => {
+      const question = questions[questionIndex];
+      batch.set(questionRefs[questionIndex], {
+        ...question,
+        courseId,
+        year,
+        question: question.question.trim(),
+        options: question.options.map((option) => option.trim()),
+        explanation: question.explanation.trim(),
+        type: question.type ?? question.examFormat ?? "objective",
+        modelAnswer: question.modelAnswer?.trim() || "",
+        markingPoints: question.markingPoints?.trim() || "",
+        needsReview: question.needsReview ?? false,
+        typeAssumed: question.typeAssumed ?? false,
+        category: question.category?.trim(),
+        examFormat: question.type ?? question.examFormat ?? "objective",
+        createdBy,
+        createdAt: serverTimestamp(),
+      });
+    });
+    batch.update(courseRef, { questionCount: increment(chunk.length) });
+    await batch.commit();
+  }
+}
+
+function questionsForCourseQuery(courseId: string, year?: string) {
+  const constraints = [where("courseId", "==", courseId)];
+  if (year) constraints.push(where("year", "==", year));
+  return query(collection(db, "questions"), ...constraints);
+}
+
+export async function fetchQuestionCountForCourse(
+  courseId: string,
+  year?: string,
+): Promise<number> {
+  const snapshot = await getCountFromServer(
+    questionsForCourseQuery(courseId, year),
+  );
+  return snapshot.data().count;
+}
+
+export async function fetchQuestionPageForCourse(
+  courseId: string,
+  year: string | undefined,
+  pageSize: number,
+  cursor?: QueryDocumentSnapshot<DocumentData> | null,
+): Promise<StoredQuestionPage> {
+  const constraints: QueryConstraint[] = [limit(pageSize)];
+  if (cursor) constraints.unshift(startAfter(cursor));
+  const snapshot = await getDocs(
+    query(questionsForCourseQuery(courseId, year), ...constraints),
+  );
+  return {
+    questions: snapshot.docs.map((document) => ({
+      id: document.id,
+      ...document.data(),
+    })) as StoredQuestion[],
+    lastDocument: snapshot.docs[snapshot.docs.length - 1] || null,
+  };
+}
+
+export async function createQuestionInFirestore(
+  question: NewStoredQuestion,
+  updatedBy: string,
+  createdBy: string,
+): Promise<string> {
+  const courseRef = doc(db, "courses", question.courseId);
+  const questionRef = doc(collection(db, "questions"));
+
+  await runTransaction(db, async (transaction) => {
+    const courseSnapshot = await transaction.get(courseRef);
+    if (!courseSnapshot.exists()) {
+      throw new Error("The selected course no longer exists");
+    }
+    const storedCount = courseSnapshot.data().questionCount;
+    const countUpdate =
+      typeof storedCount === "number" && storedCount > 0
+        ? increment(1)
+        : (await fetchQuestionCountForCourse(question.courseId)) + 1;
+    transaction.set(questionRef, {
+      ...question,
+      question: question.question.trim(),
+      options: question.options.map((option) => option.trim()),
+      explanation: question.explanation.trim(),
       createdBy,
       createdAt: serverTimestamp(),
-    }),
-  );
+      updatedBy,
+      updatedAt: serverTimestamp(),
+    });
+    transaction.update(courseRef, { questionCount: countUpdate });
+  });
 
-  await Promise.all(batch);
+  return questionRef.id;
 }
 
 export async function fetchQuestionsForCourse(
@@ -383,13 +537,55 @@ export async function fetchAllQuestionsFromFirestore(): Promise<StoredQuestion[]
 export async function updateQuestionInFirestore(
   questionId: string,
   updates: Partial<StoredQuestion>,
+  updatedBy?: string,
 ): Promise<void> {
+  const normalizedUpdates: Record<string, unknown> = { ...updates };
+  delete normalizedUpdates.id;
+  delete normalizedUpdates.createdAt;
+  if (updates.question !== undefined) {
+    normalizedUpdates.question = updates.question.trim();
+  }
+  if (updates.explanation !== undefined) {
+    normalizedUpdates.explanation = updates.explanation.trim();
+  }
+  if (updates.category !== undefined) {
+    normalizedUpdates.category = updates.category.trim();
+  }
+  if (updates.options !== undefined) {
+    normalizedUpdates.options = updates.options.map((option) => option.trim());
+  }
   await updateDoc(doc(db, "questions", questionId), {
-    ...updates,
-    question: updates.question?.trim(),
-    explanation: updates.explanation?.trim(),
-    category: updates.category?.trim(),
-    options: updates.options?.map((opt) => opt.trim()),
+    ...normalizedUpdates,
+    updatedAt: serverTimestamp(),
+    ...(updatedBy ? { updatedBy } : {}),
+  });
+}
+
+export async function deleteQuestionInFirestore(
+  questionId: string,
+  courseId: string,
+): Promise<void> {
+  const courseRef = doc(db, "courses", courseId);
+  const questionRef = doc(db, "questions", questionId);
+
+  await runTransaction(db, async (transaction) => {
+    const [courseSnapshot, questionSnapshot] = await Promise.all([
+      transaction.get(courseRef),
+      transaction.get(questionRef),
+    ]);
+    if (!courseSnapshot.exists()) {
+      throw new Error("The selected course no longer exists");
+    }
+    if (!questionSnapshot.exists()) {
+      throw new Error("This question has already been deleted");
+    }
+    const storedCount = courseSnapshot.data().questionCount;
+    const countUpdate =
+      typeof storedCount === "number" && storedCount > 0
+        ? increment(-1)
+        : Math.max(0, (await fetchQuestionCountForCourse(courseId)) - 1);
+    transaction.delete(questionRef);
+    transaction.update(courseRef, { questionCount: countUpdate });
   });
 }
 
@@ -462,6 +658,7 @@ export async function addCourseToFirestore(
     semester: semester.trim(),
     level: level.trim(),
     department: department.trim(),
+    questionCount: 0,
     createdAt: serverTimestamp(),
   });
   return docRef.id;
