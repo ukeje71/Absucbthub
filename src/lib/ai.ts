@@ -8,11 +8,27 @@ export interface AIAnswerResult {
 
 export type QuestionOptionKey = "A" | "B" | "C" | "D" | "E";
 
+export interface ExtractedQuestionFigure {
+  url: string;
+  alt?: string;
+  placement?: string;
+  page?: number;
+  variant?: string;
+}
+
 export interface ExtractedQuestion {
   questionNumber: number;
   questionText: string;
   options: Record<QuestionOptionKey, string | null>;
+  figures?: ExtractedQuestionFigure[];
   flagged?: "duplicate" | "possible missing questions" | "verify formatting";
+}
+
+export interface QuestionExtractionResult {
+  questions: ExtractedQuestion[];
+  summary?: {
+    figureWarnings?: Array<{ questionNumber: number }>;
+  };
 }
 
 export interface QuestionAnswerSuggestion {
@@ -199,7 +215,7 @@ export async function generateAnswerForQuestion(
 
 export async function extractQuestionsFromDocument(
   files: File | File[],
-): Promise<ExtractedQuestion[]> {
+): Promise<QuestionExtractionResult> {
   const fileList = Array.isArray(files) ? files : [files];
   const formData = new FormData();
 
@@ -213,7 +229,7 @@ export async function extractQuestionsFromDocument(
   });
 
   if (Array.isArray(data)) {
-    return data as ExtractedQuestion[];
+    return { questions: data as ExtractedQuestion[] };
   }
 
   if (
@@ -222,7 +238,7 @@ export async function extractQuestionsFromDocument(
     "questions" in data &&
     Array.isArray((data as { questions?: unknown[] }).questions)
   ) {
-    return (data as { questions: ExtractedQuestion[] }).questions;
+    return data as QuestionExtractionResult;
   }
 
   throw new Error("Extraction response was not in the expected format");

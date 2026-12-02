@@ -54,6 +54,7 @@ import {
   deleteCourseFromFirestore,
   updateQuestionInFirestore,
   StoredQuestion,
+  StoredQuestionFigure,
   StoredCourse,
   StoredFaculty,
   StoredDepartment,
@@ -243,6 +244,7 @@ interface AppContextType {
       needsReview?: boolean;
       typeAssumed?: boolean;
       category?: string;
+      figures?: StoredQuestionFigure[];
       examFormat?: "objective" | "theory";
       faculty?: string;
       department?: string;
@@ -1360,6 +1362,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({
       needsReview?: boolean;
       typeAssumed?: boolean;
       category?: string;
+      figures?: StoredQuestionFigure[];
       examFormat?: "objective" | "theory";
       faculty?: string;
       department?: string;

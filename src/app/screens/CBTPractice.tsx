@@ -3,7 +3,10 @@ import { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import { useBlocker, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
-import { StoredQuestion } from "../../lib/questionStorage";
+import type {
+  StoredQuestion,
+  StoredQuestionFigure,
+} from "../../lib/questionStorage";
 import {
   ArrowLeft,
   Bookmark,
@@ -67,6 +70,8 @@ export function CBTPractice() {
   const [showFinishDialog, setShowFinishDialog] = useState(false);
   const [answerPending, setAnswerPending] = useState(false);
   const [revealedAnswers, setRevealedAnswers] = useState<number[]>([]);
+  const [zoomedFigure, setZoomedFigure] =
+    useState<StoredQuestionFigure | null>(null);
 
   // Auth redirect
   useEffect(() => {
@@ -176,6 +181,9 @@ export function CBTPractice() {
   }
 
   const currentQuestion = questions[currentQuestionIndex];
+  const questionFigures = (currentQuestion.figures ?? []).filter(
+    (figure) => (figure.placement ?? "question") === "question",
+  );
   const answeredCount = Object.keys(selectedAnswers).length;
   const progressPercentage = (answeredCount / questions.length) * 100;
 
@@ -413,6 +421,31 @@ export function CBTPractice() {
             </p>
           </Card>
 
+          {questionFigures.length > 0 && (
+            <div className="mb-6 flex max-w-full flex-wrap gap-3">
+              {questionFigures.map((figure, index) => (
+                <button
+                  key={`${figure.url}-${index}`}
+                  type="button"
+                  onClick={() => setZoomedFigure(figure)}
+                  aria-label={`Zoom in on ${figure.alt || "question diagram"}`}
+                  className={`inline-flex max-w-full items-center justify-center overflow-hidden rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                    figure.variant === "color" ? "bg-white p-2" : ""
+                  }`}
+                >
+                  <img
+                    src={figure.url}
+                    alt={figure.alt || "Question diagram"}
+                    loading="lazy"
+                    className={`block h-auto max-h-56 max-w-full object-contain ${
+                      figure.variant === "ink" ? "dark:invert" : ""
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
           {currentQuestion.type !== "theory" && (
           <div className="space-y-3">
             {currentQuestion.options
@@ -422,11 +455,10 @@ export function CBTPractice() {
               const isSelected =
                 selectedAnswers[currentQuestionIndex] === index;
               const optionLabel = String.fromCharCode(65 + index);
-              return (
+              const answerButton = (
                 <button
-                  key={index}
                   onClick={() => handleAnswerSelect(index)}
-                  className={`w-full text-left p-4 rounded-sm border-2 transition-all ${
+                  className={`w-full min-w-0 text-left p-4 rounded-sm border-2 transition-all ${
                     isSelected
                       ? "bg-primary/10 border-primary text-white"
                       : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-700"
@@ -438,9 +470,43 @@ export function CBTPractice() {
                     >
                       {optionLabel}
                     </div>
-                    <span className="flex-1 pt-1">{option}</span>
+                    <span className="min-w-0 flex-1 pt-1">{option}</span>
                   </div>
                 </button>
+              );
+              const optionFigures = (currentQuestion.figures ?? []).filter(
+                (figure) => figure.placement === `option ${optionLabel}`,
+              );
+              if (optionFigures.length === 0) {
+                return <div key={index}>{answerButton}</div>;
+              }
+
+              return (
+                <div key={index} className="flex min-w-0 items-center gap-2">
+                  {answerButton}
+                  <div className="flex w-24 max-w-[35%] shrink-0 flex-col gap-2">
+                    {optionFigures.map((figure, figureIndex) => (
+                      <button
+                        key={`${figure.url}-${figureIndex}`}
+                        type="button"
+                        onClick={() => setZoomedFigure(figure)}
+                        aria-label={`Zoom in on ${figure.alt || `option ${optionLabel} diagram`}`}
+                        className={`inline-flex max-w-full items-center justify-center overflow-hidden rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${
+                          figure.variant === "color" ? "bg-white p-1" : ""
+                        }`}
+                      >
+                        <img
+                          src={figure.url}
+                          alt={figure.alt || `Diagram for option ${optionLabel}`}
+                          loading="lazy"
+                          className={`block h-auto max-h-32 max-w-full object-contain ${
+                            figure.variant === "ink" ? "dark:invert" : ""
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -586,6 +652,38 @@ export function CBTPractice() {
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={zoomedFigure !== null}
+        onOpenChange={(open) => {
+          if (!open) setZoomedFigure(null);
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-none p-3 sm:max-w-none sm:p-5">
+          {zoomedFigure && (
+            <>
+              <DialogHeader className="sr-only">
+                <DialogTitle>
+                  {zoomedFigure.alt || "Question diagram"}
+                </DialogTitle>
+              </DialogHeader>
+              <div
+                className={`flex max-h-[calc(100vh-3rem)] max-w-full items-center justify-center overflow-auto rounded-sm ${
+                  zoomedFigure.variant === "color" ? "bg-white p-2" : ""
+                }`}
+              >
+                <img
+                  src={zoomedFigure.url}
+                  alt={zoomedFigure.alt || "Question diagram"}
+                  className={`h-auto max-h-[calc(100vh-4rem)] max-w-full object-contain ${
+                    zoomedFigure.variant === "ink" ? "dark:invert" : ""
+                  }`}
+                />
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={blocker.state === "blocked" || showFinishDialog}

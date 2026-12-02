@@ -283,7 +283,7 @@ export interface StoredQuestion {
 }
 
 export interface StoredQuestionFigure {
-  url?: string;
+  url: string;
   secure_url?: string;
   public_id?: string;
   alt?: string;
@@ -362,6 +362,7 @@ export async function saveQuestionSetToFirestore(
     needsReview?: boolean;
     typeAssumed?: boolean;
     category?: string;
+    figures?: StoredQuestionFigure[];
     examFormat?: "objective" | "theory";
     faculty?: string;
     department?: string;

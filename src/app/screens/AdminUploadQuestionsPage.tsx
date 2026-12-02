@@ -39,6 +39,7 @@ import {
   type ExtractedQuestion,
   type QuestionOptionKey,
 } from "../../lib/ai";
+import type { StoredQuestionFigure } from "../../lib/questionStorage";
 import { AdminPageShell } from "../components/AdminPageShell";
 
 type AiReviewQuestion = {
@@ -53,6 +54,8 @@ type AiReviewQuestion = {
   correctAnswer?: QuestionOptionKey;
   explanation?: string;
   confidence?: "high" | "low";
+  figures?: StoredQuestionFigure[];
+  figureWarning?: boolean;
 };
 
 type QuestionSavePayload = {
@@ -67,6 +70,7 @@ type QuestionSavePayload = {
   needsReview: boolean;
   typeAssumed: boolean;
   category?: string;
+  figures?: StoredQuestionFigure[];
   examFormat: "objective" | "theory";
   faculty: string;
   department: string;
@@ -139,6 +143,7 @@ export function AdminUploadQuestionsPage() {
 
   const normalizeAiQuestion = (
     question: ExtractedQuestion,
+    figureWarning: boolean,
   ): AiReviewQuestion => ({
     id: crypto.randomUUID(),
     questionNumber: question.questionNumber,
@@ -154,6 +159,20 @@ export function AdminUploadQuestionsPage() {
     modelAnswer: "",
     markingPoints: "",
     flagged: question.flagged,
+    ...(question.figures?.length
+      ? {
+          figures: question.figures.map(
+            ({ url, alt, placement, page, variant }) => ({
+              url,
+              ...(alt !== undefined ? { alt } : {}),
+              ...(placement !== undefined ? { placement } : {}),
+              ...(page !== undefined ? { page } : {}),
+              ...(variant !== undefined ? { variant } : {}),
+            }),
+          ),
+        }
+      : {}),
+    figureWarning,
   });
 
   const mapAiQuestionToManual = (question: AiReviewQuestion) => ({
@@ -203,8 +222,18 @@ export function AdminUploadQuestionsPage() {
     setIsProcessingDocument(true);
 
     try {
-      const extractedQuestions = await extractQuestionsFromDocument(fileList);
-      const mappedQuestions = extractedQuestions.map(normalizeAiQuestion);
+      const extraction = await extractQuestionsFromDocument(fileList);
+      const figureWarnings = new Set(
+        (extraction.summary?.figureWarnings ?? []).map(
+          (warning) => warning.questionNumber,
+        ),
+      );
+      const mappedQuestions = extraction.questions.map((question) =>
+        normalizeAiQuestion(
+          question,
+          figureWarnings.has(question.questionNumber),
+        ),
+      );
       setAiReviewQuestions(mappedQuestions);
       setSelectedReviewQuestionIds([]);
       setAiAnswerNotice("");
@@ -478,6 +507,7 @@ export function AdminUploadQuestionsPage() {
         needsReview: questionIssues.length > 0,
         typeAssumed: Boolean(assumedType),
         category: "AI reviewed",
+        ...(question.figures?.length ? { figures: question.figures } : {}),
         examFormat: type,
         faculty: selectedFacultyId,
         department: selectedDepartmentId,
@@ -1259,6 +1289,53 @@ export function AdminUploadQuestionsPage() {
                       rows={4}
                       className="w-full resize-y rounded-sm border border-[#D7E4E8] bg-white p-3 text-sm text-[#1B4D5C]"
                     />
+
+                    {question.figures && question.figures.length > 0 && (
+                      <div className="flex flex-wrap gap-3">
+                        {question.figures.map((figure, index) => (
+                          <div
+                            key={`${figure.url}-${index}`}
+                            className="flex flex-col items-start gap-1"
+                          >
+                            <img
+                              src={figure.url}
+                              alt={figure.alt || `Figure for question ${question.questionNumber}`}
+                              loading="lazy"
+                              className="h-auto max-w-full rounded-sm border border-[#D7E4E8] bg-white object-contain"
+                              style={{ width: 160 }}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setAiReviewQuestions((previous) =>
+                                  previous.map((item) =>
+                                    item.id === question.id
+                                      ? {
+                                          ...item,
+                                          figures: item.figures?.filter(
+                                            (_, figureIndex) =>
+                                              figureIndex !== index,
+                                          ),
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {question.figureWarning && (
+                      <p className="text-xs font-medium text-amber-700">
+                        Figure may be missing
+                      </p>
+                    )}
 
                     {question.type === "objective" && (
                       <div className="grid gap-3 md:grid-cols-2">
