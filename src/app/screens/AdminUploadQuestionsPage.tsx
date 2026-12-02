@@ -902,13 +902,23 @@ export function AdminUploadQuestionsPage() {
               <Label>Department</Label>
               <Select
                 value={selectedDepartmentId}
-                onValueChange={setSelectedDepartmentId}
+                onValueChange={(departmentId) => {
+                  setSelectedDepartmentId(departmentId);
+                  setSelectedCourse("");
+                }}
+                disabled={!selectedFacultyId}
               >
                 <SelectTrigger className="h-11 border-[#D7E4E8] bg-white text-[#1B4D5C]">
-                  <SelectValue placeholder="Choose department" />
+                  <SelectValue
+                    placeholder={
+                      selectedFacultyId
+                        ? "Choose department"
+                        : "Select a faculty first"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  {departments.map((dept: any) => (
+                  {availableDepartments.map((dept: any) => (
                     <SelectItem key={dept.id} value={dept.id}>
                       {dept.name}
                     </SelectItem>
@@ -919,12 +929,16 @@ export function AdminUploadQuestionsPage() {
 
             <div className="space-y-2">
               <Label>Course</Label>
-              <Select value={selectedCourse} onValueChange={setSelectedCourse}>
+              <Select
+                value={selectedCourse}
+                onValueChange={setSelectedCourse}
+                disabled={!selectedFacultyId || !selectedDepartmentId}
+              >
                 <SelectTrigger className="h-11 border-[#D7E4E8] bg-white text-[#1B4D5C]">
                   <SelectValue placeholder="Choose a course" />
                 </SelectTrigger>
                 <SelectContent>
-                  {courses.map((course: any) => (
+                  {availableCourses.map((course: any) => (
                     <SelectItem key={course.id} value={course.id}>
                       {course.code} - {course.title}
                     </SelectItem>

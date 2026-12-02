@@ -3,6 +3,7 @@ import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Download, Check, AlertCircle } from "lucide-react";
 import { showAppSuccess, showError } from "../components/AppAlert";
+import { getMainCourses } from "../../lib/courseDedupe";
 
 export function DepartmentCourses() {
   const { departmentId } = useParams<{ departmentId: string }>();
@@ -35,13 +36,13 @@ export function DepartmentCourses() {
     return <Navigate to="/library" replace />;
   }
 
-  const departmentCourses = courses.filter(
+  const departmentCourses = getMainCourses(courses.filter(
     (c) =>
       (c.department === departmentId ||
         c.borrowedDepartments?.includes(departmentId || "")) &&
       (!courseFilter.level || c.level === courseFilter.level) &&
       (!courseFilter.semester || c.semester === courseFilter.semester),
-  );
+  ));
 
   const handleDownloadClick = async (courseId: string) => {
     setStatus((s) => ({ ...s, [courseId]: "downloading" }));
@@ -70,6 +71,9 @@ export function DepartmentCourses() {
           </h1>
           <p className="text-zinc-400 text-sm mb-6">
             Select a course. Once downloaded, it's fully available offline
+            {" · "}
+            {departmentCourses.length}{" "}
+            {departmentCourses.length === 1 ? "course" : "courses"}
           </p>
 
           <div className="space-y-3">
