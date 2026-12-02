@@ -1,0 +1,56 @@
+{
+  "scenarios": {
+    "objective": {
+      "questions": [
+        { "questionNumber": 1, "type": "objective", "correctAnswer": "C" },
+        { "questionNumber": 2, "type": "objective", "correctAnswer": "C" },
+        { "questionNumber": 3, "type": "objective", "correctAnswer": "B" },
+        { "questionNumber": 4, "type": "objective", "correctAnswer": "A" },
+        { "questionNumber": 5, "type": "objective", "correctAnswer": "B" },
+        { "questionNumber": 6, "type": "objective", "correctAnswer": "A" },
+        { "questionNumber": 7, "type": "objective", "correctAnswer": "C" },
+        { "questionNumber": 8, "type": "objective", "correctAnswer": "B" },
+        { "questionNumber": 9, "type": "objective", "correctAnswer": "B" },
+        { "questionNumber": 10, "type": "objective", "correctAnswer": "B" }
+      ]
+    },
+    "theory": {
+      "questions": [
+        {
+          "questionNumber": 1,
+          "type": "theory",
+          "requiredPhrases": [
+            "visual board",
+            "to do",
+            "in progress",
+            "done",
+            "work in progress limit",
+            "software development",
+            "manufacturing",
+            "marketing"
+          ]
+        },
+        {
+          "questionNumber": 2,
+          "type": "theory",
+          "requiredPhrases": [
+            "scope",
+            "time",
+            "cost",
+            "quality"
+          ]
+        },
+        {
+          "questionNumber": 3,
+          "type": "theory",
+          "requiredPhrases": [
+            "initiation",
+            "planning",
+            "execution",
+            "closing"
+          ]
+        }
+      ]
+    }
+  }
+}

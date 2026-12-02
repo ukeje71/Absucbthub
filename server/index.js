@@ -3,7 +3,7 @@ import cors from 'cors';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
 import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
@@ -64,7 +64,11 @@ const MAX_RETRIES_PER_MODEL = readPositiveInteger(
 );
 const THEORY_MAX_TOKENS = readPositiveInteger(
   process.env.THEORY_MAX_TOKENS,
-  16000,
+  4000,
+);
+const THEORY_RETRY_MAX_TOKENS = readPositiveInteger(
+  process.env.THEORY_RETRY_MAX_TOKENS,
+  8000,
 );
 const MAX_FIGURE_PAGES = readPositiveInteger(process.env.MAX_FIGURE_PAGES, 30);
 const FIGURE_MAX_BYTES = readPositiveInteger(
@@ -124,6 +128,25 @@ function errorDetail(error) {
 
 function logServerError(context, error) {
   console.error(`${context}: ${errorDetail(error)}`);
+}
+
+function logAiTiming({
+  stage,
+  provider,
+  model,
+  key,
+  startedAt,
+  finishReason,
+  usage = {},
+  error,
+}) {
+  const promptTokens = usage.prompt_tokens ?? usage.promptTokenCount ?? 'unknown';
+  const completionTokens =
+    usage.completion_tokens ?? usage.candidatesTokenCount ?? 'unknown';
+  const totalTokens = usage.total_tokens ?? usage.totalTokenCount ?? 'unknown';
+  console.info(
+    `AI timing stage=${stage} provider=${provider} model=${model} key=${key.name} elapsed_ms=${Date.now() - startedAt} finish_reason=${finishReason ?? 'unknown'} prompt_tokens=${promptTokens} completion_tokens=${completionTokens} total_tokens=${totalTokens} outcome=${error ? 'error' : 'success'}`,
+  );
 }
 
 const ERROR_CATALOG = {
@@ -287,11 +310,12 @@ class KeyPool {
     }
   }
 
-  async call(request, label) {
+  async call(request, label, benchmarkMetrics = null) {
     if (this.entries.length === 0 || !this.hasEnabledKeys) {
       this.failUnavailable();
     }
 
+    let requestAttempts = 0;
     for (let pass = 0; pass < 2; pass += 1) {
       const startIndex =
         this.lastSuccessfulIndex < 0
@@ -311,6 +335,10 @@ class KeyPool {
       for (const { entry, index } of available) {
         entry.lastUsed = Date.now();
         try {
+          requestAttempts += 1;
+          if (requestAttempts > 1 && benchmarkMetrics) {
+            benchmarkMetrics.retries += 1;
+          }
           const result = await request(entry);
           entry.failureCount = 0;
           entry.lastUsed = Date.now();
@@ -1064,11 +1092,19 @@ function parseExtractionResponse(response, label) {
   }
 }
 
-async function withJsonOutputRetries(pool, request, parse, label, retries = 2) {
+async function withJsonOutputRetries(
+  pool,
+  request,
+  parse,
+  label,
+  retries = 2,
+  benchmarkMetrics = null,
+) {
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt += 1) {
     try {
-      const output = await pool.call(request, label);
+      if (attempt > 0 && benchmarkMetrics) benchmarkMetrics.retries += 1;
+      const output = await pool.call(request, label, benchmarkMetrics);
       return parse(output);
     } catch (error) {
       lastError = error;
@@ -1130,31 +1166,57 @@ function buildExtractionPrompt(pageRangeText = '') {
 }
 
 async function generateGeminiExtraction(key, modelName, fileBuffer, mimeType, pageRangeText) {
-  const model = getModel(key, modelName);
-  const result = await model.generateContent({
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: buildExtractionPrompt(pageRangeText) },
-          { inlineData: { mimeType, data: fileBuffer.toString('base64') } },
-        ],
+  const startedAt = Date.now();
+  let finishReason = null;
+  let usage = {};
+  let error;
+  try {
+    const model = getModel(key, modelName);
+    const result = await model.generateContent({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: buildExtractionPrompt(pageRangeText) },
+            { inlineData: { mimeType, data: fileBuffer.toString('base64') } },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: extractionSchema,
       },
-    ],
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseSchema: extractionSchema,
-    },
-  });
-  return {
-    text: result.response.text(),
-    finishReason: result.response.candidates?.[0]?.finishReason ?? null,
-  };
+    });
+    finishReason = result.response.candidates?.[0]?.finishReason ?? null;
+    usage = result.response.usageMetadata || {};
+    return {
+      text: result.response.text(),
+      finishReason,
+    };
+  } catch (caughtError) {
+    error = caughtError;
+    throw caughtError;
+  } finally {
+    logAiTiming({
+      stage: 'extraction',
+      provider: 'Gemini',
+      model: modelName,
+      key,
+      startedAt,
+      finishReason,
+      usage,
+      error,
+    });
+  }
 }
 
 async function callOpenRouter(prompt, key, options = {}) {
   const model = options.model || openRouterModel;
   const maxTokens = options.maxTokens;
+  const startedAt = Date.now();
+  let finishReason = null;
+  let usage = {};
+  let error;
   const requestBody = {
     model,
     messages: options.system
@@ -1168,39 +1230,58 @@ async function callOpenRouter(prompt, key, options = {}) {
   if (maxTokens) requestBody.max_tokens = maxTokens;
   if (options.reasoning) requestBody.reasoning = options.reasoning;
 
-  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key.value}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(requestBody),
-  });
-
-  if (!response.ok) throw await providerResponseError(response, 'OpenRouter');
-
-  let completion;
   try {
-    completion = await response.json();
-  } catch (error) {
-    const wrapped = new Error(`OpenRouter returned invalid response JSON: ${error.message}`);
-    wrapped.statusCode = 502;
-    throw wrapped;
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key.value}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    if (!response.ok) throw await providerResponseError(response, 'OpenRouter');
+
+    let completion;
+    try {
+      completion = await response.json();
+    } catch (caughtError) {
+      const wrapped = new Error(
+        `OpenRouter returned invalid response JSON: ${caughtError.message}`,
+      );
+      wrapped.statusCode = 502;
+      throw wrapped;
+    }
+    const choice = completion.choices?.[0];
+    finishReason = choice?.finish_reason ?? null;
+    usage = completion.usage || {};
+    return {
+      content: choice?.message?.content ?? '',
+      finishReason,
+      usage,
+    };
+  } catch (caughtError) {
+    error = caughtError;
+    throw caughtError;
+  } finally {
+    logAiTiming({
+      stage: options.stage || 'answer',
+      provider: 'OpenRouter',
+      model,
+      key,
+      startedAt,
+      finishReason,
+      usage,
+      error,
+    });
   }
-  const choice = completion.choices?.[0];
-  const finishReason = choice?.finish_reason ?? null;
-  const usage = completion.usage || {};
-  console.info(
-    `OpenRouter call: model=${model} finish_reason=${finishReason ?? 'unknown'} prompt_tokens=${usage.prompt_tokens ?? 'unknown'} completion_tokens=${usage.completion_tokens ?? 'unknown'} total_tokens=${usage.total_tokens ?? 'unknown'}`,
-  );
-  return {
-    content: choice?.message?.content ?? '',
-    finishReason,
-    usage,
-  };
 }
 
 async function callGeminiAnswer(prompt, key, modelName, options = {}) {
+  const startedAt = Date.now();
+  let finishReason = null;
+  let usage = {};
+  let error;
   const requestBody = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: {
@@ -1213,81 +1294,128 @@ async function callGeminiAnswer(prompt, key, modelName, options = {}) {
     };
   }
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'x-goog-api-key': key.value,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
-    },
-  );
-  if (!response.ok) throw await providerResponseError(response, 'Gemini');
-
-  let completion;
   try {
-    completion = await response.json();
-  } catch (error) {
-    const wrapped = new Error(`Gemini returned invalid response JSON: ${error.message}`);
-    wrapped.statusCode = 502;
-    throw wrapped;
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'x-goog-api-key': key.value,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+      },
+    );
+    if (!response.ok) throw await providerResponseError(response, 'Gemini');
+
+    let completion;
+    try {
+      completion = await response.json();
+    } catch (caughtError) {
+      const wrapped = new Error(
+        `Gemini returned invalid response JSON: ${caughtError.message}`,
+      );
+      wrapped.statusCode = 502;
+      throw wrapped;
+    }
+    const candidate = completion.candidates?.[0];
+    finishReason = candidate?.finishReason ?? null;
+    usage = completion.usageMetadata || {};
+    return {
+      content: (candidate?.content?.parts || [])
+        .map((part) => part.text || '')
+        .join(''),
+      finishReason: finishReason === 'MAX_TOKENS' ? 'length' : finishReason,
+      usage,
+    };
+  } catch (caughtError) {
+    error = caughtError;
+    throw caughtError;
+  } finally {
+    logAiTiming({
+      stage: options.stage || 'answer',
+      provider: 'Gemini',
+      model: modelName,
+      key,
+      startedAt,
+      finishReason,
+      usage,
+      error,
+    });
   }
-  const candidate = completion.candidates?.[0];
-  const finishReason = candidate?.finishReason ?? null;
-  console.info(
-    `Gemini call: model=${modelName} finish_reason=${finishReason ?? 'unknown'}`,
-  );
-  return {
-    content: (candidate?.content?.parts || [])
-      .map((part) => part.text || '')
-      .join(''),
-    finishReason: finishReason === 'MAX_TOKENS' ? 'length' : finishReason,
-  };
 }
 
 async function extractWithOpenRouter(key, fileBuffer, mimeType, pageRangeText = '') {
+  const startedAt = Date.now();
+  let finishReason = null;
+  let usage = {};
+  let error;
   const dataUrl = `data:${mimeType};base64,${fileBuffer.toString('base64')}`;
   const filePart = mimeType.includes('pdf')
     ? { type: 'file', file: { filename: 'paper.pdf', file_data: dataUrl } }
     : { type: 'image_url', image_url: { url: dataUrl } };
-  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${key.value}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: openRouterVisionModel,
-      messages: [
-        {
-          role: 'user',
-          content: [{ type: 'text', text: buildExtractionPrompt(pageRangeText) }, filePart],
-        },
-      ],
-      temperature: 0.1,
-    }),
-    signal: AbortSignal.timeout(120000),
-  });
-
-  if (!response.ok) throw await providerResponseError(response, 'OpenRouter');
-
-  let completion;
   try {
-    completion = await response.json();
-  } catch (error) {
-    const wrapped = new Error(`OpenRouter returned invalid response JSON: ${error.message}`);
-    wrapped.statusCode = 502;
-    throw wrapped;
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${key.value}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: openRouterVisionModel,
+        messages: [
+          {
+            role: 'user',
+            content: [{ type: 'text', text: buildExtractionPrompt(pageRangeText) }, filePart],
+          },
+        ],
+        temperature: 0.1,
+      }),
+      signal: AbortSignal.timeout(120000),
+    });
+
+    if (!response.ok) throw await providerResponseError(response, 'OpenRouter');
+
+    let completion;
+    try {
+      completion = await response.json();
+    } catch (caughtError) {
+      const wrapped = new Error(
+        `OpenRouter returned invalid response JSON: ${caughtError.message}`,
+      );
+      wrapped.statusCode = 502;
+      throw wrapped;
+    }
+    finishReason = completion.choices?.[0]?.finish_reason ?? null;
+    usage = completion.usage || {};
+    return {
+      text: completion.choices?.[0]?.message?.content ?? '',
+      finishReason,
+    };
+  } catch (caughtError) {
+    error = caughtError;
+    throw caughtError;
+  } finally {
+    logAiTiming({
+      stage: 'extraction',
+      provider: 'OpenRouter',
+      model: openRouterVisionModel,
+      key,
+      startedAt,
+      finishReason,
+      usage,
+      error,
+    });
   }
-  return {
-    text: completion.choices?.[0]?.message?.content ?? '',
-    finishReason: completion.choices?.[0]?.finish_reason ?? null,
-  };
 }
 
-async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
+async function extractWithFallback(
+  fileBuffer,
+  mimeType,
+  pageRangeText,
+  label,
+  benchmarkMetrics = null,
+) {
   let lastError;
   let emptyError;
   if (!geminiPool.hasEnabledKeys) geminiPool.logUnavailable();
@@ -1301,6 +1429,7 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
         (response) => parseExtractionResponse(response, label),
         `${label} [${modelName}]`,
         MAX_RETRIES_PER_MODEL,
+        benchmarkMetrics,
       );
     } catch (error) {
       if (
@@ -1330,6 +1459,7 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
         (response) => parseExtractionResponse(response, label),
         `${label} [openrouter:${openRouterVisionModel}]`,
         MAX_RETRIES_PER_MODEL,
+        benchmarkMetrics,
       );
     } catch (error) {
       if (
@@ -1355,7 +1485,11 @@ async function extractWithFallback(fileBuffer, mimeType, pageRangeText, label) {
   throw new AllKeysExhausted();
 }
 
-async function answerWithOpenRouter(questions, modelOptionId = 'default') {
+async function answerWithOpenRouter(
+  questions,
+  modelOptionId = 'default',
+  benchmarkMetrics = null,
+) {
   const answers = [];
   const failures = [];
   const skipped = [];
@@ -1403,8 +1537,10 @@ Questions: ${JSON.stringify(batch)}`;
       const result = await answerPool.call(
         (key) => callAnswerModel(objectivePrompt(batch), key, {
           reasoning: { enabled: false },
+          stage: 'objective_answer',
         }),
         `${selectedModel.model} objective answer batch ${batchLabel}`,
+        benchmarkMetrics,
       );
       console.info(
         `Answer model handled: model=${selectedModel.model} type=objective batch=${batchLabel}`,
@@ -1453,42 +1589,33 @@ Questions: ${JSON.stringify(batch)}`;
     while (nextTheoryIndex < pendingTheory.length) {
       const index = nextTheoryIndex++;
       const question = pendingTheory[index];
-      let limit = THEORY_MAX_TOKENS;
+      const firstLimit = THEORY_MAX_TOKENS;
+      let limit = firstLimit;
       let lastReason = 'Theory answer failed';
       try {
         let succeeded = false;
         let lengthRetried = false;
-        let parseRetried = false;
-        let usePlainTextInstruction = false;
         while (!succeeded) {
           const result = await answerPool.call(
             (key) => callAnswerModel(theoryPrompt(question), key, {
-              system:
-                usePlainTextInstruction
-                  ? `${theorySystemPrompt}\nWrite formulas in plain text, for example sin(theta) or x^2. Do not use LaTeX or backslashes.`
-                  : theorySystemPrompt,
+              system: theorySystemPrompt,
               reasoning: { enabled: true },
               maxTokens: limit,
+              stage: 'theory_answer',
             }),
             `${selectedModel.model} theory answer for question ${question.questionNumber}`,
+            benchmarkMetrics,
           );
-          console.info(
-            `Answer model handled: model=${selectedModel.model} type=theory question=${question.questionNumber}`,
-          );
-          usePlainTextInstruction = false;
 
           if (result.finishReason === 'length') {
             lastReason = 'Response stopped at length';
             if (!lengthRetried) {
               lengthRetried = true;
-              if (selectedModel.provider === 'openrouter') {
-                limit *= 2;
-                console.warn(`Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`);
-              } else {
-                console.warn(
-                  `Retrying theory question ${question.questionNumber} with ${selectedModel.model}: ${lastReason}`,
-                );
-              }
+              if (benchmarkMetrics) benchmarkMetrics.retries += 1;
+              limit = Math.min(firstLimit * 2, THEORY_RETRY_MAX_TOKENS);
+              console.warn(
+                `Retrying theory question ${question.questionNumber}: first_limit=${firstLimit} retry_limit=${limit}`,
+              );
               continue;
             }
             throw new Error(lastReason);
@@ -1510,17 +1637,15 @@ Questions: ${JSON.stringify(batch)}`;
               explanation,
               confidence: parsed.confidence === 'low' ? 'low' : 'high',
             });
+            const completionTokens =
+              result.usage?.completion_tokens ??
+              result.usage?.candidatesTokenCount;
+            console.info(
+              `Theory answer succeeded for question ${question.questionNumber}: finish_reason=${result.finishReason ?? 'unknown'}${completionTokens == null ? '' : ` completion_tokens=${completionTokens}`}`,
+            );
             succeeded = true;
           } catch (error) {
             lastReason = error?.message || 'Theory answer failed';
-            if (!parseRetried) {
-              parseRetried = true;
-              usePlainTextInstruction = true;
-              console.warn(
-                `Retrying theory question ${question.questionNumber} with max_tokens=${limit}: ${lastReason}`,
-              );
-              continue;
-            }
             throw error;
           }
         }
@@ -1573,7 +1698,7 @@ function createSemaphore(limit) {
 
 const runExtractionJob = createSemaphore(extractionJobLimit);
 
-async function runExtraction(files) {
+async function runExtraction(files, benchmarkMetrics = null) {
   const chunkProgress = [];
   const failedChunks = [];
   const chunkResults = [];
@@ -1596,9 +1721,19 @@ async function runExtraction(files) {
           ? `Focus on pages ${startPage}-${endPage} of this file. Ignore other pages unless needed.`
           : 'Process the full file.';
       const label = `${fileName} p${startPage}-${endPage}`;
+      const chunkStartedAt = Date.now();
+      let chunkQuestions = 0;
+      let chunkOutcome = 'success';
 
       try {
-        const questions = await extractWithFallback(file.buffer, mimeType, pageRangeText, label);
+        const questions = await extractWithFallback(
+          file.buffer,
+          mimeType,
+          pageRangeText,
+          label,
+          benchmarkMetrics,
+        );
+        chunkQuestions = questions.length;
         chunkResults.push(
           ...questions.map((question) => ({
             ...question,
@@ -1607,6 +1742,8 @@ async function runExtraction(files) {
         );
         chunkProgress.push({ fileName, startPage, endPage, extracted: questions.length });
       } catch (error) {
+        chunkOutcome = 'error';
+        if (benchmarkMetrics) benchmarkMetrics.extractionFailures += 1;
         logServerError(`Chunk failed: ${label}`, error);
         if (error instanceof ApiError && error.code === 'EXTRACTION_EMPTY') {
           emptyChunkCount += 1;
@@ -1619,6 +1756,13 @@ async function runExtraction(files) {
           endPage,
           error: getPublicError(error).message,
         });
+      } finally {
+        const keyNames = [
+          ...new Set([...geminiKeys, ...openRouterKeys].map((key) => key.name)),
+        ];
+        console.info(
+          `AI timing stage=extraction_chunk provider=multi model=multiple key=${keyNames.join('|') || 'none'} elapsed_ms=${Date.now() - chunkStartedAt} finish_reason=not_applicable prompt_tokens=unknown completion_tokens=unknown total_tokens=unknown questions_returned=${chunkQuestions} outcome=${chunkOutcome}`,
+        );
       }
     }
   }
@@ -2062,8 +2206,12 @@ app.use((error, _req, res, next) => {
   return sendApiError(res, error);
 });
 
-app.listen(PORT, () => {
-  console.log(`Arcada AI backend running on port ${PORT}`);
-  console.log(`GEMINI_API_KEY count: ${geminiKeys.length}`);
-  console.log(`OPENROUTER_API_KEY count: ${openRouterKeys.length}`);
-});
+export { answerWithOpenRouter, runExtraction };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(PORT, () => {
+    console.log(`Arcada AI backend running on port ${PORT}`);
+    console.log(`GEMINI_API_KEY count: ${geminiKeys.length}`);
+    console.log(`OPENROUTER_API_KEY count: ${openRouterKeys.length}`);
+  });
+}

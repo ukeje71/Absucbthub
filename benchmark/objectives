@@ -1,0 +1,58 @@
+const englishobj = "../public/gst102-english24-25-1.jpg";
+const theoryobj = "../public/ams104II-project-mgt-24-25-2.jpg";
+const answers = {
+  "1": "c", "2": "c", "3": "b", "4": "a", "5": "b","6": "a", "7": "c", "8": "b", "9": "b", "10": "b", 
+
+};
+
+ "theory": [
+    {
+      "source_question": "1(a)",
+      "question": "Explain in simple terms the Kanban project management technique and mention three areas it can be applied.",
+      "answer": {
+        "explanation": "Kanban is a visual way to manage work. Tasks are written on cards and placed on a board with columns such as To Do, In Progress, and Done. Work moves from left to right as it progresses. Teams limit how many tasks can be in progress at once (called a work-in-progress limit), which keeps the team focused and shows bottlenecks quickly.",
+        "areas_of_application": [
+          "Software development and IT support, for tracking tickets and feature work",
+          "Manufacturing and operations, for managing production flow and inventory",
+          "Marketing and content creation, for tracking campaigns and publishing schedules"
+        ]
+      },
+      "confidence": "high"
+    },
+    {
+      "source_question": "2(a)",
+      "question": "Write a short note on the triple constraints of project management.",
+      "answer": {
+        "explanation": "The triple constraint, also called the iron triangle, describes three limits that every project must balance: scope, time, and cost. Scope is the work that must be delivered. Time is the schedule for delivering it. Cost is the budget for resources. Changing one usually affects the others. For example, adding scope may need more time or money, and cutting the budget may reduce scope or extend the schedule. Quality is often shown at the centre of the triangle, because poor balance among the three usually harms quality."
+      },
+      "confidence": "high"
+    },
+    {
+      "source_question": "3(a)",
+      "question": "Elaborate on the four phases of a project life cycle.",
+      "answer": {
+        "explanation": "A project life cycle usually has four phases.",
+        "phases": [
+          {
+            "name": "Initiation",
+            "description": "The project is defined and approved. The business need, objectives, and feasibility are identified, and a project sponsor and initial budget are confirmed."
+          },
+          {
+            "name": "Planning",
+            "description": "The scope, schedule, budget, resources, risks, and communication plan are developed in detail. This phase gives the team a roadmap for the work."
+          },
+          {
+            "name": "Execution",
+            "description": "The planned work is carried out. Team members deliver the outputs, and progress is monitored and controlled against the plan, with changes managed as they arise."
+          },
+          {
+            "name": "Closing",
+            "description": "The deliverables are handed over and accepted. Records are archived, contracts are closed, lessons learned are documented, and the team is released."
+          }
+        ]
+      },
+      "confidence": "high",
+      "note": "Some textbooks name the phases differently, such as conception, planning, implementation, and termination. Use the terms from your course notes if they differ."
+    }
+  ];
+ 
