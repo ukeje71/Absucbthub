@@ -32,22 +32,59 @@ function sameValue(left, right) {
   return left === right;
 }
 
-function copiedCourseId(sourceCourseId, departmentId) {
-  const hash = createHash('sha256')
-    .update(`${sourceCourseId}:${departmentId}`)
-    .digest('hex')
-    .slice(0, 32);
-  return `copy_${hash}`;
+function normalizedCourseCode(code) {
+  return String(code || '').trim().toUpperCase().replace(/\s+/g, '');
 }
 
-async function findExistingCopy(firestore, sourceCourseId, departmentId) {
+function normalizedCourseLevel(level) {
+  return String(level || '')
+    .trim()
+    .replace(/\s*Level$/i, '')
+    .toUpperCase();
+}
+
+function normalizedCourseSemester(semester) {
+  return String(semester || '')
+    .trim()
+    .replace(/\s+Semester$/i, '')
+    .toUpperCase();
+}
+
+function courseIdentity(course) {
+  return JSON.stringify([
+    course.department,
+    normalizedCourseCode(course.code),
+    normalizedCourseLevel(course.level),
+    normalizedCourseSemester(course.semester),
+  ]);
+}
+
+function courseDocumentId(course) {
+  return `course_${createHash('sha256')
+    .update(courseIdentity(course))
+    .digest('hex')
+    .slice(0, 32)}`;
+}
+
+async function findDuplicateCourse(firestore, course) {
   const snapshot = await firestore
     .collection('courses')
-    .where('copiedFrom', '==', sourceCourseId)
+    .where('department', '==', course.department)
     .get();
+  const identity = courseIdentity(course);
   return snapshot.docs.find(
-    (document) => document.data().department === departmentId,
+    (document) => courseIdentity(document.data()) === identity,
   );
+}
+
+function duplicateCourseError(course, existing, departmentName) {
+  const data = existing.data();
+  const error = new Error(
+    `${departmentName} already has ${data.code || course.code} — ${data.title || 'this course'} (${data.level} Level, ${data.semester}).`,
+  );
+  error.statusCode = 409;
+  error.errorCode = 'COURSE_DUPLICATE';
+  return error;
 }
 
 async function createOrResumeCopy(
@@ -56,13 +93,6 @@ async function createOrResumeCopy(
   sourceCourseData,
   departmentId,
 ) {
-  const existing = await findExistingCopy(
-    firestore,
-    sourceCourseId,
-    departmentId,
-  );
-  if (existing) return existing.ref;
-
   const departmentSnapshot = await firestore
     .collection('departments')
     .doc(departmentId)
@@ -78,14 +108,20 @@ async function createOrResumeCopy(
     .where('courseId', '==', sourceCourseId);
   const countSnapshot = await sourceQuestions.count().get();
   const totalQuestionCount = countSnapshot.data().count;
-  const destinationRef = firestore
-    .collection('courses')
-    .doc(copiedCourseId(sourceCourseId, departmentId));
-  const destinationData = {
+  const destinationCourse = {
     ...sourceCourseData,
     department: departmentId,
+  };
+  const destinationRef = firestore
+    .collection('courses')
+    .doc(courseDocumentId(destinationCourse));
+  const destinationData = {
+    ...destinationCourse,
     faculty: departmentSnapshot.data().facultyId,
     copiedFrom: sourceCourseId,
+    copiedFromDepartment: sourceCourseData.department,
+    normalizedCode: normalizedCourseCode(sourceCourseData.code),
+    courseIdentity: courseIdentity(destinationCourse),
     questionCount: 0,
     copyStatus: 'copying',
     copyCursor: null,
@@ -97,6 +133,15 @@ async function createOrResumeCopy(
     const destinationSnapshot = await transaction.get(destinationRef);
     if (!destinationSnapshot.exists) {
       transaction.create(destinationRef, destinationData);
+    } else if (
+      destinationSnapshot.data().copyStatus !== 'copying' ||
+      destinationSnapshot.data().copiedFrom !== sourceCourseId
+    ) {
+      throw duplicateCourseError(
+        destinationCourse,
+        destinationSnapshot,
+        departmentSnapshot.data().name || departmentId,
+      );
     }
   });
   return destinationRef;
@@ -268,6 +313,174 @@ export function makeAdminContentRouter({
     requireAdminRole,
   ];
 
+  router.post('/courses', ...adminOnly, async (req, res) => {
+    const { code, title, semester, level, department } = req.body || {};
+    if (
+      typeof code !== 'string' ||
+      !code.trim() ||
+      typeof title !== 'string' ||
+      !title.trim() ||
+      typeof semester !== 'string' ||
+      !semester.trim() ||
+      typeof level !== 'string' ||
+      !level.trim() ||
+      !isDocumentId(department)
+    ) {
+      return res.status(400).json({
+        error: 'Enter a course code, title, semester, level, and department.',
+        errorCode: 'BAD_REQUEST',
+      });
+    }
+
+    try {
+      const departmentSnapshot = await firestore
+        .collection('departments')
+        .doc(department)
+        .get();
+      if (!departmentSnapshot.exists) {
+        return res.status(400).json({
+          error: 'The selected department could not be found.',
+          errorCode: 'BAD_REQUEST',
+        });
+      }
+      const course = {
+        code: code.trim(),
+        title: title.trim(),
+        semester: semester.trim(),
+        level: level.trim(),
+        department,
+      };
+      const existing = await findDuplicateCourse(firestore, course);
+      if (existing) {
+        throw duplicateCourseError(
+          course,
+          existing,
+          departmentSnapshot.data().name || department,
+        );
+      }
+
+      const courseRef = firestore
+        .collection('courses')
+        .doc(courseDocumentId(course));
+      await firestore.runTransaction(async (transaction) => {
+        const current = await transaction.get(courseRef);
+        if (current.exists) {
+          throw duplicateCourseError(
+            course,
+            current,
+            departmentSnapshot.data().name || department,
+          );
+        }
+        transaction.create(courseRef, {
+          ...course,
+          faculty: departmentSnapshot.data().facultyId,
+          normalizedCode: normalizedCourseCode(course.code),
+          courseIdentity: courseIdentity(course),
+          questionCount: 0,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      });
+      return res.status(201).json({ courseId: courseRef.id });
+    } catch (error) {
+      if (error.statusCode === 409) {
+        return res.status(409).json({
+          error: error.message,
+          errorCode: 'COURSE_DUPLICATE',
+        });
+      }
+      console.error('Admin course creation failed:', error);
+      return res.status(Number(error.statusCode) || 500).json({
+        error:
+          error.statusCode === 400
+            ? error.message
+            : 'The course could not be added. Please retry.',
+        errorCode: error.statusCode === 400 ? 'BAD_REQUEST' : 'SERVER_ERROR',
+      });
+    }
+  });
+
+  router.get('/courses/duplicates', ...adminOnly, async (_req, res) => {
+    try {
+      const [courseSnapshot, departmentSnapshot] = await Promise.all([
+        firestore.collection('courses').get(),
+        firestore.collection('departments').get(),
+      ]);
+      const departmentNames = new Map(
+        departmentSnapshot.docs.map((document) => [
+          document.id,
+          document.data().name || document.id,
+        ]),
+      );
+      const groups = new Map();
+      courseSnapshot.docs.forEach((document) => {
+        const course = document.data();
+        const identity = courseIdentity(course);
+        const group = groups.get(identity) || [];
+        group.push({ id: document.id, ...course });
+        groups.set(identity, group);
+      });
+      const duplicates = await Promise.all(
+        [...groups.values()]
+          .filter((group) => group.length > 1)
+          .map(async (group) => {
+            const questionSets = await Promise.all(
+              group.map(async (course) => {
+                const questions = await firestore
+                  .collection('questions')
+                  .where('courseId', '==', course.id)
+                  .get();
+                return questions.docs
+                  .map((question) => {
+                    const data = question.data();
+                    return JSON.stringify({
+                      year: data.year || '',
+                      questionNumber: data.questionNumber ?? null,
+                      question: data.question || '',
+                      options: data.options || [],
+                      correctAnswer: data.correctAnswer ?? null,
+                      explanation: data.explanation || '',
+                      type: data.type || data.examFormat || 'objective',
+                      modelAnswer: data.modelAnswer || '',
+                      markingPoints: data.markingPoints || '',
+                      figures: data.figures || [],
+                    });
+                  })
+                  .sort();
+              }),
+            );
+            const firstSet = JSON.stringify(questionSets[0]);
+            return {
+              key: courseIdentity(group[0]),
+              departmentId: group[0].department,
+              departmentName:
+                departmentNames.get(group[0].department) ||
+                group[0].department ||
+                'Unknown department',
+              code: group[0].code || '',
+              level: group[0].level || '',
+              semester: group[0].semester || '',
+              differentQuestions: questionSets.some(
+                (set) => JSON.stringify(set) !== firstSet,
+              ),
+              courses: group.map((course, index) => ({
+                id: course.id,
+                title: course.title || '',
+                questionCount: questionSets[index].length,
+                copiedFrom: course.copiedFrom || null,
+              })),
+            };
+          }),
+      );
+      return res.json({ duplicates });
+    } catch (error) {
+      console.error('Admin course duplicate review failed:', error);
+      return res.status(500).json({
+        error: 'Existing course duplicates could not be listed.',
+        errorCode: 'SERVER_ERROR',
+      });
+    }
+  });
+
   router.post('/courses/:courseId/copy', ...adminOnly, async (req, res) => {
     const { courseId } = req.params;
     const targetDepartmentIds = req.body?.targetDepartmentIds;
@@ -324,34 +537,38 @@ export function makeAdminContentRouter({
           snapshot.data(),
         ]),
       );
+      const existingTargets = new Map();
+      for (const departmentId of targetDepartmentIds) {
+        const existing = await findDuplicateCourse(firestore, {
+          ...sourceCourseData,
+          department: departmentId,
+        });
+        if (
+          existing &&
+          existing.data().copiedFrom === courseId &&
+          existing.data().copyStatus === 'copying'
+        ) {
+          existingTargets.set(departmentId, existing);
+          continue;
+        }
+        if (existing) {
+          throw duplicateCourseError(
+            { ...sourceCourseData, department: departmentId },
+            existing,
+            targetDepartments.get(departmentId)?.name || departmentId,
+          );
+        }
+      }
       const results = [];
 
       for (const departmentId of targetDepartmentIds) {
-        const existing = await findExistingCopy(
+        const existing = existingTargets.get(departmentId);
+        const destinationRef = existing?.ref || (await createOrResumeCopy(
           firestore,
           courseId,
+          sourceCourseData,
           departmentId,
-        );
-        if (existing && existing.data().copyStatus !== 'copying') {
-          results.push({
-            departmentId,
-            departmentName: targetDepartments.get(departmentId)?.name || departmentId,
-            status: 'skipped',
-            reason: 'already_exists',
-            courseId: existing.id,
-            copiedQuestionCount: existing.data().questionCount || 0,
-          });
-          continue;
-        }
-
-        const destinationRef =
-          existing?.ref ||
-          (await createOrResumeCopy(
-            firestore,
-            courseId,
-            sourceCourseData,
-            departmentId,
-          ));
+        ));
         const progress = await copyNextQuestionBatch(
           firestore,
           courseId,
@@ -365,6 +582,12 @@ export function makeAdminContentRouter({
       }
       return res.json({ results });
     } catch (error) {
+      if (error.statusCode === 409) {
+        return res.status(409).json({
+          error: error.message,
+          errorCode: 'COURSE_DUPLICATE',
+        });
+      }
       console.error('Admin course copy failed:', error);
       return res.status(Number(error.statusCode) || 500).json({
         error:

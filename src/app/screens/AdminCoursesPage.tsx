@@ -1,5 +1,15 @@
 import React, { useMemo, useState } from "react";
-import { BookOpen, Copy, Loader2, Plus, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
@@ -22,8 +32,18 @@ import {
 import { useApp } from "../context/AppContext";
 import type { Course } from "../context/AppContext";
 import { AdminPageShell } from "../components/AdminPageShell";
-import { showAppSuccess, showCatalogAlert, showError } from "../components/AppAlert";
-import { copyCourseBatch, type CourseCopyProgress } from "../../lib/adminContent";
+import {
+  showAppSuccess,
+  showAppToast,
+  showCatalogAlert,
+  showError,
+} from "../components/AppAlert";
+import {
+  copyCourseBatch,
+  reviewCourseDuplicates,
+  type CourseCopyProgress,
+  type ExistingCourseDuplicateGroup,
+} from "../../lib/adminContent";
 import { fetchQuestionCountForCourse } from "../../lib/questionStorage";
 
 type CopyStage = "select" | "confirm" | "progress" | "result";
@@ -50,6 +70,101 @@ export function AdminCoursesPage() {
   const [loadingCopyCount, setLoadingCopyCount] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
   const [copyResults, setCopyResults] = useState<CourseCopyProgress[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [openDepartments, setOpenDepartments] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [duplicateGroups, setDuplicateGroups] = useState<
+    ExistingCourseDuplicateGroup[] | null
+  >(null);
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+
+  const duplicateFor = (
+    course: Pick<Course, "code" | "level" | "semester">,
+    departmentId: string,
+  ) =>
+    courses.find(
+      (existing) =>
+        existing.department === departmentId &&
+        existing.code.trim().toUpperCase().replace(/\s+/g, "") ===
+          course.code.trim().toUpperCase().replace(/\s+/g, "") &&
+        existing.level
+          .trim()
+          .replace(/\s*Level$/i, "")
+          .toUpperCase() ===
+          course.level
+            .trim()
+            .replace(/\s*Level$/i, "")
+            .toUpperCase() &&
+        existing.semester
+          .trim()
+          .replace(/\s+Semester$/i, "")
+          .toUpperCase() ===
+          course.semester
+            .trim()
+            .replace(/\s+Semester$/i, "")
+            .toUpperCase(),
+    );
+
+  const notifyDuplicate = (
+    course: Pick<Course, "code" | "title" | "level" | "semester">,
+    departmentId: string,
+  ) => {
+    const existing = duplicateFor(course, departmentId);
+    if (!existing) return false;
+    const departmentName =
+      departments.find((item) => item.id === departmentId)?.name ||
+      "That department";
+    showAppToast(
+      "error",
+      "Course already added",
+      `${departmentName} already has ${existing.code} — ${existing.title} (${existing.level} Level, ${existing.semester}).`,
+    );
+    return true;
+  };
+
+  const showDuplicateError = (error: unknown, context: string) => {
+    if (error instanceof Error && error.name === "COURSE_DUPLICATE") {
+      showAppToast("error", "Course already added", error.message);
+      return;
+    }
+    showError(error, context, "DB_SAVE_FAILED");
+  };
+
+  const courseGroups = useMemo(() => {
+    const search = searchQuery.trim().toLowerCase();
+    const grouped = new Map<string, Course[]>();
+    courses.forEach((course) => {
+      if (
+        search &&
+        !course.code.toLowerCase().includes(search) &&
+        !course.title.toLowerCase().includes(search)
+      ) {
+        return;
+      }
+      const group = grouped.get(course.department) || [];
+      group.push(course);
+      grouped.set(course.department, group);
+    });
+    const semesterOrder = (value: string) =>
+      /^first/i.test(value) ? 0 : /^second/i.test(value) ? 1 : 2;
+    return [...grouped.entries()]
+      .map(([departmentId, groupedCourses]) => ({
+        departmentId,
+        departmentName:
+          departments.find((item) => item.id === departmentId)?.name ||
+          "Unknown department",
+        courses: groupedCourses.sort(
+          (left, right) =>
+            Number.parseInt(left.level, 10) - Number.parseInt(right.level, 10) ||
+            semesterOrder(left.semester) - semesterOrder(right.semester) ||
+            left.code.localeCompare(right.code),
+        ),
+      }))
+      .sort((left, right) =>
+        left.departmentName.localeCompare(right.departmentName),
+      );
+  }, [courses, departments, searchQuery]);
 
   const targetGroups = useMemo(
     () =>
@@ -80,6 +195,14 @@ export function AdminCoursesPage() {
       showCatalogAlert("VALIDATION_REQUIRED");
       return;
     }
+    if (
+      notifyDuplicate(
+        { code, title, semester, level },
+        department,
+      )
+    ) {
+      return;
+    }
     setIsAdding(true);
     try {
       await addCourse(code, title, semester, level, department);
@@ -92,8 +215,9 @@ export function AdminCoursesPage() {
       setSemester("");
       setLevel("");
       setDepartment("");
+      setOpenDepartments((current) => new Set(current).add(department));
     } catch (error) {
-      showError(error, "Add course", "DB_SAVE_FAILED", handleAdd);
+      showDuplicateError(error, "Add course");
     } finally {
       setIsAdding(false);
     }
@@ -126,6 +250,7 @@ export function AdminCoursesPage() {
   };
 
   const toggleTargetDepartment = (departmentId: string) => {
+    if (!copyCourse || duplicateFor(copyCourse, departmentId)) return;
     setCopyDepartmentIds((current) =>
       current.includes(departmentId)
         ? current.filter((id) => id !== departmentId)
@@ -135,6 +260,13 @@ export function AdminCoursesPage() {
 
   const runCopy = async () => {
     if (!copyCourse || copyBusy) return;
+    if (
+      copyDepartmentIds.some((departmentId) =>
+        notifyDuplicate(copyCourse, departmentId),
+      )
+    ) {
+      return;
+    }
     setCopyBusy(true);
     setCopyStage("progress");
     try {
@@ -167,13 +299,21 @@ export function AdminCoursesPage() {
         pendingIds = pendingIds.filter((id) => !finishedIds.has(id));
       }
       setCopyStage("result");
+      setOpenDepartments((current) => {
+        const next = new Set(current);
+        copyResults
+          .filter((result) => result.status === "complete")
+          .forEach((result) => next.add(result.departmentId));
+        copyDepartmentIds.forEach((id) => next.add(id));
+        return next;
+      });
       try {
         await refreshCourses();
       } catch (refreshError) {
         showError(refreshError, "Refresh course catalog", "CATALOG_LOAD_FAILED");
       }
     } catch (error) {
-      showError(error, "Copy course", "DB_SAVE_FAILED");
+      showDuplicateError(error, "Copy course");
     } finally {
       setCopyBusy(false);
     }
@@ -181,7 +321,31 @@ export function AdminCoursesPage() {
 
   const sourceDepartmentName = (course: Course) => {
     const sourceCourse = courses.find((item) => item.id === course.copiedFrom);
-    return departments.find((item) => item.id === sourceCourse?.department)?.name;
+    return departments.find(
+      (item) =>
+        item.id === (course.copiedFromDepartment || sourceCourse?.department),
+    )?.name;
+  };
+
+  const reviewDuplicates = async () => {
+    setCheckingDuplicates(true);
+    try {
+      const result = await reviewCourseDuplicates();
+      setDuplicateGroups(result.duplicates);
+    } catch (error) {
+      showError(error, "Review existing course duplicates", "CATALOG_LOAD_FAILED");
+    } finally {
+      setCheckingDuplicates(false);
+    }
+  };
+
+  const toggleDepartment = (departmentId: string) => {
+    setOpenDepartments((current) => {
+      const next = new Set(current);
+      if (next.has(departmentId)) next.delete(departmentId);
+      else next.add(departmentId);
+      return next;
+    });
   };
 
   return (
@@ -273,6 +437,9 @@ export function AdminCoursesPage() {
             onClick={handleAdd}
             disabled={
               isAdding ||
+              copyBusy ||
+              loadingCopyCount ||
+              checkingDuplicates ||
               !code.trim() ||
               !title.trim() ||
               !semester ||
@@ -286,54 +453,170 @@ export function AdminCoursesPage() {
           </Button>
         </Card>
 
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search course code or title"
+              aria-label="Search courses"
+              className="h-11 border-[#D7E4E8] bg-white pl-10"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void reviewDuplicates()}
+            disabled={
+              checkingDuplicates || isAdding || copyBusy || loadingCopyCount
+            }
+            className="min-h-11 border-[#D7E4E8] text-[#1B4D5C]"
+          >
+            {checkingDuplicates ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <AlertTriangle className="mr-2 h-4 w-4" />
+            )}
+            Review existing duplicates
+          </Button>
+        </div>
+
+        {duplicateGroups && (
+          <Card className="space-y-3 border border-[#E7E9EC] bg-white p-4 shadow-sm">
+            <div>
+              <h3 className="font-semibold text-[#1B4D5C]">
+                Existing duplicates for admin review
+              </h3>
+              <p className="text-sm text-zinc-500">
+                {duplicateGroups.length
+                  ? "Nothing has been deleted. Review each group and decide what to keep."
+                  : "No existing duplicates were found."}
+              </p>
+            </div>
+            {duplicateGroups.map((group) => (
+              <div
+                key={group.key}
+                className="space-y-1 rounded-md border border-[#E7E9EC] p-3"
+              >
+                <p className="font-medium text-[#1B4D5C]">
+                  {group.departmentName} · {group.code} · {group.level} Level ·{" "}
+                  {group.semester}
+                </p>
+                {group.courses.map((duplicate) => (
+                  <p key={duplicate.id} className="text-sm text-zinc-600">
+                    {duplicate.title} · {duplicate.questionCount}{" "}
+                    {duplicate.questionCount === 1 ? "question" : "questions"}
+                  </p>
+                ))}
+                {group.differentQuestions && (
+                  <p className="flex items-center gap-1 text-sm font-medium text-amber-700">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    These duplicates contain different questions. Review before
+                    choosing what to keep.
+                  </p>
+                )}
+              </div>
+            ))}
+          </Card>
+        )}
+
         <div className="space-y-4">
           {courses.length === 0 ? (
             <Card className="border border-dashed border-[#D7E4E8] bg-white p-8 text-center">
               <p className="text-zinc-500">No courses yet.</p>
             </Card>
+          ) : courseGroups.length === 0 ? (
+            <Card className="border border-dashed border-[#D7E4E8] bg-white p-8 text-center">
+              <p className="text-zinc-500">No courses match your search.</p>
+            </Card>
           ) : (
-            courses.map((course) => (
-              <Card
-                key={course.id}
-                className="border border-[#E7E9EC] bg-white p-4 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h4 className="text-lg font-semibold text-[#1B4D5C]">
-                      {course.title}
-                    </h4>
-                    <p className="text-sm text-zinc-500">
-                      {course.code} • {course.level} Level • {course.semester}
-                    </p>
-                    {course.copiedFrom && (
-                      <p className="mt-1 text-xs text-zinc-500">
-                        Copied from {sourceDepartmentName(course) || "another department"}
-                      </p>
+            courseGroups.map((group) => {
+              const isOpen =
+                Boolean(searchQuery.trim()) ||
+                openDepartments.has(group.departmentId);
+              return (
+                <section
+                  key={group.departmentId}
+                  className="overflow-hidden rounded-sm border border-[#E7E9EC] bg-white shadow-sm"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleDepartment(group.departmentId)}
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+                  >
+                    {isOpen ? (
+                      <ChevronDown className="h-5 w-5 shrink-0 text-[#1B4D5C]" />
+                    ) : (
+                      <ChevronRight className="h-5 w-5 shrink-0 text-[#1B4D5C]" />
                     )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void openCopySheet(course)}
-                      aria-label={`Assign ${course.code} to another department`}
-                      className="min-h-11 border-[#D7E4E8] px-3 text-[#1B4D5C]"
-                    >
-                      <Copy className="mr-2 h-4 w-4" />
-                      Assign
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => handleDelete(course.id)}
-                      aria-label={`Delete ${course.code}`}
-                      className="min-h-11 w-11 p-0 text-red-500 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            ))
+                    <span className="min-w-0 flex-1 font-semibold text-[#1B4D5C]">
+                      {group.departmentName}
+                    </span>
+                    <span className="shrink-0 text-sm text-zinc-500">
+                      {group.courses.length}{" "}
+                      {group.courses.length === 1 ? "course" : "courses"}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="space-y-3 border-t border-[#E7E9EC] p-3">
+                      {group.courses.map((course) => (
+                        <Card
+                          key={course.id}
+                          className="border border-[#E7E9EC] bg-white p-4 shadow-sm"
+                        >
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0">
+                              <h4 className="text-lg font-semibold text-[#1B4D5C]">
+                                {course.title}
+                              </h4>
+                              <p className="text-sm text-zinc-500">
+                                {course.code} • {course.level} Level •{" "}
+                                {course.semester}
+                              </p>
+                              {course.copiedFrom && (
+                                <p className="mt-1 text-xs text-zinc-500">
+                                  Copied from{" "}
+                                  {sourceDepartmentName(course) ||
+                                    "another department"}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => void openCopySheet(course)}
+                                disabled={
+                                  isAdding ||
+                                  copyBusy ||
+                                  loadingCopyCount ||
+                                  checkingDuplicates
+                                }
+                                aria-label={`Assign ${course.code} to another department`}
+                                className="min-h-11 border-[#D7E4E8] px-3 text-[#1B4D5C]"
+                              >
+                                <Copy className="mr-2 h-4 w-4" />
+                                Assign
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                onClick={() => handleDelete(course.id)}
+                                aria-label={`Delete ${course.code}`}
+                                className="min-h-11 w-11 p-0 text-red-500 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })
           )}
         </div>
       </div>
@@ -388,22 +671,37 @@ export function AdminCoursesPage() {
                       <legend className="pb-1 text-sm font-semibold text-[#1B4D5C]">
                         {faculty.name}
                       </legend>
-                      {grouped.map((target) => (
-                        <label
-                          key={target.id}
-                          className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-[#E7E9EC] px-3 py-2"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={copyDepartmentIds.includes(target.id)}
-                            onChange={() => toggleTargetDepartment(target.id)}
-                            className="h-5 w-5 accent-[#3ecf62]"
-                          />
-                          <span className="text-sm text-[#1B4D5C]">
-                            {target.name}
-                          </span>
-                        </label>
-                      ))}
+                      {grouped.map((target) => {
+                        const existing = copyCourse
+                          ? duplicateFor(copyCourse, target.id)
+                          : undefined;
+                        return (
+                          <label
+                            key={target.id}
+                            className={`flex min-h-12 items-center gap-3 rounded-md border border-[#E7E9EC] px-3 py-2 ${
+                              existing
+                                ? "cursor-not-allowed bg-zinc-50"
+                                : "cursor-pointer"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={copyDepartmentIds.includes(target.id)}
+                              disabled={Boolean(existing)}
+                              onChange={() => toggleTargetDepartment(target.id)}
+                              className="h-5 w-5 accent-[#3ecf62]"
+                            />
+                            <span className="min-w-0 flex-1 text-sm text-[#1B4D5C]">
+                              {target.name}
+                            </span>
+                            {existing && (
+                              <span className="shrink-0 text-xs font-medium text-zinc-500">
+                                Already added
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
                     </fieldset>
                   ))
                 )}

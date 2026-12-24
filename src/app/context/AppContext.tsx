@@ -103,6 +103,7 @@ export interface Course {
   borrowedDepartments?: string[];
   questionCount?: number;
   copiedFrom?: string;
+  copiedFromDepartment?: string;
 }
 
 export interface Faculty extends StoredFaculty {}

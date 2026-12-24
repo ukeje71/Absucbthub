@@ -23,6 +23,7 @@ import type {
   WriteBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { requestAuthenticatedApi } from "./account";
 
 const OFFLINE_DB_NAME = "arcada-offline";
 const OFFLINE_DB_VERSION = 2;
@@ -683,16 +684,20 @@ export async function addCourseToFirestore(
   level: string,
   department: string,
 ): Promise<string> {
-  const docRef = await addDoc(collection(db, "courses"), {
-    code: code.trim(),
-    title: title.trim(),
-    semester: semester.trim(),
-    level: level.trim(),
-    department: department.trim(),
-    questionCount: 0,
-    createdAt: serverTimestamp(),
-  });
-  return docRef.id;
+  const result = await requestAuthenticatedApi<{ courseId: string }>(
+    "/api/admin/courses",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        code: code.trim(),
+        title: title.trim(),
+        semester: semester.trim(),
+        level: level.trim(),
+        department: department.trim(),
+      }),
+    },
+  );
+  return result.courseId;
 }
 
 export async function updateCourseInFirestore(

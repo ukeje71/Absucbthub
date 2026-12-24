@@ -23,6 +23,32 @@ export interface QuestionSyncResult {
   skipped: QuestionSyncResultItem[];
 }
 
+export interface ExistingCourseDuplicate {
+  id: string;
+  title: string;
+  questionCount: number;
+  copiedFrom: string | null;
+}
+
+export interface ExistingCourseDuplicateGroup {
+  key: string;
+  departmentId: string;
+  departmentName: string;
+  code: string;
+  level: string;
+  semester: string;
+  differentQuestions: boolean;
+  courses: ExistingCourseDuplicate[];
+}
+
+export function reviewCourseDuplicates(): Promise<{
+  duplicates: ExistingCourseDuplicateGroup[];
+}> {
+  return requestAuthenticatedApi<{ duplicates: ExistingCourseDuplicateGroup[] }>(
+    "/api/admin/courses/duplicates",
+  );
+}
+
 export function copyCourseBatch(
   courseId: string,
   targetDepartmentIds: string[],

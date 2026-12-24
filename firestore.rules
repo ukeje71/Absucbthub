@@ -30,7 +30,10 @@ service cloud.firestore {
     }
     match /courses/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      // Course creates go through the authenticated admin API, which enforces
+      // deterministic department/code/level/semester uniqueness.
+      allow create: if false;
+      allow update, delete: if isAdmin();
     }
     match /academicYears/{id} {
       allow read: if true;

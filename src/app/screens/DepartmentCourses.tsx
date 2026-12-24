@@ -1,12 +1,13 @@
 import React from "react";
-import { Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { useApp } from "../context/AppContext";
 import { ArrowLeft, Download, Check, AlertCircle } from "lucide-react";
 import { showAppSuccess, showError } from "../components/AppAlert";
 import { getMainCourses } from "../../lib/courseDedupe";
 
 export function DepartmentCourses() {
-  const { departmentId } = useParams<{ departmentId: string }>();
+  const { departmentId, level = "", semester = "" } =
+    useParams<{ departmentId: string; level: string; semester: string }>();
   const {
     user,
     courses,
@@ -14,34 +15,43 @@ export function DepartmentCourses() {
     downloadedCourses,
     toggleDownload,
     loadingAdminEntities,
+    loadingCourses,
   } = useApp();
   const navigate = useNavigate();
-  const location = useLocation();
-  const courseFilter =
-    (location.state as { level?: string; semester?: string } | null) || {};
   type CourseDownloadStatus = "idle" | "downloading" | "error";
   const [status, setStatus] = React.useState<
     Record<string, CourseDownloadStatus>
   >({});
 
   const department = departments.find((d) => d.id === departmentId);
-  if (loadingAdminEntities) {
+  if (loadingAdminEntities || loadingCourses) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center text-sm text-zinc-500">
         Loading departments...
       </div>
     );
   }
-  if (!department || department.facultyId !== user?.faculty) {
+  if (!department || departmentId !== user?.department) {
     return <Navigate to="/library" replace />;
   }
+  if (semester !== "first" && semester !== "second") {
+    return (
+      <Navigate
+        to={`/library/${departmentId}/${encodeURIComponent(level)}`}
+        replace
+      />
+    );
+  }
 
+  const normalizedSemester = /^second/i.test(semester)
+    ? "Second"
+    : "First";
+  const normalizedLevel = level.replace(/\s*Level$/i, "").trim();
   const departmentCourses = getMainCourses(courses.filter(
     (c) =>
-      (c.department === departmentId ||
-        c.borrowedDepartments?.includes(departmentId || "")) &&
-      (!courseFilter.level || c.level === courseFilter.level) &&
-      (!courseFilter.semester || c.semester === courseFilter.semester),
+      c.department === departmentId &&
+      c.level.replace(/\s*Level$/i, "").trim() === normalizedLevel &&
+      new RegExp(`^${normalizedSemester}`, "i").test(c.semester),
   ));
 
   const handleDownloadClick = async (courseId: string) => {
@@ -60,14 +70,19 @@ export function DepartmentCourses() {
       <div className="max-w-screen-sm mx-auto">
         <div className="p-5">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              navigate(
+                `/library/${departmentId}/${encodeURIComponent(level)}`,
+              )
+            }
             className="w-10 h-10 rounded-sm bg-[#E9F9F1] flex items-center justify-center mb-4"
           >
             <ArrowLeft className="w-5 h-5 text-[#3ecf62]" />
           </button>
 
           <h1 className="text-xl font-bold text-[#1B4D5C] mb-1">
-            {department?.name || "Courses"}
+            {department?.name || "Courses"} · {normalizedLevel} Level ·{" "}
+            {normalizedSemester} Semester
           </h1>
           <p className="text-zinc-400 text-sm mb-6">
             Select a course. Once downloaded, it's fully available offline
@@ -146,7 +161,8 @@ export function DepartmentCourses() {
           {departmentCourses.length === 0 && (
             <div className="text-center py-12">
               <p className="text-zinc-400 text-sm">
-                No courses available for this department yet.
+                No courses are available for this level and semester yet. Try
+                another semester.
               </p>
             </div>
           )}

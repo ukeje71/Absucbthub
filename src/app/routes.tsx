@@ -6,6 +6,7 @@ import { Signup } from "./screens/Signup";
 import { ForgotPassword } from "./screens/ForgotPassword";
 import { Home } from "./screens/Home";
 import { Library } from "./screens/Library";
+import { LibraryLevels, LibrarySemesters } from "./screens/LibraryFlow";
 import { CourseDetail } from "./screens/CourseDetail";
 import { CBTPractice } from "./screens/CBTPractice";
 import { Result } from "./screens/Result";
@@ -22,7 +23,6 @@ import { AdminAcademicYearsPage } from "./screens/AdminAcademicYearsPage";
 import { Leaderboard } from "./screens/Leaderboard";
 import { CompleteProfile } from "./screens/CompleteProfile";
 import { DepartmentCourses } from "./screens/DepartmentCourses";
-import { FacultyDepartments } from "./screens/FacultyDepartments";
 import { ExamConfig } from "./screens/ExamConfig";
 import { ExamInstructions } from "./screens/ExamInstructions";
 import { MyProfileDetails } from "./screens/Myprofiledetails ";
@@ -53,8 +53,16 @@ export const router = createBrowserRouter([
       { path: "forgot-password", Component: ForgotPassword },
       { path: "home", Component: Home },
       { path: "library", Component: Library },
-      { path: "library/faculty/:facultyId", Component: FacultyDepartments },
-      { path: "library/:departmentId", Component: DepartmentCourses },
+      {
+        path: "library/faculty/:facultyId",
+        element: <Navigate to="/library" replace />,
+      },
+      { path: "library/:departmentId", Component: LibraryLevels },
+      { path: "library/:departmentId/:level", Component: LibrarySemesters },
+      {
+        path: "library/:departmentId/:level/:semester",
+        Component: DepartmentCourses,
+      },
       { path: "course/:courseId", Component: CourseDetail },
       { path: "course/:courseId/configure", Component: ExamConfig },
       { path: "course/:courseId/instructions", Component: ExamInstructions },
